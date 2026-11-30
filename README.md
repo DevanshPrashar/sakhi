@@ -6,6 +6,8 @@ The 40 days are a custom, not a recovery date. Stitches, bleeding, breastfeeding
 
 Built for *India Runs on Voice* (Scaler x Wispr Flow), theme **Healthcare access**.
 
+**Live:** https://sakhi-acxi.onrender.com (free plan: the first visit after a quiet spell takes about a minute to wake; `?lang=hi` opens it in Hindi). **Deck:** [deck/Sakhi-pitch-deck.pdf](deck/Sakhi-pitch-deck.pdf).
+
 ## Run it
 
 ```bash

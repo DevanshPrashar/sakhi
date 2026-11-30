@@ -27,9 +27,10 @@
 
 <section>
   <h1>Sakhi</h1>
-  <p class="lead">A voice friend for new mothers after birth, for as long as recovery takes. She asks out loud in Hinglish; Sakhi answers in two gentle, sourced sentences, catches danger signs first, and tells her ASHA worker when she needs help.</p>
+  <p class="lead">A voice friend for new mothers after birth, for as long as recovery takes. She asks out loud in Hinglish or Hindi; Sakhi answers in two gentle, sourced sentences, catches danger signs first, and tells her ASHA worker when she needs help.</p>
   <p style="margin-top:60px">India Runs on Voice (Scaler x Wispr Flow) &middot; Round 2 &middot; Theme: <b>Healthcare access</b></p>
   <p>Working prototype: one page, one mic button, a Mother view and an ASHA view. Runs with <code>docker compose up</code>.</p>
+  <p><b>Live:</b> sakhi-acxi.onrender.com &nbsp;&middot;&nbsp; <b>Code:</b> github.com/DevanshPrashar/sakhi</p>
   <div class="num">1</div>
 </section>
 
@@ -80,7 +81,7 @@
   <h2>The product: a hands-free conversation</h2>
   <p style="margin:0 0 8px">One tap, then she just talks: Sakhi notices when she stops, answers aloud and listens again. Sakhi opens each visit knowing her: <i>"Namaste Priya, aaj aapka 9va din hai. Pichhli baar aapne papite ke baare mein poocha tha."</i> Every turn:</p>
   <ol class="flow" style="margin-top:0">
-    <li><b>She speaks</b> in Hinglish. Whisper (Groq) writes it down in Latin script.</li>
+    <li><b>She speaks</b> in Hinglish, or in Hindi with the <b>हिंदी</b> switch. Whisper (Groq) writes it down in Latin script or Devanagari, and Sakhi answers in the same.</li>
     <li><b>Danger signs are checked first, in code:</b> heavy bleeding, fever, infected stitches, fits, breathlessness, severe headache, the baby not feeding or breathing badly, thoughts of self-harm. A match means no advice: buttons for 108, Tele-MANAS 14416 and the ASHA, and an alert on the ASHA view.</li>
     <li><b>Otherwise the model only chooses a myth card</b> (14 cards: colostrum, ghutti, papaya, cold foods, greens, water, ghee, iron tablets, bathing, bed rest, kajal, less milk, crying and nazar, what to eat). Each answer is pre-written, two sentences, with its source (WHO, ICMR-NIN, MoHFW).</li>
     <li><b>"Mera haal poocho"</b>, or Sakhi's own offer (every 3 days for six weeks, then weekly, then every 2 weeks, with no end date), starts the 10-question Edinburgh Postnatal Depression Scale as conversation. A score of 13 or more, or any yes to self-harm, alerts the ASHA.</li>
@@ -97,6 +98,7 @@
       <li><b>Code decides what must never go wrong:</b> danger signs, the depression score, the cut-off and who is alerted.</li>
       <li><b>The model routes, it does not advise.</b> It picks a card, maps one answer to 0-3, or writes the elders' note. It can raise a danger flag the code missed, never lower one.</li>
       <li><b>Every health answer is sourced</b> and shown with its link. Anything off-card is marked "please confirm with your ASHA didi".</li>
+      <li><b>Nothing outside her and her baby's health is answered.</b> Cricket, news or a poem get one fixed line from code; no model writes it.</li>
       <li><b>Tests with no network:</b> danger patterns, routing words, the mood arithmetic and the self-harm alert.</li>
     </ul></div>
     <div>
@@ -136,6 +138,7 @@
     <tr><td>Groq, Whisper large v3</td><td>Speech to text</td><td>$0.111 per audio hour, 10 s minimum per request (about $0.0003 a turn)</td><td>Our Groq key expired twice in 2026. Swap is one file (<code>brain.py</code>); Sarvam Saaras is the Indian fallback.</td></tr>
     <tr><td>Groq, qwen3.8-27b</td><td>Routing to a card, scoring one mood answer</td><td>Preview model, about $0.80 / $4.00 per million tokens (third-party listing, to confirm); a routing call is ~700 tokens</td><td>Models disappear: the one we planned on (Llama 3.3 70B) was gone on build day. Model name is one setting; we re-run the 5-sentence check before switching.</td></tr>
     <tr><td>Cartesia, Sonic 3</td><td>Sakhi's voice</td><td>Billed per character; a reply is 150-300 characters (plan price to confirm)</td><td>Free credits ran out within a day in our earlier project. Sarvam Bulbul (Indian servers) or our own voice model are drop-in options.</td></tr>
+    <tr><td>Render, free web service</td><td>The live link (Docker)</td><td>Free</td><td>Sleeps after 15 min idle (about a minute to wake) and has no disk, so data resets. The pilot needs a paid instance with a disk, or the state's own server.</td></tr>
     <tr><td>Browser microphone</td><td>Recording</td><td>Free</td><td>Needs https; basic phones need the phone-call version (next build).</td></tr>
   </table>
   <p>Without any key the app still starts and says which key is missing. Safety checks and myth cards are ours and need no provider.</p>
@@ -165,16 +168,15 @@
   <div class="two">
     <div><p><b>Working now</b></p><ul>
       <li>Hands-free conversation: one tap, Sakhi listens, answers aloud, listens again</li>
-      <li>Remembers each mother: name and day since delivery asked by voice, follow-up on the last alert, mood check offered every 3 days at first and then less often, never stopping</li>
-      <li>Voice in (Hinglish), danger check in code, 14 sourced myth cards, spoken answers</li>
-      <li>Conversational EPDS mood check with alerts</li>
-      <li>"Ye Maaji ko bata do" voice note for elders</li>
-      <li>ASHA dashboard: alert queue with "Visit kar liya", every mother's day and mood trend, the village's most-asked myths</li>
-      <li>Docker Compose, starts without keys, tests with no network</li>
+      <li>Remembers each mother: asks her name and day by voice, follows up the last alert, offers mood checks with no end date</li>
+      <li>Hinglish or Hindi; danger check in code; 14 sourced cards; declines anything outside her and her baby's health</li>
+      <li>Spoken EPDS mood check with alerts; "Ye Maaji ko bata do" voice note</li>
+      <li>ASHA dashboard: alert queue, each mother's mood trend, the village's most-asked myths</li>
+      <li>Docker, live on Render; starts without keys; tests with no network</li>
     </ul></div>
     <div><p><b>Not yet, said plainly</b></p><ul>
       <li>Not a medical device; cards need clinician review</li>
-      <li>Our Hinglish EPDS wording is not a validated translation</li>
+      <li>Our Hinglish and Hindi EPDS wording is not a validated translation; Hindi card text needs review</li>
       <li>Alerts show on the ASHA view; SMS/WhatsApp to her phone is next</li>
       <li>Phone-call version for basic phones is next</li>
       <li>One process and one SQLite file: a prototype; she cannot interrupt Sakhi mid-answer yet</li>
