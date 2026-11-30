@@ -1,0 +1,25 @@
+# Render blueprint: New > Blueprint > pick this repo. Free web service built from the Dockerfile.
+# Free plan: sleeps after ~15 min idle (about a minute to wake) and has no disk, so saved mothers,
+# alerts and the voice cache reset on each sleep or deploy; the four demo mothers come back by themselves.
+services:
+  - type: web
+    name: sakhi
+    runtime: docker
+    plan: free
+    region: singapore          # closest Render region to India
+    healthCheckPath: /api/status
+    envVars:
+      - key: GROQ_API_KEY      # Render asks for these three when the blueprint is created; never committed
+        sync: false
+      - key: CARTESIA_API_KEY
+        sync: false
+      - key: TTS_VOICE
+        sync: false
+      - key: STT_MODEL
+        value: whisper-large-v3
+      - key: LLM_MODEL
+        value: qwen/qwen3.8-27b
+      - key: TTS_MODEL
+        value: sonic-3
+      - key: ASHA_NAME
+        value: Sunita didi

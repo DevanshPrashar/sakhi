@@ -1,0 +1,10 @@
+# Only app/ goes into the image; keep keys, local data and the venv out of the build upload.
+.env
+.venv/
+data/
+share/
+deck/
+.git/
+__pycache__/
+*.pyc
+*.log

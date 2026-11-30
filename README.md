@@ -26,6 +26,8 @@ The app starts and shows its main screen **without any keys**; it then says whic
 
 Without Docker: `pip install -r requirements.txt` then `uvicorn app.main:app --port 8000`.
 
+**Deploy free on Render.** `render.yaml` is a blueprint: on render.com choose *New > Blueprint*, pick this repo, and paste `GROQ_API_KEY`, `CARTESIA_API_KEY` and `TTS_VOICE` when asked. It builds the Dockerfile on a free web service in Singapore with an https link, so phones allow the microphone. The free plan sleeps after about 15 minutes idle (the next visit takes about a minute to wake) and has no disk: saved mothers, alerts and cached voice lines reset on each sleep or deploy, and the four demo mothers come back by themselves. Open the link a minute before a demo.
+
 ## She is remembered, for as long as she needs
 
 The first time, Sakhi asks by voice: *"Aapka naam kya hai, aur delivery ko kitne din hue?"* From then on every visit opens with who she is today and a follow-up, from what is saved in SQLite (`app/db.py`):
