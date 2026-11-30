@@ -31,7 +31,7 @@ The first time, Sakhi asks by voice: *"Aapka naam kya hai, aur delivery ko kitne
 - Every 3 days from day 3: *"Kya main aapka haal poochhun?"*, and "haan" starts the mood check.
 - Otherwise the last topic: *"Pichhli baar aapne papite ke baare mein poocha tha."*
 
-Every turn, mood score and alert is kept, and the ASHA view shows each alert with the mother's name and day since delivery. `SAKHI_TODAY=2026-12-05` moves the clock for a demo.
+Every turn, mood score and alert is kept. The **ASHA** tab is her dashboard: counts of mothers, open alerts and mood checks; an alert queue with a "Visit kar liya" button; each mother's day of 40 and mood-score trend; and the myths her village asks about most. Three sample mothers marked "(demo)" fill it for a demo; `DEMO_SEED=0` turns them off. `SAKHI_TODAY=2026-12-05` moves the clock.
 
 ## What one turn does
 
