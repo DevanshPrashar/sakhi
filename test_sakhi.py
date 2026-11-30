@@ -7,6 +7,7 @@ import tempfile
 os.environ["GROQ_API_KEY"] = ""          # never call the model from here
 os.environ["CARTESIA_API_KEY"] = ""
 os.environ["SAKHI_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
+os.environ["DEMO_SEED"] = "0"
 
 from app import db, main, mood, safety  # noqa: E402
 

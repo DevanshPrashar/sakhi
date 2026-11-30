@@ -199,7 +199,8 @@ def handle(sid, said):
     if kind:
         return danger(sid, kind, said, "code")
     m = db.mother(sid)
-    if not m and s["asked"]:
+    if not m and (s["asked"] or not s.get("tried")):   # typed or chip first, before any hello: try once
+        s["tried"] = True
         reply = about_her(sid, s, said)
         if reply:
             return reply
@@ -289,12 +290,39 @@ def forget(sid: str = Form(...)):
     return {"ok": True}
 
 
+db.seed_demo()
+
+
+@app.get("/api/me")
+def me(sid: str):
+    """The mother's journey card: name, day of 40, mood scores."""
+    m = db.mother(sid)
+    return {"name": m["name"], "day": m["day"], "moods": [r["score"] for r in db.moods(sid)]} if m else {}
+
+
 @app.get("/api/alerts")
 def get_alerts():
     rows = db.all_alerts()
     for a in rows:
         a["day"] = (db.today() - db.dt.date.fromisoformat(a["delivered"])).days if a.get("delivered") else None
+        if a["kind"] == "mind":
+            a["said"] = ""   # the reason says enough; her words stay off the dashboard
     return {"asha": ASHA_NAME, "alerts": rows}
+
+
+@app.get("/api/asha")
+def asha():
+    mothers, topics = db.overview()
+    for t in topics:
+        t["topic"] = BY_ID[t["card"]]["myth"] if t["card"] in BY_ID else t["card"]
+    return {"asha": ASHA_NAME, "mothers": [{k: m[k] for k in ("sid", "name", "day", "moods", "open", "asked")}
+                                          for m in mothers], "topics": topics, **get_alerts()}
+
+
+@app.post("/api/alerts/{alert_id}/done")
+def alert_done(alert_id: int):
+    db.alert_done(alert_id)
+    return {"ok": True}
 
 
 @app.get("/api/status")

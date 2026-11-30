@@ -2,84 +2,209 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b8326a">
 <title>Sakhi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&family=Yatra+One&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#fbf6f1; --card:#fff; --ink:#2b2320; --soft:#7a6a62; --rose:#c2185b; --rose2:#f8d7e3;
-          --red:#b71c1c; --red2:#fde2e2; --line:#eadfd6; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family: system-ui, "Noto Sans", sans-serif; background:var(--bg); color:var(--ink); }
-  header { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; background:var(--card);
-           border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
-  header h1 { margin:0; font-size:20px; color:var(--rose); }
-  header small { display:block; color:var(--soft); font-size:12px; font-weight:400; }
-  .tabs { display:flex; gap:6px; }
-  .tabs button { border:1px solid var(--line); background:var(--bg); padding:7px 12px; border-radius:20px; font-size:14px; cursor:pointer; }
-  .tabs button.on { background:var(--rose); color:#fff; border-color:var(--rose); }
-  main { max-width:560px; margin:0 auto; padding:16px 16px 220px; }
-  .warn { background:#fff4e5; border:1px solid #ffd8a8; color:#7a4b00; padding:10px 12px; border-radius:10px; font-size:14px; margin-bottom:12px; }
-  .msg { margin:10px 0; display:flex; }
-  .msg .b { padding:10px 14px; border-radius:16px; max-width:86%; line-height:1.45; font-size:16px; }
-  .me { justify-content:flex-end; } .me .b { background:var(--rose2); border-bottom-right-radius:4px; }
-  .her .b { background:var(--card); border:1px solid var(--line); border-bottom-left-radius:4px; }
-  .her.danger .b { background:var(--red2); border-color:#f5b5b5; }
-  .src { display:block; margin-top:6px; font-size:12px; color:var(--soft); }
-  .src a { color:var(--soft); }
-  .calls { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  .calls a, .calls span { background:var(--red); color:#fff; text-decoration:none; padding:8px 12px; border-radius:20px; font-size:14px; }
-  .calls span { background:#8d6e63; }
-  .note { margin-top:8px; font-size:13px; } .note a { color:var(--rose); }
-  .tag { font-size:11px; color:var(--soft); margin-top:4px; }
-  .dock { position:fixed; left:0; right:0; bottom:0; background:linear-gradient(transparent, var(--bg) 30%); padding:20px 16px 18px; text-align:center; }
-  #mic { width:104px; height:104px; border-radius:50%; border:none; background:var(--rose); color:#fff; font-size:15px; font-weight:600;
-         box-shadow:0 6px 20px rgba(194,24,91,.35); cursor:pointer; transition: transform .08s; }
-  #mic.live { background:#7b1fa2; }
-  #mic.hear { background:var(--red); transform: scale(calc(1 + var(--lvl, 0))); }
-  #mic.speak { background:#6a1b9a; animation:breath 1.6s ease-in-out infinite; }
-  #mic.think { background:#9e9e9e; }
-  @keyframes breath { 0%,100%{box-shadow:0 0 0 0 rgba(106,27,154,.45)} 50%{box-shadow:0 0 0 18px rgba(106,27,154,0)} }
-  #state { margin-top:10px; color:var(--soft); font-size:14px; min-height:18px; }
-  .row { margin-top:6px; font-size:12px; color:var(--soft); display:flex; justify-content:center; gap:14px; flex-wrap:wrap; }
-  .row a, .row summary { color:var(--soft); cursor:pointer; }
-  #typed form { display:flex; gap:6px; margin-top:6px; max-width:528px; margin-inline:auto; }
-  #typed input { flex:1; padding:8px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
-  .hello { text-align:center; color:var(--soft); margin:28px 0; line-height:1.6; }
-  .hello b { color:var(--ink); }
-  .alert { background:var(--card); border:1px solid var(--line); border-left:5px solid var(--red); border-radius:10px; padding:12px; margin:10px 0; }
-  .alert.mood { border-left-color:#ef6c00; }
-  .alert h3 { margin:0 0 4px; font-size:16px; } .alert p { margin:4px 0; font-size:14px; } .alert .meta { color:var(--soft); font-size:12px; }
-  .empty { color:var(--soft); text-align:center; margin-top:40px; }
-  [hidden] { display:none !important; }
+  :root {
+    --bg: #f6eee6; --paper: #fffaf5; --card: #ffffff; --ink: #2d2220; --soft: #85736b; --line: #efe2d6;
+    --rose: #b8326a; --rose-d: #8e1f50; --rose-l: #fbe4ec; --saffron: #e8913a; --saffron-l: #fdeedd;
+    --teal: #1f7a6d; --teal-l: #dff1ed; --red: #c62828; --red-l: #fde4e2; --amber: #d98a00; --amber-l: #fff1d6;
+    --plum: #6a3093; --shadow: 0 10px 30px rgba(110, 50, 40, .12);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { margin: 0; font-family: "Mukta", system-ui, sans-serif; color: var(--ink);
+         background: radial-gradient(1200px 600px at 10% -10%, #ffd9c2 0%, transparent 60%),
+                     radial-gradient(900px 500px at 110% 110%, #f6c6d8 0%, transparent 55%), var(--bg); }
+  .app { max-width: 430px; height: 100dvh; margin: 0 auto; background: var(--paper); display: flex; flex-direction: column;
+         position: relative; overflow: hidden; }
+  @media (min-width: 520px) { body { overflow: hidden; } .app { height: calc(100dvh - 40px); margin: 20px auto; border-radius: 34px;
+         box-shadow: 0 30px 80px rgba(90, 30, 40, .25), 0 0 0 10px #2b1d1f; } }
+
+  /* top bar */
+  .top { display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px; }
+  .logo { width: 40px; height: 40px; flex: none; }
+  .brand { flex: 1; line-height: 1.05; }
+  .brand b { font-family: "Yatra One", "Mukta", serif; font-size: 25px; color: var(--rose); font-weight: 400; letter-spacing: .3px; }
+  .brand small { display: block; color: var(--soft); font-size: 12.5px; }
+  .seg { display: flex; background: #f1e4da; border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; font: 600 13px "Mukta"; color: var(--soft); cursor: pointer; }
+  .seg button.on { background: var(--card); color: var(--rose); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+
+  .view { flex: 1; overflow-y: auto; padding: 4px 16px 16px; scroll-behavior: smooth; }
+  .view::-webkit-scrollbar { width: 0; }
+  .warn { background: var(--amber-l); color: #7a4b00; padding: 10px 12px; border-radius: 14px; font-size: 13.5px; margin: 6px 0 10px; }
+
+  /* journey card */
+  .journey { background: linear-gradient(135deg, var(--rose) 0%, #d5527a 55%, var(--saffron) 130%); color: #fff;
+             border-radius: 22px; padding: 16px 18px 14px; box-shadow: var(--shadow); position: relative; overflow: hidden; }
+  .journey::after { content: ""; position: absolute; right: -40px; top: -40px; width: 150px; height: 150px; border-radius: 50%;
+                    background: rgba(255,255,255,.12); }
+  .journey .greet { font-size: 13px; opacity: .9; }
+  .journey .name { font-size: 22px; font-weight: 700; margin: 0 0 2px; }
+  .journey .day { display: flex; align-items: baseline; gap: 6px; font-size: 14px; opacity: .95; }
+  .journey .day b { font-size: 30px; line-height: 1; }
+  .ticks { display: grid; grid-template-columns: repeat(40, 1fr); gap: 2px; margin: 12px 0 8px; }
+  .ticks i { height: 7px; border-radius: 3px; background: rgba(255,255,255,.28); }
+  .ticks i.done { background: #fff; } .ticks i.now { background: #ffe082; box-shadow: 0 0 0 2px rgba(255,224,130,.4); }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; position: relative; z-index: 1; }
+  .pill { font-size: 12px; background: rgba(255,255,255,.2); padding: 3px 10px; border-radius: 999px; }
+
+  /* chat */
+  .chat { padding-top: 6px; }
+  .empty-hero { text-align: center; color: var(--soft); padding: 18px 10px 6px; font-size: 15px; line-height: 1.5; }
+  .empty-hero b { color: var(--ink); }
+  .msg { display: flex; gap: 8px; margin: 12px 0; align-items: flex-end; animation: rise .25s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .me { justify-content: flex-end; }
+  .me .b { background: var(--rose); color: #fff; border-radius: 20px 20px 6px 20px; }
+  .av { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--rose-l); display: grid; place-items: center; }
+  .av svg { width: 22px; height: 22px; }
+  .b { padding: 10px 14px; max-width: 82%; font-size: 16px; line-height: 1.45; }
+  .her .b { background: var(--card); border: 1px solid var(--line); border-radius: 20px 20px 20px 6px; box-shadow: 0 2px 8px rgba(80,40,30,.05); }
+  .chip-src { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; font-size: 12px; background: var(--teal-l);
+              color: var(--teal); padding: 3px 10px; border-radius: 999px; text-decoration: none; font-weight: 600; }
+  .chip-src.gen { background: #f1ebe6; color: var(--soft); }
+  .danger .b { background: var(--red-l); border-color: #f6bcb8; }
+  .danger .head { display: flex; align-items: center; gap: 6px; color: var(--red); font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .calls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .calls a, .calls span { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; border-radius: 14px;
+                          font-weight: 700; font-size: 14px; text-decoration: none; background: var(--red); color: #fff; }
+  .calls span { background: #fff; color: var(--red); border: 1.5px solid #f2a9a3; font-weight: 600; font-size: 13px; }
+  .elders .b { background: var(--saffron-l); border-color: #f6d3ae; }
+  .elders .head { color: #a25a12; font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+  .elders audio { width: 100%; margin-top: 8px; height: 36px; }
+  .elders a { display: inline-block; margin-top: 6px; font-size: 13px; color: #a25a12; font-weight: 600; }
+  .mood .b { border-color: #d9c8ef; }
+  .dots { display: flex; gap: 4px; margin-top: 8px; } .dots i { width: 14px; height: 5px; border-radius: 3px; background: #e7dcf3; }
+  .dots i.on { background: var(--plum); }
+  .score { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--plum); }
+
+  /* dock */
+  .dock { padding: 8px 16px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--paper) 75%, rgba(255,250,245,0)); }
+  .sugg { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+  .sugg::-webkit-scrollbar { display: none; }
+  .sugg button { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px;
+                 padding: 7px 12px; font: 500 13px "Mukta"; cursor: pointer; }
+  .stage { display: flex; align-items: center; justify-content: space-between; }
+  .side { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; cursor: pointer; color: var(--soft); }
+  .side svg { width: 20px; height: 20px; }
+  .orbwrap { position: relative; width: 120px; height: 120px; display: grid; place-items: center; }
+  .ring { position: absolute; inset: 0; border-radius: 50%; background: var(--rose); opacity: 0; transform: scale(.8); transition: transform .08s, opacity .2s; }
+  .ring.r2 { inset: -10px; }
+  #mic { position: relative; width: 96px; height: 96px; border-radius: 50%; border: 0; cursor: pointer; color: #fff;
+         background: radial-gradient(circle at 35% 30%, #e46c97, var(--rose) 55%, var(--rose-d)); box-shadow: 0 12px 28px rgba(184,50,106,.4);
+         display: grid; place-items: center; transition: background .3s, transform .15s; }
+  #mic svg { width: 34px; height: 34px; }
+  #mic:active { transform: scale(.96); }
+  .live .ring { opacity: .18; } .live .ring.r2 { opacity: .1; }
+  .hear .ring { opacity: .25; transform: scale(calc(1 + var(--lvl, 0) * 1.6)); } .hear .ring.r2 { opacity: .14; transform: scale(calc(1 + var(--lvl, 0) * 2.4)); }
+  .hear #mic { background: radial-gradient(circle at 35% 30%, #ef7e7e, var(--red) 60%, #8e1b1b); }
+  .think #mic { background: radial-gradient(circle at 35% 30%, #c9b8ad, #9c8a80 60%, #7a6a62); }
+  .think .ring { opacity: .15; background: #9c8a80; animation: spin 1.2s linear infinite; }
+  .speak #mic { background: radial-gradient(circle at 35% 30%, #a77cc9, var(--plum) 60%, #4a1e6b); }
+  .speak .ring { background: var(--plum); animation: breath 1.5s ease-in-out infinite; } .speak .ring.r2 { animation-delay: .3s; }
+  @keyframes breath { 0%,100% { opacity: .05; transform: scale(.9); } 50% { opacity: .22; transform: scale(1.12); } }
+  @keyframes spin { 0%,100% { transform: scale(.95); } 50% { transform: scale(1.05); } }
+  #state { text-align: center; font-size: 14px; color: var(--soft); margin-top: 6px; min-height: 21px; font-weight: 500; }
+  #typed { display: none; gap: 6px; margin-top: 8px; } #typed.on { display: flex; }
+  #typed input { flex: 1; border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; font: 15px "Mukta"; background: var(--card); }
+  #typed button { border: 0; background: var(--rose); color: #fff; border-radius: 999px; padding: 0 16px; font: 600 14px "Mukta"; }
+
+  /* ASHA dashboard */
+  .dash h2 { font-size: 18px; margin: 4px 0 2px; } .dash .sub { color: var(--soft); font-size: 13px; margin-bottom: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 26px; line-height: 1.1; } .stat span { font-size: 12px; color: var(--soft); }
+  .stat.alert b { color: var(--red); }
+  .sec { font-size: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--soft); margin: 18px 0 8px; }
+  .acard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 8px; border-left: 5px solid var(--red); }
+  .acard.mood { border-left-color: var(--amber); } .acard.done { opacity: .55; border-left-color: #c8bbb2; }
+  .acard .row1 { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .badge { font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--red-l); color: var(--red); white-space: nowrap; }
+  .acard.mood .badge { background: var(--amber-l); color: #8a5800; }
+  .acard p { margin: 6px 0 0; font-size: 14px; } .acard .meta { font-size: 12px; color: var(--soft); }
+  .acard button { margin-top: 8px; border: 0; background: var(--teal); color: #fff; border-radius: 999px; padding: 6px 14px; font: 600 13px "Mukta"; cursor: pointer; }
+  .mcard { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 8px; }
+  .mcard .n { font-weight: 700; } .mcard .d { font-size: 12.5px; color: var(--soft); }
+  .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #f1e4da; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--rose), var(--saffron)); border-radius: 3px; }
+  .spark { display: flex; align-items: center; gap: 6px; }
+  .mscore { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .ok { background: var(--teal-l); color: var(--teal); } .mid { background: var(--amber-l); color: #8a5800; } .hi { background: var(--red-l); color: var(--red); }
+  .topic { display: grid; grid-template-columns: 1fr 34px; gap: 8px; align-items: center; margin: 7px 0; font-size: 13.5px; }
+  .topic .t { position: relative; padding: 5px 10px; border-radius: 10px; overflow: hidden; background: #f6ece4; }
+  .topic .t i { position: absolute; inset: 0 auto 0 0; background: var(--rose-l); z-index: 0; }
+  .topic .t span { position: relative; z-index: 1; } .topic b { text-align: right; }
+  .foot { font-size: 11.5px; color: var(--soft); text-align: center; margin: 14px 0 4px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Sakhi <small>naye maa ki saheli</small></h1>
-  <div class="tabs"><button id="t-maa" class="on">Maa</button><button id="t-asha">ASHA didi</button></div>
-</header>
-
-<main id="maa">
-  <div id="keys" class="warn" hidden></div>
-  <div id="chat">
-    <div class="hello">Ek baar dabao, phir bas baat karo.<br>Sakhi sunegi, jawaab degi, aur phir sunegi.<br><br>
-      <b>"Saas keh rahi hai pehla doodh mat pilao, sahi hai?"</b><br>
-      <b>"Kya khaun?"</b> &middot; <b>"Mera haal poocho"</b> &middot; <b>"Ye Maaji ko bata do"</b></div>
+<div class="app">
+  <div class="top">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#fbe4ec"/>
+      <g fill="#b8326a"><path d="M24 9c4 5 4 11 0 16-4-5-4-11 0-16z"/><path d="M11 18c6 0 10 4 12 9-6 1-11-3-12-9z" opacity=".8"/>
+      <path d="M37 18c-6 0-10 4-12 9 6 1 11-3 12-9z" opacity=".8"/></g>
+      <path d="M12 31c4 5 20 5 24 0" stroke="#e8913a" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <circle cx="24" cy="36.5" r="2.2" fill="#e8913a"/></svg>
+    <div class="brand"><b>Sakhi</b><small>nayi maa ki saheli</small></div>
+    <div class="seg"><button id="t-maa" class="on">Maa</button><button id="t-asha">ASHA</button></div>
   </div>
-</main>
 
-<main id="asha" hidden>
-  <h2 style="font-size:18px">Alerts for <span id="asha-name">ASHA didi</span></h2>
-  <div id="alerts"><p class="empty">Koi alert nahi.</p></div>
-</main>
+  <!-- Mother -->
+  <div class="view" id="maa">
+    <div id="keys" class="warn" hidden></div>
+    <div class="journey" id="journey">
+      <div class="greet">Sakhi aapke saath hai</div>
+      <div class="name" id="j-name">Namaste, nayi maa</div>
+      <div class="day" id="j-day"><span>Ek baar dabao, Sakhi aapka naam poochhegi</span></div>
+      <div class="ticks" id="ticks"></div>
+      <div class="pills" id="j-pills"><span class="pill">40 din ki dekhbhal</span><span class="pill">Haath free</span></div>
+    </div>
+    <div class="chat" id="chat">
+      <div class="empty-hero" id="hero">Ek baar mic dabao, phir bas baat karo.<br>Sakhi sunegi, jawaab degi, aur phir sunegi.<br>
+        <b>Khaana &middot; doodh pilana &middot; ghar ki salah &middot; mann ki baat</b></div>
+    </div>
+  </div>
 
-<div class="dock" id="dock">
-  <button id="mic" aria-label="Baat shuru karo">Baat karo</button>
-  <div id="state">Ek baar dabao, haath free rakho</div>
-  <div class="row">
-    <details id="typed"><summary>Mic nahi chal raha? Likh kar poochho</summary>
-      <form id="tform"><input id="tin" placeholder="Apna sawaal likho" autocomplete="off"><button>Bhejo</button></form>
-    </details>
-    <a id="reset">Naya demo (nayi maa)</a>
+  <!-- ASHA -->
+  <div class="view dash" id="asha" hidden>
+    <h2 id="d-title">ASHA didi</h2>
+    <div class="sub" id="d-sub">Aaj ki report</div>
+    <div class="stats">
+      <div class="stat"><b id="s-m">0</b><span>maayein</span></div>
+      <div class="stat alert"><b id="s-a">0</b><span>khule alert</span></div>
+      <div class="stat"><b id="s-c">0</b><span>haal-check</span></div>
+    </div>
+    <div class="sec">Turant dekhein</div><div id="d-alerts"></div>
+    <div class="sec">Meri maayein</div><div id="d-mothers"></div>
+    <div class="sec">Gaon mein sabse zyada poocha gaya</div><div id="d-topics"></div>
+    <div class="foot">Names marked (demo) are sample mothers for the demo (DEMO_SEED=0 turns them off).</div>
+  </div>
+
+  <div class="dock" id="dock">
+    <div class="sugg" id="sugg">
+      <button>Saas keh rahi hai pehla doodh mat pilao, sahi hai?</button>
+      <button>Kya khaun ki khoon badhe?</button>
+      <button>Mera haal poocho</button>
+      <button>Ye Maaji ko bata do</button>
+      <button>Papita kha sakti hoon?</button>
+    </div>
+    <div class="stage">
+      <button class="side" id="kbd" title="Likh kar poochho" aria-label="Likh kar poochho">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+      <div class="orbwrap" id="orb"><div class="ring r2"></div><div class="ring"></div>
+        <button id="mic" aria-label="Baat shuru karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button></div>
+      <button class="side" id="reset" title="Naya demo (nayi maa)" aria-label="Naya demo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+    </div>
+    <div id="state">Ek baar dabao, haath free rakho</div>
+    <form id="typed"><input id="tin" placeholder="Apna sawaal likho" autocomplete="off"><button>Bhejo</button></form>
   </div>
 </div>
 
@@ -87,38 +212,59 @@
 const $ = (id) => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
                 set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-let sid = store.get("sakhi.sid") || (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
-store.set("sakhi.sid", sid);
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+let sid = store.get("sakhi.sid") || newId(); store.set("sakhi.sid", sid);
 let status = {}, player = new Audio();
+const AV = `<div class="av"><svg viewBox="0 0 48 48"><g fill="#b8326a"><path d="M24 9c4 5 4 11 0 16-4-5-4-11 0-16z"/><path d="M11 18c6 0 10 4 12 9-6 1-11-3-12-9z" opacity=".8"/><path d="M37 18c-6 0-10 4-12 9 6 1 11-3 12-9z" opacity=".8"/></g><path d="M12 31c4 5 20 5 24 0" stroke="#e8913a" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>`;
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 fetch("/api/status").then(r => r.json()).then(s => {
-  status = s; $("asha-name").textContent = s.asha;
+  status = s; $("d-title").textContent = s.asha + " ka dashboard";
   const miss = [!s.groq && "GROQ_API_KEY (speech and answers)", !s.cartesia && "CARTESIA_API_KEY / TTS_VOICE (Sakhi's voice)"].filter(Boolean);
   if (miss.length) { $("keys").hidden = false; $("keys").textContent = "Key not set: " + miss.join(", ") + ". Copy .env.example to .env and add them."; }
 });
 
-function bubble(cls, html) {
-  const hello = document.querySelector(".hello"); if (hello) hello.remove();
-  const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = `<div class="b">${html}</div>`;
-  $("chat").appendChild(d); d.scrollIntoView({ behavior: "smooth", block: "end" }); return d;
+// ---- Journey card ----
+async function loadMe() {
+  const m = await (await fetch("/api/me?sid=" + encodeURIComponent(sid))).json();
+  const day = m.name ? Math.min(m.day, 40) : 0;
+  $("ticks").innerHTML = Array.from({ length: 40 }, (_, i) => `<i class="${i + 1 < day ? "done" : i + 1 === day ? "now" : ""}"></i>`).join("");
+  if (!m.name) return;
+  $("j-name").textContent = "Namaste, " + m.name;
+  $("j-day").innerHTML = m.day > 40 ? `<b>40</b><span>din poore, badhai ho!</span>` : `<span>Din</span><b>${m.day}</b><span>/ 40 &nbsp;delivery ke baad</span>`;
+  const last = m.moods.length ? m.moods[m.moods.length - 1] : null;
+  $("j-pills").innerHTML = `<span class="pill">${last === null ? "Haal-check abhi baaki" : "Pichhla haal-check: " + last + "/30"}</span><span class="pill">${40 - Math.min(m.day, 40)} din baaki</span>`;
 }
-const esc = (t) => (t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+// ---- Chat ----
+function bubble(cls, html, mine) {
+  $("hero")?.remove();
+  const d = document.createElement("div"); d.className = "msg " + cls;
+  d.innerHTML = mine ? `<div class="b">${html}</div>` : `${AV}<div class="b">${html}</div>`;
+  $("chat").appendChild(d); $("maa").scrollTop = $("maa").scrollHeight; return d;
+}
 function show(r) {
-  if (r.heard) bubble("me", esc(r.heard));
-  if (r.error) { bubble("her danger", esc(r.error)); return; }
+  if (r.heard) bubble("me", esc(r.heard), true);
+  if (r.error) { bubble("her danger", `<div class="head">⚠ Dikkat</div>${esc(r.error)}`); return; }
   if (!r.say) return;
-  let html = esc(r.say);
-  if (r.source) html += `<span class="src">Source: ${r.source.url ? `<a href="${r.source.url}" target="_blank" rel="noopener">${esc(r.source.name)}</a>` : esc(r.source.name)}</span>`;
-  if (r.call) html += `<div class="calls">${r.call.map(([n, label]) => n === "asha"
-      ? (status.asha_phone ? `<a href="tel:${status.asha_phone}">${esc(label)}</a>` : `<span>${esc(label)}: alert bhej diya</span>`)
-      : `<a href="tel:${n}">${esc(label)}</a>`).join("")}</div>`;
-  if (r.kind === "elders" && r.audio) html += `<div class="note">🔊 Maaji ke liye voice note · <a download="sakhi-maaji.mp3" href="data:audio/mpeg;base64,${r.audio}">Save karo / WhatsApp pe bhejo</a></div>`;
-  if (r.progress) html += `<div class="tag">Mood check ${r.progress}</div>`;
-  bubble("her" + (r.kind === "danger" ? " danger" : ""), html);
+  let html = esc(r.say), cls = "her";
+  if (r.kind === "danger") {
+    cls += " danger"; html = `<div class="head">⚠ Turant madad lein</div>` + html + `<div class="calls">${r.call.map(([n, label]) => n === "asha"
+      ? (status.asha_phone ? `<a href="tel:${status.asha_phone}">📞 ${esc(label)}</a>` : `<span>✓ ASHA didi ko alert gaya</span>`)
+      : `<a href="tel:${n}">📞 ${esc(label)}</a>`).join("")}</div>`;
+  } else if (r.kind === "elders") {
+    cls += " elders"; html = `<div class="head">🔊 Maaji ke liye voice note</div>` + html +
+      (r.audio ? `<audio controls src="data:audio/mpeg;base64,${r.audio}"></audio><br><a download="sakhi-maaji.mp3" href="data:audio/mpeg;base64,${r.audio}">⬇ Save karo, WhatsApp pe bhejo</a>` : "");
+  } else if (r.kind === "mood") {
+    cls += " mood";
+    if (r.progress) { const [k, n] = r.progress.split(" / ").map(Number); html += `<div class="dots">${Array.from({ length: n }, (_, i) => `<i class="${i < k ? "on" : ""}"></i>`).join("")}</div>`; }
+    if (r.score !== undefined) html += `<div class="score">Haal-check poora: ${r.score}/30</div>`;
+  }
+  if (r.source && r.kind !== "elders") html += r.source.url
+    ? `<br><a class="chip-src" href="${r.source.url}" target="_blank" rel="noopener">✓ ${esc(r.source.name)}</a>`
+    : `<br><span class="chip-src gen">${esc(r.source.name)}</span>`;
+  bubble(cls, html);
 }
-
-// Plays Sakhi's answer and resolves when she has finished speaking.
 function speak(r) {
   return new Promise((done) => {
     if (!r.audio) return done();
@@ -127,25 +273,17 @@ function speak(r) {
     player.play().catch(() => done());
   });
 }
-
-async function post(path, body) {
-  const r = await fetch(path, { method: "POST", body });
-  return r.json();
-}
 const form = (o) => { const f = new FormData(); for (const k in o) f.append(k, o[k]); return f; };
+const post = async (path, body) => (await fetch(path, { method: "POST", body })).json();
 
-// ---- Hands-free conversation: one tap starts it, Sakhi listens, answers, listens again. ----
+// ---- Hands-free conversation: one tap, then Sakhi listens, answers, listens again. ----
 let live = false, stream = null, ctx = null, analyser = null;
-function ui(mode, text) {
-  $("mic").className = mode; $("state").textContent = text;
-  $("mic").textContent = live ? "Band karo" : "Baat karo";
-}
+function ui(mode, text) { $("orb").className = "orbwrap " + mode; $("state").textContent = text; }
 function level() {
   const buf = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(buf);
   let s = 0; for (const v of buf) s += v * v; return Math.sqrt(s / buf.length);
 }
-
-// Records one utterance: waits for speech, stops after ~1 s of quiet. Returns a Blob, or null if stopped.
+// One utterance: wait for speech, stop after ~1 s of quiet. Blob, or null if stopped.
 function listenOnce() {
   return new Promise((resolve) => {
     const rec = new MediaRecorder(stream); const chunks = [];
@@ -158,19 +296,18 @@ function listenOnce() {
       const l = level(), t = performance.now() - started;
       if (t < 400) { floor += l; n++; return; }                       // learn the room's noise first
       const base = floor / Math.max(n, 1), on = Math.max(base * 2.5, 0.015), off = Math.max(base * 1.8, 0.010);
-      $("mic").style.setProperty("--lvl", Math.min(l * 3, 0.15));
+      $("orb").style.setProperty("--lvl", Math.min(l * 4, 0.35).toFixed(3));
       if (l > on) { heard += 50; quiet = 0; if (heard >= 200 && !spoke) { spoke = true; ui("hear", "Sun rahi hoon..."); } }
       else if (spoke && l < off) { quiet += 50; if (quiet >= 1100) rec.stop(); }
-      if (spoke && t > 25000) rec.stop();                              // one turn is never longer than 25 s
+      if (spoke && t > 25000) rec.stop();
       if (!spoke && t > 30000) { started = performance.now(); floor = 0; n = 0; chunks.length = 0; }
     }, 50);
   });
 }
-
+async function reply(r) { show(r); loadMe(); if (r.audio) { ui("speak", "Sakhi bol rahi hai..."); await speak(r); } }
 async function conversation() {
   ui("think", "Sakhi aa rahi hai...");
-  const hi = await post("/api/hello", form({ sid }));
-  show(hi); ui("speak", "Sakhi bol rahi hai..."); await speak(hi);
+  await reply(await post("/api/hello", form({ sid })));
   while (live) {
     ui("live", "Boliye, main sun rahi hoon");
     const blob = await listenOnce();
@@ -180,19 +317,16 @@ async function conversation() {
     try { r = await post("/api/turn", form({ sid, audio: new File([blob], "speech." + ((blob.type || "").includes("mp4") ? "m4a" : "webm")) })); }
     catch { r = { error: "Server se baat nahi ho paayi. Phir se boliye." }; }
     if (r.kind === "silence") continue;
-    show(r);
-    if (r.audio) { ui("speak", "Sakhi bol rahi hai..."); await speak(r); }
+    await reply(r);
   }
   stop();
 }
-
 function stop() {
   live = false; player.pause();
   if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
   if (ctx) ctx.close(); ctx = null;
   ui("", "Ek baar dabao, haath free rakho");
 }
-
 $("mic").onclick = async () => {
   if (live) return stop();
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
@@ -202,29 +336,52 @@ $("mic").onclick = async () => {
   live = true; conversation();
 };
 
-$("tform").onsubmit = async (e) => {
-  e.preventDefault(); const t = $("tin").value.trim(); if (!t) return; $("tin").value = "";
-  const r = await post("/api/say", form({ text: t, sid })); show(r); speak(r);
-};
-$("reset").onclick = async () => {
-  stop(); await post("/api/forget", form({ sid }));
-  sid = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2); store.set("sakhi.sid", sid); location.reload();
-};
+async function typed(text) {
+  if (!text) return;
+  ui("think", "Soch rahi hoon...");
+  const r = await post("/api/say", form({ text, sid }));
+  await reply(r); ui(live ? "live" : "", live ? "Boliye, main sun rahi hoon" : "Ek baar dabao, haath free rakho");
+}
+$("typed").onsubmit = (e) => { e.preventDefault(); const t = $("tin").value.trim(); $("tin").value = ""; typed(t); };
+$("kbd").onclick = () => { $("typed").classList.toggle("on"); if ($("typed").classList.contains("on")) $("tin").focus(); };
+document.querySelectorAll("#sugg button").forEach(b => b.onclick = () => typed(b.textContent));
+$("reset").onclick = async () => { stop(); await post("/api/forget", form({ sid })); sid = newId(); store.set("sakhi.sid", sid); location.reload(); };
 
-async function loadAlerts() {
-  const r = await (await fetch("/api/alerts")).json();
-  $("alerts").innerHTML = r.alerts.length ? r.alerts.map(a => `<div class="alert ${a.kind === "mood" ? "mood" : ""}">
-      <h3>${esc(a.reason)}</h3><p><b>${esc(a.name || "Unregistered mother")}</b>${a.day != null ? ` · day ${a.day} after delivery` : ""}</p>
-      <p>She said: "${esc(a.kind === "mind" ? "(not shown: thoughts of self-harm)" : a.said)}"</p>
-      <p class="meta">${esc((a.at || "").replace("T", " "))} · flagged by ${esc(a.by)}</p></div>`).join("") : `<p class="empty">Koi alert nahi.</p>`;
+// ---- ASHA dashboard ----
+async function loadDash() {
+  const d = await (await fetch("/api/asha")).json();
+  const open = d.alerts.filter(a => !a.done);
+  $("s-m").textContent = d.mothers.length; $("s-a").textContent = open.length;
+  $("s-c").textContent = d.mothers.reduce((n, m) => n + m.moods.length, 0);
+  $("d-sub").textContent = new Date().toLocaleDateString("hi-IN", { weekday: "long", day: "numeric", month: "long" });
+  $("d-alerts").innerHTML = d.alerts.length ? d.alerts.slice(0, 12).map(a => `
+    <div class="acard ${a.kind === "mood" ? "mood" : ""} ${a.done ? "done" : ""}">
+      <div class="row1"><b>${esc(a.name || "Nayi maa")}${a.day != null ? ` · din ${a.day}` : ""}</b><span class="badge">${esc(a.reason.split(" (")[0].split(". ")[0])}</span></div>
+      ${a.said ? `<p>"${esc(a.said)}"</p>` : `<p>${esc(a.reason)}</p>`}
+      <div class="meta">${esc((a.at || "").replace("T", " ").slice(0, 16))} · flagged by ${esc(a.by)}${a.done ? " · visit ho gayi" : ""}</div>
+      ${a.done ? "" : `<button data-id="${a.id}">✓ Visit kar liya</button>`}
+    </div>`).join("") : `<p class="sub">Koi alert nahi.</p>`;
+  $("d-alerts").querySelectorAll("button[data-id]").forEach(b => b.onclick = async () => { await post(`/api/alerts/${b.dataset.id}/done`, new FormData()); loadDash(); });
+  $("d-mothers").innerHTML = d.mothers.map(m => {
+    const last = m.moods.length ? m.moods[m.moods.length - 1] : null;
+    const cls = last === null ? "" : last >= 13 ? "hi" : last >= 10 ? "mid" : "ok";
+    const pts = m.moods.map((s, i) => `${(i / Math.max(m.moods.length - 1, 1)) * 50},${18 - (s / 30) * 18}`).join(" ");
+    return `<div class="mcard"><div><div class="n">${esc(m.name)}</div><div class="d">Din ${m.day} / 40 · ${m.asked} sawaal${m.open ? ` · <b style="color:var(--red)">${m.open} alert</b>` : ""}</div></div>
+      <div class="spark">${m.moods.length > 1 ? `<svg width="52" height="20"><polyline points="${pts}" fill="none" stroke="#6a3093" stroke-width="2" stroke-linejoin="round"/></svg>` : ""}
+        ${last === null ? `<span class="mscore" style="background:#f1ebe6;color:var(--soft)">check baaki</span>` : `<span class="mscore ${cls}">${last}/30</span>`}</div>
+      <div class="bar"><i style="width:${Math.min(m.day, 40) / 40 * 100}%"></i></div></div>`;
+  }).join("") || `<p class="sub">Abhi koi maa registered nahi.</p>`;
+  const max = Math.max(1, ...d.topics.map(t => t.n));
+  $("d-topics").innerHTML = d.topics.map(t => `<div class="topic"><div class="t"><i style="width:${t.n / max * 100}%"></i><span>${esc(t.topic)}</span></div><b>${t.n}</b></div>`).join("");
 }
 function tab(which) {
   $("maa").hidden = which !== "maa"; $("dock").hidden = which !== "maa"; $("asha").hidden = which !== "asha";
   $("t-maa").classList.toggle("on", which === "maa"); $("t-asha").classList.toggle("on", which === "asha");
-  if (which === "asha") loadAlerts();
+  if (which === "asha") loadDash();
 }
 $("t-maa").onclick = () => tab("maa"); $("t-asha").onclick = () => tab("asha");
-setInterval(() => { if (!$("asha").hidden) loadAlerts(); }, 3000);
+setInterval(() => { if (!$("asha").hidden) loadDash(); }, 4000);
+loadMe();
 </script>
 </body>
 </html>

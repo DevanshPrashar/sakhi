@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS turns (id INTEGER PRIMARY KEY, sid TEXT, at TEXT, sai
 CREATE TABLE IF NOT EXISTS moods (id INTEGER PRIMARY KEY, sid TEXT, at TEXT, score INTEGER);
 CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, sid TEXT, at TEXT, kind TEXT, said TEXT, reason TEXT, by TEXT);
 """)
+try:
+    _conn.execute("ALTER TABLE alerts ADD COLUMN done TEXT")   # when the ASHA marked it visited
+except sqlite3.OperationalError:
+    pass
 
 
 def today():
@@ -81,6 +85,46 @@ def recent_alert(sid, hours=48):
 def all_alerts():
     return q("""SELECT a.*, m.name, m.delivered FROM alerts a LEFT JOIN mothers m ON m.sid=a.sid
                 ORDER BY a.id DESC LIMIT 100""")
+
+
+def alert_done(alert_id):
+    q("UPDATE alerts SET done=? WHERE id=?", (now(), alert_id))
+
+
+def overview():
+    """The ASHA's dashboard: every mother with her day, mood scores and open alerts, and the village's topics."""
+    mothers = q("SELECT * FROM mothers ORDER BY delivered DESC")
+    for m in mothers:
+        m["day"] = (today() - dt.date.fromisoformat(m["delivered"])).days
+        m["moods"] = [r["score"] for r in moods(m["sid"])]
+        m["open"] = q("SELECT COUNT(*) n FROM alerts WHERE sid=? AND done IS NULL", (m["sid"],))[0]["n"]
+        m["asked"] = q("SELECT COUNT(*) n FROM turns WHERE sid=?", (m["sid"],))[0]["n"]
+    topics = q("SELECT card, COUNT(*) n FROM turns WHERE card IS NOT NULL GROUP BY card ORDER BY n DESC LIMIT 6")
+    return mothers, topics
+
+
+DEMO = [  # (sid, name, days since delivery, mood scores, questions by card, alert)
+    ("demo-rekha", "Rekha (demo)", 21, [8, 11, 14], ["colostrum", "crying_nazar", "food", "less_milk"],
+     ("mood", "haan, roz rona aata hai", "Mood check score 14 of 30 (13 or more: likely postpartum depression). "
+      "Please visit.", "mood check")),
+    ("demo-anjali", "Anjali (demo)", 5, [], ["ghutti", "papaya", "colostrum", "bath"],
+     ("mother", "kal raat se bukhaar hai aur kaanp rahi hoon", "Danger sign (mother)", "code")),
+    ("demo-farzana", "Farzana (demo)", 33, [6, 5, 4], ["food", "iron_tablet", "papaya", "greens_gas", "food"], None),
+]
+
+
+def seed_demo():
+    """Three sample mothers so the ASHA view is not empty in a demo. Names say (demo). DEMO_SEED=0 turns it off."""
+    if os.getenv("DEMO_SEED", "1") == "0" or q("SELECT 1 FROM mothers WHERE sid LIKE 'demo-%' LIMIT 1"):
+        return
+    for sid, name, days, scores, cards, alert in DEMO:
+        add_mother(sid, name, days)
+        for card in cards:
+            add_turn(sid, "(demo)", "card", card, "")
+        for s in scores:
+            add_mood(sid, s)
+        if alert:
+            add_alert(sid, *alert)
 
 
 def forget(sid):
