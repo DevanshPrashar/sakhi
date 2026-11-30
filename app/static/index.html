@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakhi</title>
+<style>
+  :root { --bg:#fbf6f1; --card:#fff; --ink:#2b2320; --soft:#7a6a62; --rose:#c2185b; --rose2:#f8d7e3;
+          --red:#b71c1c; --red2:#fde2e2; --green:#2e7d32; --line:#eadfd6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, "Noto Sans", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; background:var(--card);
+           border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  header h1 { margin:0; font-size:20px; color:var(--rose); }
+  header small { display:block; color:var(--soft); font-size:12px; font-weight:400; }
+  .tabs { display:flex; gap:6px; }
+  .tabs button { border:1px solid var(--line); background:var(--bg); padding:7px 12px; border-radius:20px; font-size:14px; cursor:pointer; }
+  .tabs button.on { background:var(--rose); color:#fff; border-color:var(--rose); }
+  main { max-width:560px; margin:0 auto; padding:16px 16px 190px; }
+  .warn { background:#fff4e5; border:1px solid #ffd8a8; color:#7a4b00; padding:10px 12px; border-radius:10px; font-size:14px; margin-bottom:12px; }
+  .msg { margin:10px 0; display:flex; }
+  .msg .b { padding:10px 14px; border-radius:16px; max-width:86%; line-height:1.45; font-size:16px; }
+  .me { justify-content:flex-end; } .me .b { background:var(--rose2); border-bottom-right-radius:4px; }
+  .her .b { background:var(--card); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .her.danger .b { background:var(--red2); border-color:#f5b5b5; }
+  .src { display:block; margin-top:6px; font-size:12px; color:var(--soft); }
+  .src a { color:var(--soft); }
+  .calls { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .calls a, .calls span { background:var(--red); color:#fff; text-decoration:none; padding:8px 12px; border-radius:20px; font-size:14px; }
+  .calls span { background:#8d6e63; }
+  .note { margin-top:8px; font-size:13px; } .note a { color:var(--rose); }
+  .tag { font-size:11px; color:var(--soft); margin-top:4px; }
+  .dock { position:fixed; left:0; right:0; bottom:0; background:linear-gradient(transparent, var(--bg) 30%); padding:20px 16px 22px; text-align:center; }
+  #mic { width:96px; height:96px; border-radius:50%; border:none; background:var(--rose); color:#fff; font-size:15px; font-weight:600;
+         box-shadow:0 6px 20px rgba(194,24,91,.35); cursor:pointer; }
+  #mic.rec { background:var(--red); animation:pulse 1.2s infinite; }
+  #mic:disabled { opacity:.6; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(183,28,28,.5)} 100%{box-shadow:0 0 0 22px rgba(183,28,28,0)} }
+  #state { margin-top:8px; color:var(--soft); font-size:14px; min-height:18px; }
+  #typed { margin-top:6px; font-size:12px; } #typed summary { color:var(--soft); cursor:pointer; }
+  #typed form { display:flex; gap:6px; margin-top:6px; max-width:528px; margin-inline:auto; }
+  #typed input { flex:1; padding:8px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
+  .hello { text-align:center; color:var(--soft); margin:28px 0; line-height:1.6; }
+  .hello b { color:var(--ink); }
+  .alert { background:var(--card); border:1px solid var(--line); border-left:5px solid var(--red); border-radius:10px; padding:12px; margin:10px 0; }
+  .alert.mood { border-left-color:#ef6c00; }
+  .alert h3 { margin:0 0 4px; font-size:16px; } .alert p { margin:4px 0; font-size:14px; } .alert .meta { color:var(--soft); font-size:12px; }
+  .empty { color:var(--soft); text-align:center; margin-top:40px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sakhi <small>naye maa ki saheli</small></h1>
+  <div class="tabs"><button id="t-maa" class="on">Maa</button><button id="t-asha">ASHA didi</button></div>
+</header>
+
+<main id="maa">
+  <div id="keys" class="warn" hidden></div>
+  <div id="chat">
+    <div class="hello">Mic dabao aur bolo.<br>
+      <b>"Saas keh rahi hai pehla doodh mat pilao, sahi hai?"</b><br>
+      <b>"Kya khaun?"</b> &middot; <b>"Mera haal poocho"</b><br>
+      <b>"Ye Maaji ko bata do"</b></div>
+  </div>
+</main>
+
+<main id="asha" hidden>
+  <h2 style="font-size:18px">Alerts for <span id="asha-name">ASHA didi</span></h2>
+  <div id="alerts"><p class="empty">Koi alert nahi.</p></div>
+</main>
+
+<div class="dock" id="dock">
+  <button id="mic" aria-label="Bolne ke liye dabao">Bolo</button>
+  <div id="state">Dabao, bolo, phir dobara dabao</div>
+  <details id="typed"><summary>Mic nahi chal raha? Likh kar poochho</summary>
+    <form id="tform"><input id="tin" placeholder="Apna sawaal likho" autocomplete="off"><button>Bhejo</button></form>
+  </details>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const sid = (() => { try { let v = localStorage.getItem("sakhi.sid"); if (!v) { v = crypto.randomUUID(); localStorage.setItem("sakhi.sid", v); } return v; } catch { return "demo"; } })();
+let status = {}, rec = null, chunks = [], player = new Audio();
+
+fetch("/api/status").then(r => r.json()).then(s => {
+  status = s; $("asha-name").textContent = s.asha;
+  const miss = [!s.groq && "GROQ_API_KEY (speech and answers)", !s.cartesia && "CARTESIA_API_KEY / TTS_VOICE (Sakhi's voice)"].filter(Boolean);
+  if (miss.length) { $("keys").hidden = false; $("keys").textContent = "Key not set: " + miss.join(", ") + ". Copy .env.example to .env and add them."; }
+});
+
+function bubble(cls, html) {
+  const hello = document.querySelector(".hello"); if (hello) hello.remove();
+  const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = `<div class="b">${html}</div>`;
+  $("chat").appendChild(d); d.scrollIntoView({ behavior: "smooth", block: "end" }); return d;
+}
+const esc = (t) => (t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function show(r) {
+  if (r.heard) bubble("me", esc(r.heard));
+  if (r.error) { bubble("her danger", esc(r.error)); return; }
+  let html = esc(r.say);
+  if (r.source) html += `<span class="src">Source: ${r.source.url ? `<a href="${r.source.url}" target="_blank" rel="noopener">${esc(r.source.name)}</a>` : esc(r.source.name)}</span>`;
+  if (r.call) html += `<div class="calls">${r.call.map(([n, label]) => n === "asha"
+      ? (status.asha_phone ? `<a href="tel:${status.asha_phone}">${esc(label)}</a>` : `<span>${esc(label)}: alert bhej diya</span>`)
+      : `<a href="tel:${n}">${esc(label)}</a>`).join("")}</div>`;
+  if (r.kind === "elders" && r.audio) html += `<div class="note">🔊 Maaji ke liye voice note · <a download="sakhi-maaji.mp3" href="data:audio/mpeg;base64,${r.audio}">Save karo / WhatsApp pe bhejo</a></div>`;
+  if (r.progress) html += `<div class="tag">Mood check ${r.progress}</div>`;
+  bubble("her" + (r.kind === "danger" ? " danger" : ""), html);
+  if (r.audio) { player.src = "data:audio/mpeg;base64," + r.audio; player.play().catch(() => {}); }
+}
+
+async function send(body) {
+  $("mic").disabled = true; $("state").textContent = "Soch rahi hoon...";
+  try { show(await (await fetch(body.has("audio") ? "/api/turn" : "/api/say", { method: "POST", body })).json()); }
+  catch { bubble("her danger", "Server se baat nahi ho paayi. Phir se koshish karo."); }
+  $("mic").disabled = false; $("state").textContent = "Dabao, bolo, phir dobara dabao";
+}
+
+$("mic").onclick = async () => {
+  if (rec && rec.state === "recording") { rec.stop(); return; }
+  player.pause();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { $("state").textContent = "Mic ki permission chahiye (localhost ya https par)"; return; }
+  chunks = []; rec = new MediaRecorder(stream);
+  rec.ondataavailable = (e) => chunks.push(e.data);
+  rec.onstop = () => {
+    stream.getTracks().forEach(t => t.stop()); $("mic").classList.remove("rec"); $("mic").textContent = "Bolo";
+    const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+    const ext = (rec.mimeType || "").includes("mp4") ? "m4a" : "webm";
+    const f = new FormData(); f.append("audio", blob, "speech." + ext); f.append("sid", sid); send(f);
+  };
+  rec.start(); $("mic").classList.add("rec"); $("mic").textContent = "Ruko"; $("state").textContent = "Sun rahi hoon... bolne ke baad dabao";
+};
+
+$("tform").onsubmit = (e) => { e.preventDefault(); const t = $("tin").value.trim(); if (!t) return;
+  const f = new FormData(); f.append("text", t); f.append("sid", sid); $("tin").value = ""; send(f); };
+
+async function loadAlerts() {
+  const r = await (await fetch("/api/alerts")).json();
+  $("alerts").innerHTML = r.alerts.length ? r.alerts.map(a => `<div class="alert ${a.kind === "mood" ? "mood" : ""}">
+      <h3>${esc(a.reason)}</h3><p>${esc(a.mother)}</p><p>She said: "${esc(a.said)}"</p>
+      <p class="meta">${esc(a.at)} · flagged by ${esc(a.by)}</p></div>`).join("") : `<p class="empty">Koi alert nahi.</p>`;
+}
+function tab(which) {
+  $("maa").hidden = which !== "maa"; $("dock").hidden = which !== "maa"; $("asha").hidden = which !== "asha";
+  $("t-maa").classList.toggle("on", which === "maa"); $("t-asha").classList.toggle("on", which === "asha");
+  if (which === "asha") loadAlerts();
+}
+$("t-maa").onclick = () => tab("maa"); $("t-asha").onclick = () => tab("asha");
+setInterval(() => { if (!$("asha").hidden) loadAlerts(); }, 3000);
+</script>
+</body>
+</html>

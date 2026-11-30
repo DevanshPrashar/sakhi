@@ -1,0 +1,100 @@
+[
+  {
+    "id": "colostrum",
+    "myth": "Pehla peela gaadha doodh (khees) kharab hai, phenk do",
+    "say": "Pehla peela doodh bacche ka pehla teeka hai, isme bimari se ladne ki taakat hoti hai. Janm ke ek ghante ke andar bacche ko apna doodh pilana shuru karo, ise phenko mat.",
+    "source": "WHO: Breastfeeding",
+    "url": "https://www.who.int/health-topics/breastfeeding"
+  },
+  {
+    "id": "ghutti",
+    "myth": "Janm ke baad bacche ko shahad, ghutti, paani ya gaay ka doodh do",
+    "say": "Pehle chhah mahine bacche ko sirf maa ka doodh chahiye, paani, shahad ya ghutti bhi nahi. Shahad aur ghutti se chhote bacche ko infection ho sakta hai.",
+    "source": "WHO: Breastfeeding",
+    "url": "https://www.who.int/health-topics/breastfeeding"
+  },
+  {
+    "id": "less_milk",
+    "myth": "Doodh kam hai ya patla hai, bottle ka doodh shuru karo",
+    "say": "Doodh kam lage toh bacche ko baar baar, din raat mein aath se baarah baar pilao, jitna pilaogi utna doodh banega. Bottle shuru karne se apna doodh aur kam ho jaata hai.",
+    "source": "WHO: Breastfeeding",
+    "url": "https://www.who.int/health-topics/breastfeeding"
+  },
+  {
+    "id": "papaya",
+    "myth": "Delivery ke baad papita nahi khana chahiye",
+    "say": "Pakka papita delivery ke baad aur doodh pilate waqt khana theek hai, isme vitamin A aur fiber hota hai. Bas kaccha papita zyada mat khao.",
+    "source": "ICMR-NIN: Dietary Guidelines for Indians",
+    "url": "https://www.nin.res.in"
+  },
+  {
+    "id": "cold_foods",
+    "myth": "Kela, dahi, fal thande hain, maa aur bacche ko sardi ho jayegi",
+    "say": "Kela, dahi aur fal khane se maa ya bacche ko sardi nahi hoti, ye taakat dete hain. Bas fal dhokar aur taaza khao.",
+    "source": "ICMR-NIN: Dietary Guidelines for Indians",
+    "url": "https://www.nin.res.in"
+  },
+  {
+    "id": "greens_gas",
+    "myth": "Hari sabzi, dal ya chana khane se bacche ko gas hogi",
+    "say": "Hari patte wali sabzi, dal aur chana khoon badhate hain, aur inse bacche ko gas hona zaroori nahi. Agar kisi ek cheez ke baad baccha baar baar pareshan ho, tab sirf woh cheez kam karke dekho.",
+    "source": "ICMR-NIN: Dietary Guidelines for Indians",
+    "url": "https://www.nin.res.in"
+  },
+  {
+    "id": "less_water",
+    "myth": "Kam paani piyo, pet nahi badhega aur thand nahi lagegi",
+    "say": "Doodh pilane wali maa ko pyaas zyada lagti hai, isliye jab bhi pyaas lage paani piyo. Kam paani se kabz aur thakaan badhti hai, pet nahi ghatta.",
+    "source": "ICMR-NIN: Dietary Guidelines for Indians",
+    "url": "https://www.nin.res.in"
+  },
+  {
+    "id": "ghee",
+    "myth": "Bahut saara ghee aur laddu khao, tabhi doodh aur taakat aayegi",
+    "say": "Ghee aur laddu thode khao, lekin bahut zyada ghee se sirf vazan badhta hai, doodh nahi. Doodh ke liye roti, dal, sabzi, doodh aur fal ka poora khaana chahiye.",
+    "source": "ICMR-NIN: Dietary Guidelines for Indians",
+    "url": "https://www.nin.res.in"
+  },
+  {
+    "id": "iron_tablet",
+    "myth": "Delivery ho gayi, ab iron ki goli band kar do",
+    "say": "Delivery ke baad bhi chhah mahine tak roz iron ki laal goli lena hai, kyunki khoon ki kami maa ko bahut thaka deti hai. Goli khaane ke baad lo, chai ke saath nahi.",
+    "source": "MoHFW: Anemia Mukt Bharat",
+    "url": "https://anemiamuktbharat.info"
+  },
+  {
+    "id": "bath",
+    "myth": "Delivery ke baad kai din nahana nahi chahiye",
+    "say": "Delivery ke baad nahana theek hai, saaf rehne se infection ka khatra kam hota hai. Gungune paani se naha sakti ho.",
+    "source": "WHO: Postnatal care recommendations (2022)",
+    "url": "https://www.who.int/publications/i/item/9789240045989"
+  },
+  {
+    "id": "bed_rest",
+    "myth": "Chaalis din bistar se mat utho, bilkul mat chalo",
+    "say": "Thoda thoda chalna delivery ke baad achha hai, isse pairon mein khoon ka thakka banne ka khatra kam hota hai aur taakat jaldi aati hai. Bas kuch hafte bhaari saman mat uthao.",
+    "source": "WHO: Postnatal care recommendations (2022)",
+    "url": "https://www.who.int/publications/i/item/9789240045989"
+  },
+  {
+    "id": "kajal",
+    "myth": "Bacche ki aankh mein kajal ya surma lagao, aankhein badi hongi aur nazar nahi lagegi",
+    "say": "Bacche ki aankh mein kajal ya surma mat lagao, isme sisa ho sakta hai aur aankh mein infection ho sakta hai. Nazar ka teeka lagana ho toh aankh se door lagao.",
+    "source": "US FDA: Kohl, kajal, surma and lead",
+    "url": "https://www.fda.gov/cosmetics/cosmetic-products/kohl-kajal-al-kahal-surma-tiro-tozali-or-kwalli-any-name-beware-lead-poisoning"
+  },
+  {
+    "id": "crying_nazar",
+    "myth": "Baar baar rona aana, udaasi, kamzori ya nazar hai",
+    "say": "Delivery ke baad pehle do hafte mann bhaari hona aur rona aana bahut aam hai, ye kamzori ya nazar nahi hai. Agar do hafte se zyada rahe ya bahut bhaari lage, toh ye ilaaj wali bimari hai, aur aap Tele-MANAS 14416 pe muft baat kar sakti ho.",
+    "source": "MoHFW: Tele-MANAS",
+    "url": "https://telemanas.mohfw.gov.in"
+  },
+  {
+    "id": "food",
+    "myth": "Kya khaun? Khoon aur taakat ke liye kya khana chahiye",
+    "say": "Khoon badhane ke liye ragi, bhuna chana aur gur, palak ya sarson jaise hare patte, aur dal roz khao. Saath mein nimbu ya amla lo taaki iron achhe se lage, aur khaane ke saath chai mat piyo.",
+    "source": "ICMR-NIN: Dietary Guidelines for Indians; MoHFW: Anemia Mukt Bharat",
+    "url": "https://www.nin.res.in"
+  }
+]

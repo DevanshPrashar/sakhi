@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sakhi pitch deck</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: #2b2320; }
+  section { width: 1280px; height: 720px; padding: 56px 72px; page-break-after: always; position: relative; background: #fbf6f1; overflow: hidden; }
+  section:last-child { page-break-after: auto; }
+  h1 { font-size: 64px; margin: 0 0 12px; color: #c2185b; }
+  h2 { font-size: 38px; margin: 0 0 22px; color: #c2185b; }
+  p, li { font-size: 22px; line-height: 1.45; }
+  ul { margin: 0; padding-left: 26px; } li { margin: 6px 0; }
+  .lead { font-size: 28px; color: #5a4a44; max-width: 1000px; }
+  .num { font-size: 13px; position: absolute; bottom: 22px; right: 36px; color: #9a8a82; }
+  .src { font-size: 14px; color: #7a6a62; position: absolute; bottom: 22px; left: 72px; right: 140px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 22px; }
+  .stat { background: #fff; border: 1px solid #eadfd6; border-radius: 14px; padding: 20px; }
+  .stat b { display: block; font-size: 46px; color: #c2185b; }
+  .stat span { font-size: 19px; }
+  table { border-collapse: collapse; width: 100%; font-size: 18px; background: #fff; }
+  th, td { border: 1px solid #eadfd6; padding: 9px 12px; text-align: left; vertical-align: top; }
+  th { background: #f8d7e3; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+  .quote { background: #fff; border-left: 6px solid #c2185b; padding: 14px 20px; font-size: 22px; margin: 10px 0; }
+  .flow li { margin: 10px 0; }
+</style></head><body>
+
+<section>
+  <h1>Sakhi</h1>
+  <p class="lead">A voice friend for new mothers in the 40 days after birth. She asks out loud in Hinglish; Sakhi answers in two gentle, sourced sentences, catches danger signs first, and tells her ASHA worker when she needs help.</p>
+  <p style="margin-top:60px">India Runs on Voice (Scaler x Wispr Flow) &middot; Round 2 &middot; Theme: <b>Healthcare access</b></p>
+  <p>Working prototype: one page, one mic button, a Mother view and an ASHA view. Runs with <code>docker compose up</code>.</p>
+  <div class="num">1</div>
+</section>
+
+<section>
+  <h2>The problem</h2>
+  <p class="lead">In a joint family, the new mother's diet and baby care are decided by custom, and her sadness is called weakness or <i>nazar</i>. Nobody she trusts can answer "is this right?" at 3 a.m.</p>
+  <div class="grid" style="margin-top:30px">
+    <div class="stat"><b>22%</b><span>of Indian mothers have postpartum depression (pooled estimate, 38 studies, 20,043 women)</span></div>
+    <div class="stat"><b>57%</b><span>of Indian women aged 15-49 are anaemic (NFHS-5); a new mother loses blood and then avoids iron foods by custom</span></div>
+    <div class="stat"><b>15.4%</b><span>of babies in Bareilly villages (UP) did not get the first milk; the top reason was that mothers believed it was bad for the child</span></div>
+  </div>
+  <p style="margin-top:26px">Common advice she hears: throw away the first yellow milk, give ghutti or honey, skip papaya and greens, drink less water, do not bathe, stay in bed for 40 days, put kajal in the baby's eyes.</p>
+  <div class="src">Sources: Upadhyay et al., Bulletin of the WHO 2017 (PMC5689195); NFHS-5 via Lok Sabha answer; J Family Community Med 2012, Bhojipura block, Bareilly (PMC3410177).</div>
+  <div class="num">2</div>
+</section>
+
+<section>
+  <h2>Who has it, where, how often</h2>
+  <div class="two">
+    <div><ul>
+      <li><b>Who:</b> new mothers living with in-laws in Hindi-speaking villages of Uttar Pradesh, Bihar and Madhya Pradesh.</li>
+      <li><b>Where:</b> at home, in the 40-day confinement; the nearest trusted health person is the ASHA, who visits a few times.</li>
+      <li><b>How often:</b> every day for 40 days, at every meal, every feed and every sleepless night.</li>
+      <li><b>What she has:</b> a shared or basic phone, WhatsApp voice notes, limited reading in English or Hindi script.</li>
+    </ul></div>
+    <div>
+      <div class="quote">"Saas keh rahi hai pehla doodh mat pilao, sahi hai?"<br><small>My mother-in-law says don't give the first milk. Is that right?</small></div>
+      <div class="quote">"Kya khaun ki khoon badhe?"<br><small>What should I eat to build blood?</small></div>
+      <div class="quote">"Pata nahi kyun, bas rona aata hai."<br><small>I don't know why, I just keep crying.</small></div>
+    </div>
+  </div>
+  <div class="num">3</div>
+</section>
+
+<section>
+  <h2>Why voice comes first</h2>
+  <ul>
+    <li><b>Her hands are full.</b> She is holding a newborn, often at night. Typing is the last thing she can do.</li>
+    <li><b>Many cannot read the answer.</b> A text app or a form would never be opened; a spoken answer in Hinglish is the only version she can use.</li>
+    <li><b>Advice in these homes is spoken.</b> Elders tell, she listens. Sakhi answers the same way, and makes a voice note the elders hear played aloud. A link would be ignored.</li>
+    <li><b>A mood question spoken kindly gets an honest answer</b> that a checkbox never would. The depression screen is a conversation, not a form.</li>
+    <li><b>Voice works on the phones she has:</b> a browser today, a WhatsApp voice note or a plain phone call next.</li>
+  </ul>
+  <div class="num">4</div>
+</section>
+
+<section>
+  <h2>The product: one spoken turn</h2>
+  <ol class="flow">
+    <li><b>She speaks</b> in Hinglish. Whisper (Groq) writes it down in Latin script.</li>
+    <li><b>Danger signs are checked first, in code:</b> heavy bleeding, fever, infected stitches, fits, breathlessness, severe headache, the baby not feeding or breathing badly, thoughts of self-harm. A match means no advice: buttons for 108, Tele-MANAS 14416 and the ASHA, and an alert on the ASHA view.</li>
+    <li><b>Otherwise the model only chooses a myth card</b> (14 cards: colostrum, ghutti, papaya, cold foods, greens, water, ghee, iron tablets, bathing, bed rest, kajal, less milk, crying and nazar, what to eat). Each answer is pre-written, two sentences, with its source (WHO, ICMR-NIN, MoHFW).</li>
+    <li><b>"Mera haal poocho"</b> starts the 10-question Edinburgh Postnatal Depression Scale as conversation. A score of 13 or more, or any yes to self-harm, alerts the ASHA.</li>
+    <li><b>"Ye Maaji ko bata do"</b> makes a respectful voice note for the elders that never says they are wrong.</li>
+    <li><b>Sakhi speaks the answer</b> (Cartesia, Hindi voice).</li>
+  </ol>
+  <div class="num">5</div>
+</section>
+
+<section>
+  <h2>Built so the model cannot hurt her</h2>
+  <div class="two">
+    <div><ul>
+      <li><b>Code decides what must never go wrong:</b> danger signs, the depression score, the cut-off and who is alerted.</li>
+      <li><b>The model routes, it does not advise.</b> It picks a card, maps one answer to 0-3, or writes the elders' note. It can raise a danger flag the code missed, never lower one.</li>
+      <li><b>Every health answer is sourced</b> and shown with its link. Anything off-card is marked "please confirm with your ASHA didi".</li>
+      <li><b>Tests with no network:</b> danger patterns, routing words, the mood arithmetic and the self-harm alert.</li>
+    </ul></div>
+    <div>
+      <table>
+        <tr><th>Measured, 30 Nov 2026</th><th>Result</th></tr>
+        <tr><td>Routing, 5 sentences, qwen3.8-27b</td><td>5/5, 0.86 s mean</td></tr>
+        <tr><td>Same, gpt-oss-120b</td><td>4/5, 1.51 s mean</td></tr>
+        <tr><td>Full spoken turn (speech in, voice out)</td><td>4.4-6.9 s</td></tr>
+        <tr><td>"Bohot pez bukhaar" (Whisper misheard "tez")</td><td>still caught as fever</td></tr>
+        <tr><td>Infected stitches: model caught it, code missed</td><td>added to code the same hour</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="num">6</div>
+</section>
+
+<section>
+  <h2>Addressable market</h2>
+  <div class="grid">
+    <div class="stat"><b>~99 lakh</b><span>births registered in 2023 in UP (49.7 lakh), Bihar (29.4 lakh) and MP (19.9 lakh): our first market</span></div>
+    <div class="stat"><b>~2.5 crore</b><span>births a year in India (our estimate from SRS 2023 crude birth rate 18.4 per 1,000)</span></div>
+    <div class="stat"><b>10.4 lakh</b><span>ASHA workers: the channel that reaches every one of these mothers</span></div>
+  </div>
+  <ul style="margin-top:28px">
+    <li>Every birth is a 40-day window of daily questions, so each mother is about 40-80 spoken turns.</li>
+    <li>Bihar (25.8), UP (23.6) and MP (22.5) have the highest birth rates in India (SRS 2023), and the most joint-family households.</li>
+    <li>The buyer is not the mother: state National Health Missions, CSR programmes and maternal-health NGOs already pay for ASHA tools and messaging.</li>
+  </ul>
+  <div class="src">Sources: state birth registrations 2023 (The South First); SRS Statistical Report 2023; government factsheet, Sep 2026 (10.40 lakh ASHAs).</div>
+  <div class="num">7</div>
+</section>
+
+<section>
+  <h2>What it depends on, and the risks</h2>
+  <table>
+    <tr><th>Dependency</th><th>Used for</th><th>Cost</th><th>Risk, and what we do about it</th></tr>
+    <tr><td>Groq, Whisper large v3</td><td>Speech to text</td><td>$0.111 per audio hour, 10 s minimum per request (about $0.0003 a turn)</td><td>Our Groq key expired twice in 2026. Swap is one file (<code>brain.py</code>); Sarvam Saaras is the Indian fallback.</td></tr>
+    <tr><td>Groq, qwen3.8-27b</td><td>Routing to a card, scoring one mood answer</td><td>Preview model, about $0.80 / $4.00 per million tokens (third-party listing, to confirm); a routing call is ~700 tokens</td><td>Models disappear: the one we planned on (Llama 3.3 70B) was gone on build day. Model name is one setting; we re-run the 5-sentence check before switching.</td></tr>
+    <tr><td>Cartesia, Sonic 3</td><td>Sakhi's voice</td><td>Billed per character; a reply is 150-300 characters (plan price to confirm)</td><td>Free credits ran out within a day in our earlier project. Sarvam Bulbul (Indian servers) or our own voice model are drop-in options.</td></tr>
+    <tr><td>Browser microphone</td><td>Recording</td><td>Free</td><td>Needs https; basic phones need the phone-call version (next build).</td></tr>
+  </table>
+  <p>Without any key the app still starts and says which key is missing. Safety checks and myth cards are ours and need no provider.</p>
+  <div class="num">8</div>
+</section>
+
+<section>
+  <h2>Go-to-market</h2>
+  <div class="two">
+    <div><ul>
+      <li><b>Through the ASHA, not the app store.</b> The ASHA plays Sakhi on her home visits after a birth and saves the number on the mother's phone. One trusted person introduces it.</li>
+      <li><b>Free for the mother.</b> Paid per enrolled mother by state NHMs, CSR maternal-health programmes and NGOs.</li>
+      <li><b>The ASHA gets something back:</b> alerts and mood scores on her phone instead of a paper register.</li>
+    </ul></div>
+    <div><ul>
+      <li><b>Pilot (8 weeks):</b> one block in UP with an NGO partner, 10 ASHAs, 50 mothers.</li>
+      <li><b>We measure:</b> share of questions answered from a card; danger alerts reached within 24 hours; mood checks completed; first milk given.</li>
+      <li><b>Before the pilot:</b> clinician review of every card, a validated Hindi EPDS, alerts to the ASHA by SMS or WhatsApp.</li>
+      <li><b>Then:</b> a plain phone number for basic phones; Bhojpuri and Awadhi; the state NHM.</li>
+    </ul></div>
+  </div>
+  <div class="num">9</div>
+</section>
+
+<section>
+  <h2>Built today, and next</h2>
+  <div class="two">
+    <div><p><b>Working now</b></p><ul>
+      <li>Voice in (Hinglish), danger check in code, 14 sourced myth cards, spoken answers</li>
+      <li>Conversational EPDS mood check with alerts</li>
+      <li>"Ye Maaji ko bata do" voice note for elders</li>
+      <li>ASHA view with every alert and who flagged it</li>
+      <li>Docker Compose, starts without keys, tests with no network</li>
+    </ul></div>
+    <div><p><b>Not yet, said plainly</b></p><ul>
+      <li>Not a medical device; cards need clinician review</li>
+      <li>Our Hinglish EPDS wording is not a validated translation</li>
+      <li>Alerts show on the ASHA view; SMS/WhatsApp to her phone is next</li>
+      <li>Phone-call version for basic phones is next</li>
+      <li>State is in memory: one process, a prototype</li>
+    </ul></div>
+  </div>
+  <div class="num">10</div>
+</section>
+
+</body></html>
