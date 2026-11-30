@@ -3,6 +3,8 @@ services:
     build: .
     ports:
       - "8000:8000"
+    volumes:
+      - ./data:/srv/data   # what Sakhi remembers survives a restart
     env_file:
       - path: .env
         required: false   # starts without keys; the page says "key not set"

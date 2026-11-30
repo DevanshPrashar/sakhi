@@ -11,7 +11,7 @@ cp .env.example .env      # optional: add keys (see below)
 docker compose up --build
 ```
 
-Open http://localhost:8000 and press **Bolo**. The browser asks for the microphone; that works on `localhost` or `https`.
+Open http://localhost:8000 and tap **Baat karo** once. From then on it is hands-free: Sakhi speaks, listens, notices when you stop (about a second of quiet), answers aloud, and listens again, until you tap **Band karo**. Her hands are full with a newborn; she should never have to tap per question. The browser asks for the microphone; that works on `localhost` or `https`. "Naya demo" starts again as a new mother.
 
 The app starts and shows its main screen **without any keys**; it then says which key is missing. With keys:
 
@@ -22,9 +22,20 @@ The app starts and shows its main screen **without any keys**; it then says whic
 
 Without Docker: `pip install -r requirements.txt` then `uvicorn app.main:app --port 8000`.
 
+## She is remembered, for all 40 days
+
+The first time, Sakhi asks by voice: *"Aapka naam kya hai, aur delivery ko kitne din hue?"* From then on every visit opens with who she is today and a follow-up, from what is saved in SQLite (`app/db.py`):
+
+- *"Namaste Priya, aaj aapka 9va din hai."*
+- After a danger alert in the last 48 hours: *"Pichhli baar aapne bataya tha: ... Ab kaisa hai?"* (after a self-harm alert her words are never read back; Sakhi asks gently and names Tele-MANAS).
+- Every 3 days from day 3: *"Kya main aapka haal poochhun?"*, and "haan" starts the mood check.
+- Otherwise the last topic: *"Pichhli baar aapne papite ke baare mein poocha tha."*
+
+Every turn, mood score and alert is kept, and the ASHA view shows each alert with the mother's name and day since delivery. `SAKHI_TODAY=2026-12-05` moves the clock for a demo.
+
 ## What one turn does
 
-1. **She speaks** (tap Bolo, speak, tap again). Whisper transcribes Hinglish in Latin script.
+1. **She speaks.** Whisper transcribes Hinglish in Latin script.
 2. **Danger signs, in code, first.** `app/safety.py` checks for heavy bleeding, fever, infected stitches, fits, breathlessness, severe headache, baby not feeding or breathing badly, and thoughts of self-harm, in Hinglish, Devanagari and English. A match means no advice: she gets 108 / Tele-MANAS 14416 / ASHA buttons and the ASHA tab gets an alert. The model can add a danger flag the patterns missed; it can never remove one.
 3. **Myth cards, not model opinions.** The model only *routes* her words to one of 14 cards in `app/cards.json` (colostrum, ghutti and honey, papaya, cold foods, greens and gas, water, ghee, iron tablets, bathing, bed rest, kajal, less milk, crying and nazar, what to eat). Each card's spoken answer is pre-written and carries its source link.
 4. **Mood check by conversation.** "Mera haal poocho" starts the ten Edinburgh Postnatal Depression Scale (EPDS) questions, asked one at a time in Hinglish. The model maps each spoken answer to 0-3; **adding up, the cut-off (13 or more) and the alert are in code** (`app/mood.py`). Any "yes" to the self-harm question alerts at once.
@@ -47,13 +58,15 @@ Measured on 30 Nov 2026: five routing sentences, `qwen/qwen3.8-27b` 5/5 at 0.86 
 - A prototype, not a medical device. Cards were written from public guidance and still need review by a clinician.
 - The Hinglish EPDS wording is ours, **not a validated translation**; a field version must use a validated Hindi EPDS.
 - Danger patterns over-trigger on purpose (no negation handling: "bukhaar nahi hai" still alerts).
-- One process, state in memory; alerts appear on the ASHA tab here. In the field they go to the ASHA's phone by SMS or WhatsApp.
+- One process and one SQLite file; alerts appear on the ASHA tab here. In the field they go to the ASHA's phone by SMS or WhatsApp.
+- Hands-free listening uses a simple loudness threshold learnt from the room in the first 0.4 s; she cannot interrupt Sakhi mid-answer yet.
 - A plain phone-call (IVR) version for basic phones is the next build, not this one.
 
 ## Layout
 
 ```
-app/main.py      one turn: safety -> mood -> route -> card / elders / general -> voice
+app/main.py      one turn: safety -> who she is -> mood -> route -> card / elders / general -> voice; the opener
+app/db.py        mothers, turns, mood scores, alerts (SQLite)
 app/safety.py    danger signs (code)          app/mood.py     EPDS questions and scoring (code)
 app/cards.json   14 sourced myth cards        app/brain.py    Groq: Whisper + routing model
 app/voice.py     Cartesia text to speech      app/static/     the one page (Maa / ASHA didi)
