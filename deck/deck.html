@@ -27,7 +27,7 @@
 
 <section>
   <h1>Sakhi</h1>
-  <p class="lead">A voice friend for new mothers in the 40 days after birth. She asks out loud in Hinglish; Sakhi answers in two gentle, sourced sentences, catches danger signs first, and tells her ASHA worker when she needs help.</p>
+  <p class="lead">A voice friend for new mothers after birth, for as long as recovery takes. She asks out loud in Hinglish; Sakhi answers in two gentle, sourced sentences, catches danger signs first, and tells her ASHA worker when she needs help.</p>
   <p style="margin-top:60px">India Runs on Voice (Scaler x Wispr Flow) &middot; Round 2 &middot; Theme: <b>Healthcare access</b></p>
   <p>Working prototype: one page, one mic button, a Mother view and an ASHA view. Runs with <code>docker compose up</code>.</p>
   <div class="num">1</div>
@@ -51,8 +51,8 @@
   <div class="two">
     <div><ul>
       <li><b>Who:</b> new mothers living with in-laws in Hindi-speaking villages of Uttar Pradesh, Bihar and Madhya Pradesh.</li>
-      <li><b>Where:</b> at home, in the 40-day confinement; the nearest trusted health person is the ASHA, who visits a few times.</li>
-      <li><b>How often:</b> every day for 40 days, at every meal, every feed and every sleepless night.</li>
+      <li><b>Where:</b> at home, through the 40-day confinement and the months after it; the nearest trusted health person is the ASHA, who visits a few times.</li>
+      <li><b>How often:</b> every day, at every meal, every feed and every sleepless night; recovery and low mood do not end at 40 days.</li>
       <li><b>What she has:</b> a shared or basic phone, WhatsApp voice notes, limited reading in English or Hindi script.</li>
     </ul></div>
     <div>
@@ -83,7 +83,7 @@
     <li><b>She speaks</b> in Hinglish. Whisper (Groq) writes it down in Latin script.</li>
     <li><b>Danger signs are checked first, in code:</b> heavy bleeding, fever, infected stitches, fits, breathlessness, severe headache, the baby not feeding or breathing badly, thoughts of self-harm. A match means no advice: buttons for 108, Tele-MANAS 14416 and the ASHA, and an alert on the ASHA view.</li>
     <li><b>Otherwise the model only chooses a myth card</b> (14 cards: colostrum, ghutti, papaya, cold foods, greens, water, ghee, iron tablets, bathing, bed rest, kajal, less milk, crying and nazar, what to eat). Each answer is pre-written, two sentences, with its source (WHO, ICMR-NIN, MoHFW).</li>
-    <li><b>"Mera haal poocho"</b>, or Sakhi's own offer every 3 days, starts the 10-question Edinburgh Postnatal Depression Scale as conversation. A score of 13 or more, or any yes to self-harm, alerts the ASHA.</li>
+    <li><b>"Mera haal poocho"</b>, or Sakhi's own offer (every 3 days for six weeks, then weekly, then every 2 weeks, with no end date), starts the 10-question Edinburgh Postnatal Depression Scale as conversation. A score of 13 or more, or any yes to self-harm, alerts the ASHA.</li>
     <li><b>"Ye Maaji ko bata do"</b> makes a respectful voice note for the elders that never says they are wrong.</li>
     <li><b>Sakhi speaks the answer</b> (Cartesia, Hindi voice).</li>
   </ol>
@@ -121,7 +121,7 @@
     <div class="stat"><b>10.4 lakh</b><span>ASHA workers: the channel that reaches every one of these mothers</span></div>
   </div>
   <ul style="margin-top:28px">
-    <li>Every birth is a 40-day window of daily questions, so each mother is about 40-80 spoken turns.</li>
+    <li>Every birth brings months of daily questions, and Sakhi keeps checking her mood for as long as she uses it.</li>
     <li>Bihar (25.8), UP (23.6) and MP (22.5) have the highest birth rates in India (SRS 2023), and the most joint-family households.</li>
     <li>The buyer is not the mother: state National Health Missions, CSR programmes and maternal-health NGOs already pay for ASHA tools and messaging.</li>
   </ul>
@@ -165,7 +165,7 @@
   <div class="two">
     <div><p><b>Working now</b></p><ul>
       <li>Hands-free conversation: one tap, Sakhi listens, answers aloud, listens again</li>
-      <li>Remembers each mother: name and day since delivery asked by voice, follow-up on the last alert, mood check offered every 3 days</li>
+      <li>Remembers each mother: name and day since delivery asked by voice, follow-up on the last alert, mood check offered every 3 days at first and then less often, never stopping</li>
       <li>Voice in (Hinglish), danger check in code, 14 sourced myth cards, spoken answers</li>
       <li>Conversational EPDS mood check with alerts</li>
       <li>"Ye Maaji ko bata do" voice note for elders</li>

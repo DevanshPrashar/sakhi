@@ -34,6 +34,9 @@
   .seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; font: 600 13px "Mukta"; color: var(--soft); cursor: pointer; }
   .seg button.on { background: var(--card); color: var(--rose); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
 
+  .langbar { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+  .langbar .seg button { padding: 4px 12px; }
+
   .view { flex: 1; overflow-y: auto; padding: 4px 16px 16px; scroll-behavior: smooth; }
   .view::-webkit-scrollbar { width: 0; }
   .warn { background: var(--amber-l); color: #7a4b00; padding: 10px 12px; border-radius: 14px; font-size: 13.5px; margin: 6px 0 10px; }
@@ -47,9 +50,6 @@
   .journey .name { font-size: 22px; font-weight: 700; margin: 0 0 2px; }
   .journey .day { display: flex; align-items: baseline; gap: 6px; font-size: 14px; opacity: .95; }
   .journey .day b { font-size: 30px; line-height: 1; }
-  .ticks { display: grid; grid-template-columns: repeat(40, 1fr); gap: 2px; margin: 12px 0 8px; }
-  .ticks i { height: 7px; border-radius: 3px; background: rgba(255,255,255,.28); }
-  .ticks i.done { background: #fff; } .ticks i.now { background: #ffe082; box-shadow: 0 0 0 2px rgba(255,224,130,.4); }
   .pills { display: flex; gap: 6px; flex-wrap: wrap; position: relative; z-index: 1; }
   .pill { font-size: 12px; background: rgba(255,255,255,.2); padding: 3px 10px; border-radius: 999px; }
 
@@ -130,9 +130,7 @@
   .acard button { margin-top: 8px; border: 0; background: var(--teal); color: #fff; border-radius: 999px; padding: 6px 14px; font: 600 13px "Mukta"; cursor: pointer; }
   .mcard { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 8px; }
   .mcard .n { font-weight: 700; } .mcard .d { font-size: 12.5px; color: var(--soft); }
-  .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #f1e4da; overflow: hidden; }
-  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--rose), var(--saffron)); border-radius: 3px; }
-  .spark { display: flex; align-items: center; gap: 6px; }
+    .spark { display: flex; align-items: center; gap: 6px; }
   .mscore { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
   .ok { background: var(--teal-l); color: var(--teal); } .mid { background: var(--amber-l); color: #8a5800; } .hi { background: var(--red-l); color: var(--red); }
   .topic { display: grid; grid-template-columns: 1fr 34px; gap: 8px; align-items: center; margin: 7px 0; font-size: 13.5px; }
@@ -151,22 +149,23 @@
       <path d="M37 18c-6 0-10 4-12 9 6 1 11-3 12-9z" opacity=".8"/></g>
       <path d="M12 31c4 5 20 5 24 0" stroke="#e8913a" stroke-width="2.6" fill="none" stroke-linecap="round"/>
       <circle cx="24" cy="36.5" r="2.2" fill="#e8913a"/></svg>
-    <div class="brand"><b>Sakhi</b><small>nayi maa ki saheli</small></div>
-    <div class="seg"><button id="t-maa" class="on">Maa</button><button id="t-asha">ASHA</button></div>
+    <div class="brand"><b>Sakhi</b><small data-t="tag">nayi maa ki saheli</small></div>
+    <div class="seg"><button id="t-maa" class="on" data-t="maa">Maa</button><button id="t-asha">ASHA</button></div>
   </div>
 
   <!-- Mother -->
   <div class="view" id="maa">
     <div id="keys" class="warn" hidden></div>
+    <div class="langbar"><div class="seg" id="lang" role="group" aria-label="Bhasha / भाषा">
+      <button data-l="hinglish">Hinglish</button><button data-l="hi">हिंदी</button></div></div>
     <div class="journey" id="journey">
-      <div class="greet">Sakhi aapke saath hai</div>
-      <div class="name" id="j-name">Namaste, nayi maa</div>
-      <div class="day" id="j-day"><span>Ek baar button dabao, Sakhi aapka naam poochhegi</span></div>
-      <div class="ticks" id="ticks"></div>
-      <div class="pills" id="j-pills"><span class="pill">40 din ki dekhbhal</span><span class="pill">Haath free</span></div>
+      <div class="greet" data-t="greet">Sakhi aapke saath hai</div>
+      <div class="name" id="j-name" data-t="newmaa">Namaste, nayi maa</div>
+      <div class="day" id="j-day"><span data-t="firsttap">Ek baar button dabao, Sakhi aapka naam poochhegi</span></div>
+      <div class="pills" id="j-pills"><span class="pill" data-t="always">Jab tak zaroorat, saath</span><span class="pill" data-t="handsfree">Haath free</span></div>
     </div>
     <div class="chat" id="chat">
-      <div class="empty-hero" id="hero">Ek baar mic dabao, phir bas baat karo.<br>Sakhi sunegi, jawaab degi, aur phir sunegi.<br>
+      <div class="empty-hero" id="hero" data-h="hero">Ek baar mic dabao, phir bas baat karo.<br>Sakhi sunegi, jawaab degi, aur phir sunegi.<br>
         <b>Khaana &middot; doodh pilana &middot; ghar ki salah &middot; mann ki baat</b></div>
     </div>
   </div>
@@ -187,24 +186,18 @@
   </div>
 
   <div class="dock" id="dock">
-    <div class="sugg" id="sugg">
-      <button>Saas keh rahi hai pehla doodh mat pilao, sahi hai?</button>
-      <button>Kya khaun ki khoon badhe?</button>
-      <button>Mera haal poocho</button>
-      <button>Ye Maaji ko bata do</button>
-      <button>Papita kha sakti hoon?</button>
-    </div>
+    <div class="sugg" id="sugg"></div>
     <div class="stage">
-      <button class="side" id="kbd" title="Likh kar poochho" aria-label="Likh kar poochho">
+      <button class="side" id="kbd" data-a="type" title="Likh kar poochho" aria-label="Likh kar poochho">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
       <div class="orbwrap" id="orb"><div class="ring r2"></div><div class="ring"></div>
-        <button id="mic" aria-label="Baat shuru karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <button id="mic" data-a="mic" aria-label="Baat shuru karo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button></div>
-      <button class="side" id="reset" title="Naya demo (nayi maa)" aria-label="Naya demo">
+      <button class="side" id="reset" data-a="reset" title="Naya demo (nayi maa)" aria-label="Naya demo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
     </div>
     <div id="state">Ek baar button dabao, haath free rakho</div>
-    <form id="typed"><input id="tin" placeholder="Apna sawaal likho" autocomplete="off"><button>Bhejo</button></form>
+    <form id="typed"><input id="tin" data-p="ask" placeholder="Apna sawaal likho" autocomplete="off"><button data-t="send">Bhejo</button></form>
   </div>
 </div>
 
@@ -216,6 +209,50 @@ const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.rando
 let sid = store.get("sakhi.sid") || newId(); store.set("sakhi.sid", sid);
 let status = {}, player = new Audio();
 const AV = `<div class="av"><svg viewBox="0 0 48 48"><g fill="#b8326a"><path d="M24 9c4 5 4 11 0 16-4-5-4-11 0-16z"/><path d="M11 18c6 0 10 4 12 9-6 1-11-3-12-9z" opacity=".8"/><path d="M37 18c-6 0-10 4-12 9 6 1 11-3 12-9z" opacity=".8"/></g><path d="M12 31c4 5 20 5 24 0" stroke="#e8913a" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>`;
+// Every word on the mother's side, in both languages. The ASHA tab stays as it is.
+const T = {
+  hinglish: {
+    tag: "nayi maa ki saheli", maa: "Maa", greet: "Sakhi aapke saath hai", newmaa: "Namaste, nayi maa", hello: "Namaste, ",
+    firsttap: "Ek baar button dabao, Sakhi aapka naam poochhegi", always: "Jab tak zaroorat, saath", handsfree: "Haath free",
+    hero: "Ek baar mic dabao, phir bas baat karo.<br>Sakhi sunegi, jawaab degi, aur phir sunegi.<br><b>Khaana &middot; doodh pilana &middot; ghar ki salah &middot; mann ki baat</b>",
+    sugg: ["Saas keh rahi hai pehla doodh mat pilao, sahi hai?", "Kya khaun ki khoon badhe?", "Mera haal poocho", "Ye Maaji ko bata do", "Papita kha sakti hoon?"],
+    type: "Likh kar poochho", mic: "Baat shuru karo", reset: "Naya demo (nayi maa)", ask: "Apna sawaal likho", send: "Bhejo",
+    idle: "Ek baar button dabao, haath free rakho", coming: "Sakhi aa rahi hai...", listen: "Boliye, main sun rahi hoon",
+    hearing: "Sun rahi hoon...", think: "Soch rahi hoon...", speaking: "Sakhi bol rahi hai...",
+    noserver: "Server se baat nahi ho paayi. Phir se boliye.", nomic: "Mic ki permission chahiye (localhost ya https par)",
+    trouble: "Dikkat", urgent: "Turant madad lein", ashatold: "ASHA didi ko alert gaya", note: "Maaji ke liye voice note",
+    save: "Save karo, WhatsApp pe bhejo", done: "Haal-check poora", nocheck: "Haal-check abhi baaki", lastcheck: "Pichhla haal-check",
+    after: "delivery ke baad", Din: "Din", Mahina: "Mahina", Saal: "Saal",
+  },
+  hi: {
+    tag: "नई माँ की सहेली", maa: "माँ", greet: "सखी आपके साथ है", newmaa: "नमस्ते, नई माँ", hello: "नमस्ते, ",
+    firsttap: "एक बार बटन दबाओ, सखी आपका नाम पूछेगी", always: "जब तक ज़रूरत, साथ", handsfree: "हाथ फ़्री",
+    hero: "एक बार माइक दबाओ, फिर बस बात करो।<br>सखी सुनेगी, जवाब देगी, और फिर सुनेगी।<br><b>खाना &middot; दूध पिलाना &middot; घर की सलाह &middot; मन की बात</b>",
+    sugg: ["सास कह रही है पहला दूध मत पिलाओ, सही है?", "क्या खाऊँ कि ख़ून बढ़े?", "मेरा हाल पूछो", "ये माँजी को बता दो", "पपीता खा सकती हूँ?"],
+    type: "लिख कर पूछो", mic: "बात शुरू करो", reset: "नया डेमो (नई माँ)", ask: "अपना सवाल लिखो", send: "भेजो",
+    idle: "एक बार बटन दबाओ, हाथ फ़्री रखो", coming: "सखी आ रही है...", listen: "बोलिए, मैं सुन रही हूँ",
+    hearing: "सुन रही हूँ...", think: "सोच रही हूँ...", speaking: "सखी बोल रही है...",
+    noserver: "सर्वर से बात नहीं हो पाई। फिर से बोलिए।", nomic: "माइक की परमिशन चाहिए (localhost या https पर)",
+    trouble: "दिक्कत", urgent: "तुरंत मदद लें", ashatold: "आशा दीदी को अलर्ट गया", note: "माँजी के लिए वॉइस नोट",
+    save: "सेव करो, WhatsApp पे भेजो", done: "हाल-चाल जाँच पूरी", nocheck: "हाल-चाल जाँच अभी बाकी", lastcheck: "पिछली जाँच",
+    after: "डिलीवरी के बाद", Din: "दिन", Mahina: "महीना", Saal: "साल",
+  },
+};
+// ?lang=hi or ?lang=hinglish in the link sets it (for sharing a demo); otherwise her last choice on this phone.
+let lang = (new URLSearchParams(location.search).get("lang") || store.get("sakhi.lang")) === "hi" ? "hi" : "hinglish";
+const t = (k) => T[lang][k];
+function setLang(l) {
+  lang = l; store.set("sakhi.lang", l);
+  document.querySelectorAll("#lang button").forEach(b => b.classList.toggle("on", b.dataset.l === l));
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  document.querySelectorAll("[data-h]").forEach(e => e.innerHTML = t(e.dataset.h));
+  document.querySelectorAll("[data-p]").forEach(e => e.placeholder = t(e.dataset.p));
+  document.querySelectorAll("[data-a]").forEach(e => { e.title = t(e.dataset.a); e.setAttribute("aria-label", t(e.dataset.a)); });
+  $("sugg").innerHTML = t("sugg").map(s => `<button>${esc(s)}</button>`).join("");
+  $("sugg").querySelectorAll("button").forEach(b => b.onclick = () => typed(b.textContent));
+  if (!live) $("state").textContent = t("idle");
+  loadMe();
+}
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 fetch("/api/status").then(r => r.json()).then(s => {
@@ -225,15 +262,17 @@ fetch("/api/status").then(r => r.json()).then(s => {
 });
 
 // ---- Journey card ----
+// How long since delivery, with no end date: days for six weeks, then months, then years.
+const since = d => d <= 42 ? ["Din", d] : d < 730 ? ["Mahina", Math.floor(d / 30) + 1] : ["Saal", Math.floor(d / 365)];
+
 async function loadMe() {
   const m = await (await fetch("/api/me?sid=" + encodeURIComponent(sid))).json();
-  const day = m.name ? Math.min(m.day, 40) : 0;
-  $("ticks").innerHTML = Array.from({ length: 40 }, (_, i) => `<i class="${i + 1 < day ? "done" : i + 1 === day ? "now" : ""}"></i>`).join("");
   if (!m.name) return;
-  $("j-name").textContent = "Namaste, " + m.name;
-  $("j-day").innerHTML = m.day > 40 ? `<b>40</b><span>din poore, badhai ho!</span>` : `<span>Din</span><b>${m.day}</b><span>/ 40 &nbsp;delivery ke baad</span>`;
+  $("j-name").textContent = t("hello") + m.name;
+  const [unit, num] = since(m.day);
+  $("j-day").innerHTML = `<span>${t(unit)}</span><b>${num}</b><span>${t("after")}</span>`;
   const last = m.moods.length ? m.moods[m.moods.length - 1] : null;
-  $("j-pills").innerHTML = `<span class="pill">${last === null ? "Haal-check abhi baaki" : "Pichhla haal-check: " + last + "/30"}</span><span class="pill">${40 - Math.min(m.day, 40)} din baaki</span>`;
+  $("j-pills").innerHTML = `<span class="pill">${last === null ? t("nocheck") : t("lastcheck") + ": " + last + "/30"}</span><span class="pill">${t("always")}</span>`;
 }
 
 // ---- Chat ----
@@ -245,20 +284,20 @@ function bubble(cls, html, mine) {
 }
 function show(r) {
   if (r.heard) bubble("me", esc(r.heard), true);
-  if (r.error) { bubble("her danger", `<div class="head">⚠ Dikkat</div>${esc(r.error)}`); return; }
+  if (r.error) { bubble("her danger", `<div class="head">⚠ ${t("trouble")}</div>${esc(r.error)}`); return; }
   if (!r.say) return;
   let html = esc(r.say), cls = "her";
   if (r.kind === "danger") {
-    cls += " danger"; html = `<div class="head">⚠ Turant madad lein</div>` + html + `<div class="calls">${r.call.map(([n, label]) => n === "asha"
-      ? (status.asha_phone ? `<a href="tel:${status.asha_phone}">📞 ${esc(label)}</a>` : `<span>✓ ASHA didi ko alert gaya</span>`)
+    cls += " danger"; html = `<div class="head">⚠ ${t("urgent")}</div>` + html + `<div class="calls">${r.call.map(([n, label]) => n === "asha"
+      ? (status.asha_phone ? `<a href="tel:${status.asha_phone}">📞 ${esc(label)}</a>` : `<span>✓ ${t("ashatold")}</span>`)
       : `<a href="tel:${n}">📞 ${esc(label)}</a>`).join("")}</div>`;
   } else if (r.kind === "elders") {
-    cls += " elders"; html = `<div class="head">🔊 Maaji ke liye voice note</div>` + html +
-      (r.audio ? `<audio controls preload="none" src="${r.audio}"></audio><br><a download="sakhi-maaji.mp3" href="${r.audio}">⬇ Save karo, WhatsApp pe bhejo</a>` : "");
+    cls += " elders"; html = `<div class="head">🔊 ${t("note")}</div>` + html +
+      (r.audio ? `<audio controls preload="none" src="${r.audio}"></audio><br><a download="sakhi-maaji.mp3" href="${r.audio}">⬇ ${t("save")}</a>` : "");
   } else if (r.kind === "mood") {
     cls += " mood";
     if (r.progress) { const [k, n] = r.progress.split(" / ").map(Number); html += `<div class="dots">${Array.from({ length: n }, (_, i) => `<i class="${i < k ? "on" : ""}"></i>`).join("")}</div>`; }
-    if (r.score !== undefined) html += `<div class="score">Haal-check poora: ${r.score}/30</div>`;
+    if (r.score !== undefined) html += `<div class="score">${t("done")}: ${r.score}/30</div>`;
   }
   if (r.source && r.kind !== "elders") html += r.source.url
     ? `<br><a class="chip-src" href="${r.source.url}" target="_blank" rel="noopener">✓ ${esc(r.source.name)}</a>`
@@ -293,29 +332,29 @@ function listenOnce() {
     rec.start(100);
     timer = setInterval(() => {
       if (!live) return rec.stop();
-      const l = level(), t = performance.now() - started;
-      if (t < 400) { floor += l; n++; return; }                       // learn the room's noise first
+      const l = level(), ms = performance.now() - started;
+      if (ms < 400) { floor += l; n++; return; }                       // learn the room's noise first
       const base = floor / Math.max(n, 1), on = Math.max(base * 2.5, 0.015), off = Math.max(base * 1.8, 0.010);
       $("orb").style.setProperty("--lvl", Math.min(l * 4, 0.35).toFixed(3));
-      if (l > on) { heard += 50; quiet = 0; if (heard >= 200 && !spoke) { spoke = true; ui("hear", "Sun rahi hoon..."); } }
+      if (l > on) { heard += 50; quiet = 0; if (heard >= 200 && !spoke) { spoke = true; ui("hear", t("hearing")); } }
       else if (spoke && l < off) { quiet += 50; if (quiet >= 800) rec.stop(); }
-      if (spoke && t > 25000) rec.stop();
-      if (!spoke && t > 30000) { started = performance.now(); floor = 0; n = 0; chunks.length = 0; }
+      if (spoke && ms > 25000) rec.stop();
+      if (!spoke && ms > 30000) { started = performance.now(); floor = 0; n = 0; chunks.length = 0; }
     }, 50);
   });
 }
-async function reply(r) { show(r); loadMe(); if (r.audio) { ui("speak", "Sakhi bol rahi hai..."); await speak(r); } }
+async function reply(r) { show(r); loadMe(); if (r.audio) { ui("speak", t("speaking")); await speak(r); } }
 async function conversation() {
-  ui("think", "Sakhi aa rahi hai...");
-  await reply(await post("/api/hello", form({ sid })));
+  ui("think", t("coming"));
+  await reply(await post("/api/hello", form({ sid, lang })));
   while (live) {
-    ui("live", "Boliye, main sun rahi hoon");
+    ui("live", t("listen"));
     const blob = await listenOnce();
     if (!blob || !live) break;
-    ui("think", "Soch rahi hoon...");
+    ui("think", t("think"));
     let r;
-    try { r = await post("/api/turn", form({ sid, audio: new File([blob], "speech." + ((blob.type || "").includes("mp4") ? "m4a" : "webm")) })); }
-    catch { r = { error: "Server se baat nahi ho paayi. Phir se boliye." }; }
+    try { r = await post("/api/turn", form({ sid, lang, audio: new File([blob], "speech." + ((blob.type || "").includes("mp4") ? "m4a" : "webm")) })); }
+    catch { r = { error: t("noserver") }; }
     if (r.kind === "silence") continue;
     await reply(r);
   }
@@ -325,12 +364,12 @@ function stop() {
   live = false; player.pause();
   if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
   if (ctx) ctx.close(); ctx = null;
-  ui("", "Ek baar button dabao, haath free rakho");
+  ui("", t("idle"));
 }
 $("mic").onclick = async () => {
   if (live) return stop();
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch { $("state").textContent = "Mic ki permission chahiye (localhost ya https par)"; return; }
+  catch { $("state").textContent = t("nomic"); return; }
   ctx = new AudioContext(); analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
   ctx.createMediaStreamSource(stream).connect(analyser);
   live = true; conversation();
@@ -338,13 +377,13 @@ $("mic").onclick = async () => {
 
 async function typed(text) {
   if (!text) return;
-  ui("think", "Soch rahi hoon...");
-  const r = await post("/api/say", form({ text, sid }));
-  await reply(r); ui(live ? "live" : "", live ? "Boliye, main sun rahi hoon" : "Ek baar button dabao, haath free rakho");
+  ui("think", t("think"));
+  const r = await post("/api/say", form({ text, sid, lang }));
+  await reply(r); ui(live ? "live" : "", live ? t("listen") : t("idle"));
 }
 $("typed").onsubmit = (e) => { e.preventDefault(); const t = $("tin").value.trim(); $("tin").value = ""; typed(t); };
 $("kbd").onclick = () => { $("typed").classList.toggle("on"); if ($("typed").classList.contains("on")) $("tin").focus(); };
-document.querySelectorAll("#sugg button").forEach(b => b.onclick = () => typed(b.textContent));
+document.querySelectorAll("#lang button").forEach(b => b.onclick = () => setLang(b.dataset.l));
 $("reset").onclick = async () => { stop(); await post("/api/forget", form({ sid })); sid = newId(); store.set("sakhi.sid", sid); location.reload(); };
 
 // ---- ASHA dashboard ----
@@ -366,10 +405,9 @@ async function loadDash() {
     const last = m.moods.length ? m.moods[m.moods.length - 1] : null;
     const cls = last === null ? "" : last >= 13 ? "hi" : last >= 10 ? "mid" : "ok";
     const pts = m.moods.map((s, i) => `${(i / Math.max(m.moods.length - 1, 1)) * 50},${18 - (s / 30) * 18}`).join(" ");
-    return `<div class="mcard"><div><div class="n">${esc(m.name)}</div><div class="d">Din ${m.day} / 40 · ${m.asked} sawaal${m.open ? ` · <b style="color:var(--red)">${m.open} alert</b>` : ""}</div></div>
+    return `<div class="mcard"><div><div class="n">${esc(m.name)}</div><div class="d">${m.day <= 42 ? "Din " + m.day : since(m.day).join(" ") + " · din " + m.day} · ${m.asked} sawaal${m.open ? ` · <b style="color:var(--red)">${m.open} alert</b>` : ""}</div></div>
       <div class="spark">${m.moods.length > 1 ? `<svg width="52" height="20"><polyline points="${pts}" fill="none" stroke="#6a3093" stroke-width="2" stroke-linejoin="round"/></svg>` : ""}
-        ${last === null ? `<span class="mscore" style="background:#f1ebe6;color:var(--soft)">check baaki</span>` : `<span class="mscore ${cls}">${last}/30</span>`}</div>
-      <div class="bar"><i style="width:${Math.min(m.day, 40) / 40 * 100}%"></i></div></div>`;
+        ${last === null ? `<span class="mscore" style="background:#f1ebe6;color:var(--soft)">check baaki</span>` : `<span class="mscore ${cls}">${last}/30</span>`}</div></div>`;
   }).join("") || `<p class="sub">Abhi koi maa registered nahi.</p>`;
   const max = Math.max(1, ...d.topics.map(t => t.n));
   $("d-topics").innerHTML = d.topics.map(t => `<div class="topic"><div class="t"><i style="width:${t.n / max * 100}%"></i><span>${esc(t.topic)}</span></div><b>${t.n}</b></div>`).join("");
@@ -381,7 +419,7 @@ function tab(which) {
 }
 $("t-maa").onclick = () => tab("maa"); $("t-asha").onclick = () => tab("asha");
 setInterval(() => { if (!$("asha").hidden) loadDash(); }, 4000);
-loadMe();
+setLang(lang);
 </script>
 </body>
 </html>

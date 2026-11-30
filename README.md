@@ -1,6 +1,8 @@
 # Sakhi: a voice friend for new mothers
 
-For the 40 days after birth, a new mother in a Hindi-speaking joint family gets her diet and baby care decided by custom, and her low mood called weakness or *nazar*. Sakhi lets her **ask out loud, in Hinglish**, and answers in two gentle spoken sentences backed by WHO, ICMR-NIN and MoHFW guidance. It catches danger signs before anything else, and runs a spoken mood check that alerts her ASHA worker.
+After giving birth, a new mother in a Hindi-speaking joint family gets her diet and baby care decided by custom, and her low mood called weakness or *nazar*. Sakhi lets her **ask out loud, in Hinglish**, and answers in two gentle spoken sentences backed by WHO, ICMR-NIN and MoHFW guidance. It catches danger signs before anything else, and runs a spoken mood check that alerts her ASHA worker.
+
+The 40 days are a custom, not a recovery date. Stitches, bleeding, breastfeeding troubles and postpartum depression go on well past them, and depression often starts later, so Sakhi has no end date: she stays as long as the mother keeps talking to her.
 
 Built for *India Runs on Voice* (Scaler x Wispr Flow), theme **Healthcare access**.
 
@@ -13,6 +15,8 @@ docker compose up --build
 
 Open http://localhost:8000 and tap **Baat karo** once. From then on it is hands-free: Sakhi speaks, listens, notices when you stop (0.8 s of quiet), answers aloud, and listens again, until you tap **Band karo**. Her hands are full with a newborn; she should never have to tap per question. The browser asks for the microphone; that works on `localhost` or `https`. "Naya demo" starts again as a new mother.
 
+**Hinglish or हिंदी.** A switch on the Maa screen picks the language, and the phone remembers it; `?lang=hi` in the link opens straight in Hindi. In Hindi mode Whisper hears in Devanagari, every fixed line (the 14 cards, the ten mood questions, danger help, the greetings) has its own Devanagari version, and the model writes its two general sentences and the elders' note in Devanagari. Danger patterns, the mood arithmetic and the alerts are the same code in both; the ASHA tab and alert reasons stay as they are.
+
 The app starts and shows its main screen **without any keys**; it then says which key is missing. With keys:
 
 | Variable | What it powers | Get it |
@@ -22,16 +26,16 @@ The app starts and shows its main screen **without any keys**; it then says whic
 
 Without Docker: `pip install -r requirements.txt` then `uvicorn app.main:app --port 8000`.
 
-## She is remembered, for all 40 days
+## She is remembered, for as long as she needs
 
 The first time, Sakhi asks by voice: *"Aapka naam kya hai, aur delivery ko kitne din hue?"* From then on every visit opens with who she is today and a follow-up, from what is saved in SQLite (`app/db.py`):
 
-- *"Namaste Priya, aaj aapka 9va din hai."*
+- *"Namaste Priya, aaj aapka 9va din hai."* After six weeks: *"delivery ko 7 hafte ho gaye"*, then *"3 mahine"*, then years.
 - After a danger alert in the last 48 hours: *"Pichhli baar aapne bataya tha: ... Ab kaisa hai?"* (after a self-harm alert her words are never read back; Sakhi asks gently and names Tele-MANAS).
-- Every 3 days from day 3: *"Kya main aapka haal poochhun?"*, and "haan" starts the mood check.
+- Every 3 days from day 3 to six weeks, then weekly to 3 months, then every 2 weeks: *"Kya main aapka haal poochhun?"*, and "haan" starts the mood check.
 - Otherwise the last topic: *"Pichhli baar aapne papite ke baare mein poocha tha."*
 
-Every turn, mood score and alert is kept. The **ASHA** tab is her dashboard: counts of mothers, open alerts and mood checks; an alert queue with a "Visit kar liya" button; each mother's day of 40 and mood-score trend; and the myths her village asks about most. Three sample mothers marked "(demo)" fill it for a demo; `DEMO_SEED=0` turns them off. `SAKHI_TODAY=2026-12-05` moves the clock.
+Every turn, mood score and alert is kept. The **ASHA** tab is her dashboard: counts of mothers, open alerts and mood checks; an alert queue with a "Visit kar liya" button; how long since each mother's delivery and her mood-score trend; and the myths her village asks about most. Four sample mothers marked "(demo)" fill it for a demo, one of them fine for weeks and low at month 3; `DEMO_SEED=0` turns them off. `SAKHI_TODAY=2026-12-05` moves the clock.
 
 ## What one turn does
 
@@ -42,7 +46,9 @@ Every turn, mood score and alert is kept. The **ASHA** tab is her dashboard: cou
 5. **"Ye Maaji ko bata do."** Sakhi records a respectful voice note for the elders about the last answer, never saying they were wrong, to save or forward on WhatsApp.
 6. **ASHA tab.** Every alert, with what she said and who flagged it (code, model, or mood check).
 
-Anything else gets two general sentences marked "please confirm with your ASHA didi".
+Another question about her own health after birth or her baby's (no card for it) gets two general sentences marked "please confirm with your ASHA didi".
+
+**Nothing outside her and her baby's health is answered.** Cricket, news, money, homework, her husband's BP: the router marks it `off_topic` and Sakhi says one fixed line, in code: *"Main sirf aapki aur aapke bacche ki sehat ke baare mein baat karti hoon..."*. No model writes an answer to it. The model that writes the two general sentences must also confirm `in_scope: true`; if it says no, or is unsure, she gives the same line.
 
 ## Tests
 
@@ -56,7 +62,7 @@ Measured on 30 Nov 2026: five routing sentences, `qwen/qwen3.8-27b` 5/5 at 0.86 
 ## Limits, stated plainly
 
 - A prototype, not a medical device. Cards were written from public guidance and still need review by a clinician.
-- The Hinglish EPDS wording is ours, **not a validated translation**; a field version must use a validated Hindi EPDS.
+- The Hinglish and Hindi EPDS wording is ours, **not a validated translation**; a field version must use a validated Hindi EPDS. The Hindi card text is our translation of the Hinglish and needs the same clinical review.
 - Danger patterns over-trigger on purpose (no negation handling: "bukhaar nahi hai" still alerts).
 - One process and one SQLite file; alerts appear on the ASHA tab here. In the field they go to the ASHA's phone by SMS or WhatsApp.
 - Hands-free listening uses a simple loudness threshold learnt from the room in the first 0.4 s; she cannot interrupt Sakhi mid-answer yet.

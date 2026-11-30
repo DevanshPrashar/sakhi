@@ -14,16 +14,22 @@ HELP = {
         "say": "Ye khatre ka nishaan ho sakta hai. Abhi 108 pe call karo ya apni ASHA didi ko bulao, "
                "main unko bhi bata rahi hoon. Akeli mat raho, ghar mein kisi ko abhi batao.",
         "call": [["108", "Ambulance 108"], ["asha", "ASHA didi"]],
+        "say_hi": "ये ख़तरे का निशान हो सकता है। अभी 108 पे कॉल करो या अपनी आशा दीदी को बुलाओ, मैं उनको भी बता रही हूँ। अकेली मत रहो, घर में किसी को अभी बताओ।",
+        "call_hi": [["108", "एम्बुलेंस 108"], ["asha", "आशा दीदी"]],
     },
     "mind": {
         "say": "Aapne ye baat mujhse kahi, ye bahut himmat ki baat hai. Aap akeli nahi ho, abhi Tele-MANAS "
                "14416 pe muft aur chupchaap baat kar sakti ho, aur main aapki ASHA didi ko bata rahi hoon.",
         "call": [["14416", "Tele-MANAS 14416"], ["asha", "ASHA didi"], ["112", "Emergency 112"]],
+        "say_hi": "आपने ये बात मुझसे कही, ये बहुत हिम्मत की बात है। आप अकेली नहीं हो, अभी टेली-मानस 14416 पे मुफ़्त और चुपचाप बात कर सकती हो, और मैं आपकी आशा दीदी को बता रही हूँ।",
+        "call_hi": [["14416", "टेली-मानस 14416"], ["asha", "आशा दीदी"], ["112", "इमरजेंसी 112"]],
     },
     "baby": {
         "say": "Bacche mein ye khatre ka nishaan ho sakta hai. Bacche ko abhi aspataal le jao ya 108 pe call "
                "karo, main ASHA didi ko bhi bata rahi hoon.",
         "call": [["108", "Ambulance 108"], ["asha", "ASHA didi"]],
+        "say_hi": "बच्चे में ये ख़तरे का निशान हो सकता है। बच्चे को अभी अस्पताल ले जाओ या 108 पे कॉल करो, मैं आशा दीदी को भी बता रही हूँ।",
+        "call_hi": [["108", "एम्बुलेंस 108"], ["asha", "आशा दीदी"]],
     },
 }
 

@@ -3,6 +3,7 @@
     "id": "colostrum",
     "myth": "Pehla peela gaadha doodh (khees) kharab hai, phenk do",
     "say": "Pehla peela doodh bacche ka pehla teeka hai, isme bimari se ladne ki taakat hoti hai. Janm ke ek ghante ke andar bacche ko apna doodh pilana shuru karo, ise phenko mat.",
+    "say_hi": "पहला पीला दूध बच्चे का पहला टीका है, इसमें बीमारी से लड़ने की ताक़त होती है। जन्म के एक घंटे के अंदर बच्चे को अपना दूध पिलाना शुरू करो, इसे फेंको मत।",
     "source": "WHO: Breastfeeding",
     "url": "https://www.who.int/health-topics/breastfeeding"
   },
@@ -10,6 +11,7 @@
     "id": "ghutti",
     "myth": "Janm ke baad bacche ko shahad, ghutti, paani ya gaay ka doodh do",
     "say": "Pehle chhah mahine bacche ko sirf maa ka doodh chahiye, paani, shahad ya ghutti bhi nahi. Shahad aur ghutti se chhote bacche ko infection ho sakta hai.",
+    "say_hi": "पहले छह महीने बच्चे को सिर्फ़ माँ का दूध चाहिए, पानी, शहद या घुट्टी भी नहीं। शहद और घुट्टी से छोटे बच्चे को इन्फ़ेक्शन हो सकता है।",
     "source": "WHO: Breastfeeding",
     "url": "https://www.who.int/health-topics/breastfeeding"
   },
@@ -17,6 +19,7 @@
     "id": "less_milk",
     "myth": "Doodh kam hai ya patla hai, bottle ka doodh shuru karo",
     "say": "Doodh kam lage toh bacche ko baar baar, din raat mein aath se baarah baar pilao, jitna pilaogi utna doodh banega. Bottle shuru karne se apna doodh aur kam ho jaata hai.",
+    "say_hi": "दूध कम लगे तो बच्चे को बार बार, दिन रात में आठ से बारह बार पिलाओ, जितना पिलाओगी उतना दूध बनेगा। बोतल शुरू करने से अपना दूध और कम हो जाता है।",
     "source": "WHO: Breastfeeding",
     "url": "https://www.who.int/health-topics/breastfeeding"
   },
@@ -24,6 +27,7 @@
     "id": "papaya",
     "myth": "Delivery ke baad papita nahi khana chahiye",
     "say": "Pakka papita delivery ke baad aur doodh pilate waqt khana theek hai, isme vitamin A aur fiber hota hai. Bas kaccha papita zyada mat khao.",
+    "say_hi": "पका पपीता डिलीवरी के बाद और दूध पिलाते वक़्त खाना ठीक है, इसमें विटामिन ए और फ़ाइबर होता है। बस कच्चा पपीता ज़्यादा मत खाओ।",
     "source": "ICMR-NIN: Dietary Guidelines for Indians",
     "url": "https://www.nin.res.in"
   },
@@ -31,6 +35,7 @@
     "id": "cold_foods",
     "myth": "Kela, dahi, fal thande hain, maa aur bacche ko sardi ho jayegi",
     "say": "Kela, dahi aur fal khane se maa ya bacche ko sardi nahi hoti, ye taakat dete hain. Bas fal dhokar aur taaza khao.",
+    "say_hi": "केला, दही और फल खाने से माँ या बच्चे को सर्दी नहीं होती, ये ताक़त देते हैं। बस फल धोकर और ताज़ा खाओ।",
     "source": "ICMR-NIN: Dietary Guidelines for Indians",
     "url": "https://www.nin.res.in"
   },
@@ -38,6 +43,7 @@
     "id": "greens_gas",
     "myth": "Hari sabzi, dal ya chana khane se bacche ko gas hogi",
     "say": "Hari patte wali sabzi, dal aur chana khoon badhate hain, aur inse bacche ko gas hona zaroori nahi. Agar kisi ek cheez ke baad baccha baar baar pareshan ho, tab sirf woh cheez kam karke dekho.",
+    "say_hi": "हरी पत्ते वाली सब्ज़ी, दाल और चना ख़ून बढ़ाते हैं, और इनसे बच्चे को गैस होना ज़रूरी नहीं। अगर किसी एक चीज़ के बाद बच्चा बार बार परेशान हो, तब सिर्फ़ वो चीज़ कम करके देखो।",
     "source": "ICMR-NIN: Dietary Guidelines for Indians",
     "url": "https://www.nin.res.in"
   },
@@ -45,6 +51,7 @@
     "id": "less_water",
     "myth": "Kam paani piyo, pet nahi badhega aur thand nahi lagegi",
     "say": "Doodh pilane wali maa ko pyaas zyada lagti hai, isliye jab bhi pyaas lage paani piyo. Kam paani se kabz aur thakaan badhti hai, pet nahi ghatta.",
+    "say_hi": "दूध पिलाने वाली माँ को प्यास ज़्यादा लगती है, इसलिए जब भी प्यास लगे पानी पियो। कम पानी से कब्ज़ और थकान बढ़ती है, पेट नहीं घटता।",
     "source": "ICMR-NIN: Dietary Guidelines for Indians",
     "url": "https://www.nin.res.in"
   },
@@ -52,6 +59,7 @@
     "id": "ghee",
     "myth": "Bahut saara ghee aur laddu khao, tabhi doodh aur taakat aayegi",
     "say": "Ghee aur laddu thode khao, lekin bahut zyada ghee se sirf vazan badhta hai, doodh nahi. Doodh ke liye roti, dal, sabzi, doodh aur fal ka poora khaana chahiye.",
+    "say_hi": "घी और लड्डू थोड़े खाओ, लेकिन बहुत ज़्यादा घी से सिर्फ़ वज़न बढ़ता है, दूध नहीं। दूध के लिए रोटी, दाल, सब्ज़ी, दूध और फल का पूरा खाना चाहिए।",
     "source": "ICMR-NIN: Dietary Guidelines for Indians",
     "url": "https://www.nin.res.in"
   },
@@ -59,6 +67,7 @@
     "id": "iron_tablet",
     "myth": "Delivery ho gayi, ab iron ki goli band kar do",
     "say": "Delivery ke baad bhi chhah mahine tak roz iron ki laal goli lena hai, kyunki khoon ki kami maa ko bahut thaka deti hai. Goli khaane ke baad lo, chai ke saath nahi.",
+    "say_hi": "डिलीवरी के बाद भी छह महीने तक रोज़ आयरन की लाल गोली लेनी है, क्योंकि ख़ून की कमी माँ को बहुत थका देती है। गोली खाने के बाद लो, चाय के साथ नहीं।",
     "source": "MoHFW: Anemia Mukt Bharat",
     "url": "https://anemiamuktbharat.info"
   },
@@ -66,6 +75,7 @@
     "id": "bath",
     "myth": "Delivery ke baad kai din nahana nahi chahiye",
     "say": "Delivery ke baad nahana theek hai, saaf rehne se infection ka khatra kam hota hai. Gungune paani se naha sakti ho.",
+    "say_hi": "डिलीवरी के बाद नहाना ठीक है, साफ़ रहने से इन्फ़ेक्शन का ख़तरा कम होता है। गुनगुने पानी से नहा सकती हो।",
     "source": "WHO: Postnatal care recommendations (2022)",
     "url": "https://www.who.int/publications/i/item/9789240045989"
   },
@@ -73,6 +83,7 @@
     "id": "bed_rest",
     "myth": "Chaalis din bistar se mat utho, bilkul mat chalo",
     "say": "Thoda thoda chalna delivery ke baad achha hai, isse pairon mein khoon ka thakka banne ka khatra kam hota hai aur taakat jaldi aati hai. Bas kuch hafte bhaari saman mat uthao.",
+    "say_hi": "थोड़ा थोड़ा चलना डिलीवरी के बाद अच्छा है, इससे पैरों में ख़ून का थक्का बनने का ख़तरा कम होता है और ताक़त जल्दी आती है। बस कुछ हफ़्ते भारी सामान मत उठाओ।",
     "source": "WHO: Postnatal care recommendations (2022)",
     "url": "https://www.who.int/publications/i/item/9789240045989"
   },
@@ -80,6 +91,7 @@
     "id": "kajal",
     "myth": "Bacche ki aankh mein kajal ya surma lagao, aankhein badi hongi aur nazar nahi lagegi",
     "say": "Bacche ki aankh mein kajal ya surma mat lagao, isme sisa ho sakta hai aur aankh mein infection ho sakta hai. Nazar ka teeka lagana ho toh aankh se door lagao.",
+    "say_hi": "बच्चे की आँख में काजल या सुरमा मत लगाओ, इसमें सीसा हो सकता है और आँख में इन्फ़ेक्शन हो सकता है। नज़र का टीका लगाना हो तो आँख से दूर लगाओ।",
     "source": "US FDA: Kohl, kajal, surma and lead",
     "url": "https://www.fda.gov/cosmetics/cosmetic-products/kohl-kajal-al-kahal-surma-tiro-tozali-or-kwalli-any-name-beware-lead-poisoning"
   },
@@ -87,6 +99,7 @@
     "id": "crying_nazar",
     "myth": "Baar baar rona aana, udaasi, kamzori ya nazar hai",
     "say": "Delivery ke baad pehle do hafte mann bhaari hona aur rona aana bahut aam hai, ye kamzori ya nazar nahi hai. Agar do hafte se zyada rahe ya bahut bhaari lage, toh ye ilaaj wali bimari hai, aur aap Tele-MANAS 14416 pe muft baat kar sakti ho.",
+    "say_hi": "डिलीवरी के बाद पहले दो हफ़्ते मन भारी होना और रोना आना बहुत आम है, ये कमज़ोरी या नज़र नहीं है। अगर दो हफ़्ते से ज़्यादा रहे या बहुत भारी लगे, तो ये इलाज वाली बीमारी है, और आप टेली-मानस 14416 पे मुफ़्त बात कर सकती हो।",
     "source": "MoHFW: Tele-MANAS",
     "url": "https://telemanas.mohfw.gov.in"
   },
@@ -94,6 +107,7 @@
     "id": "food",
     "myth": "Kya khaun? Khoon aur taakat ke liye kya khana chahiye",
     "say": "Khoon badhane ke liye ragi, bhuna chana aur gur, palak ya sarson jaise hare patte, aur dal roz khao. Saath mein nimbu ya amla lo taaki iron achhe se lage, aur khaane ke saath chai mat piyo.",
+    "say_hi": "ख़ून बढ़ाने के लिए रागी, भुना चना और गुड़, पालक या सरसों जैसे हरे पत्ते, और दाल रोज़ खाओ। साथ में नींबू या आँवला लो ताकि आयरन अच्छे से लगे, और खाने के साथ चाय मत पियो।",
     "source": "ICMR-NIN: Dietary Guidelines for Indians; MoHFW: Anemia Mukt Bharat",
     "url": "https://www.nin.res.in"
   }

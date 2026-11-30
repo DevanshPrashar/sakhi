@@ -63,6 +63,74 @@ for each, alerted in ((2, True), (1, False)):
     assert r.get("score") == each * 9 and (len(db.all_alerts()) > before) == alerted, (each, r)
 assert [m["score"] for m in db.moods("t")] == [18, 9]
 
+# Sakhi has no end date: she says where the mother is, and the mood checks go on, less often.
+assert main.since(9) == "aaj aapka 9va din hai"
+assert main.since(50) == "delivery ko 7 hafte ho gaye" and main.since(96) == "delivery ko 3 mahine ho gaye"
+assert [main.mood_every(d) for d in (10, 42, 60, 200)] == [3, 3, 7, 14]
+main.brain.ask_json = lambda system, user: {"name": "meena", "days": 96}
+assert "3 mahine" in main.handle("m", "Main Meena hoon, teen mahine hue")["say"]
+assert main.opener("m")["say"].endswith("Bas das chhote sawaal hain.")     # and her mood is still asked
+db.add_mood("m", 4)
+assert "haal" not in main.opener("m")["say"]                              # not again the same day...
+os.environ["SAKHI_TODAY"] = (db.today() + db.dt.timedelta(days=14)).isoformat()
+assert main.opener("m")["say"].endswith("Bas das chhote sawaal hain.")     # ...but two weeks on, yes
+os.environ.pop("SAKHI_TODAY")
+main.brain.ask_json = lambda system, user: {"name": "sita", "days": 800}     # no cap on how long ago
+assert "2 saal" in main.handle("w", "Sita, do saal pehle")["say"] and db.mother("w")["day"] == 800
+assert main.mood_every(800) == 14
+
+# Hindi mode: she hears and reads Devanagari, the quick word checks understand it, and code still decides.
+DEV = main.voice.DEVANAGARI
+assert all(DEV.search(c["say_hi"]) and not DEV.search(c["say"]) for c in cards)
+assert len(main.mood.QUESTIONS_HI) == len(main.mood.QUESTIONS) and all(DEV.search(q) for q in main.mood.QUESTIONS_HI)
+assert all(DEV.search(h["say_hi"]) for h in safety.HELP.values())
+assert main.YES.search("हाँ जी, पूछो") and main.YES.search("ठीक है") and not main.YES.search("नहीं, अभी नहीं")
+assert not main.YES.search("हाथ में दर्द है")                     # "हा" only as a whole word
+assert main.MOOD_ASK.search("सखी, मेरा हाल पूछो") and main.ELDERS.search("ये माँजी को बता दो")
+assert not main.ELDERS.search("सास कह रही है पहला दूध मत पिलाओ, सही है?")
+main.use_lang("h", "hi")
+assert main.opener("h")["say"] == main.ASK_ABOUT_HER_HI
+main.brain.ask_json = lambda system, user: {"name": "प्रिया", "days": 9}
+assert main.handle("h", "मैं प्रिया हूँ, नौ दिन हुए")["say"].startswith("शुक्रिया प्रिया, आज आपका 9वाँ दिन है")
+assert main.since(100, True) == "डिलीवरी को 3 महीने हो गए"
+hello = main.opener("h")["say"]
+assert hello.endswith("बस दस छोटे सवाल हैं।") and DEV.search(hello)
+r = main.handle("h", "हाँ जी")
+assert r["progress"] == "1 / 10" and r["say"].startswith(main.mood.START_HI)
+main.session("h")["mood"] = None
+main.brain.ask_json = lambda system, user: {"danger": False, "intent": "card", "card": "papaya"}
+assert main.handle("h", "पपीता खा सकती हूँ?")["say"] == main.BY_ID["papaya"]["say_hi"]
+main.use_lang("h", "hinglish")                                       # switching back takes effect at once
+assert main.handle("h", "Papita kha sakti hoon?")["say"] == main.BY_ID["papaya"]["say"]
+main.use_lang("h", "hi")
+r = main.handle("h", "मुझे लगता है मर जाऊँ")
+assert r["kind"] == "danger" and DEV.search(r["say"]) and r["call"][0][0] == "14416"
+assert db.all_alerts()[0]["reason"] == "Thoughts of self-harm"      # the ASHA's alert stays in English
+assert main.mood.result(15, True)[1] == main.mood.result(15)[1] and DEV.search(main.mood.result(15, True)[0])
+
+# Outside her and her baby's health, Sakhi declines with a fixed line; no model writes the answer.
+main.use_lang("h", "hinglish")
+calls = []
+def model(system, user):
+    calls.append(system)
+    return {"danger": False, "intent": "off_topic", "card": None}
+main.brain.ask_json = model
+r = main.handle("h", "India ka match kaun jeeta?")
+assert r == {"kind": "off_topic", "say": main.OFF_TOPIC} and len(calls) == 1     # only the router ran
+main.use_lang("h", "hi")
+assert main.handle("h", "प्रधानमंत्री कौन है?")["say"] == main.OFF_TOPIC_HI
+main.brain.ask_json = lambda system, user: {"danger": False, "intent": "something_new"}
+assert main.handle("h", "kuch bhi")["kind"] == "off_topic"                          # an unknown intent is not answered
+# The router says "other" but the answering model finds it out of scope, or is unsure: still declined.
+for general in ({"in_scope": False, "say": None}, {"say": "Kuch bhi"}, {"in_scope": True, "say": ""}):
+    main.brain.ask_json = lambda system, user, g=general: g if "in_scope" in system else {"intent": "other"}
+    assert main.handle("h", "Mere pati ko BP hai, kya karein?")["kind"] == "off_topic", general
+main.brain.ask_json = lambda system, user: ({"in_scope": True, "say": "Haan, bacche ka teeka samay pe lagwao."}
+                                            if "in_scope" in system else {"intent": "other"})
+assert main.handle("h", "Bacche ka teeka kab lagega?")["kind"] == "general"          # in scope is still answered
+main.brain.ask_json = lambda system, user: {"intent": "thanks"}
+assert main.handle("h", "शुक्रिया")["kind"] == "general"                              # a thank-you is not refused
+
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check})
 print("all checks pass")

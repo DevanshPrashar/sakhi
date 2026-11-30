@@ -110,14 +110,20 @@ DEMO = [  # (sid, name, days since delivery, mood scores, questions by card, ale
     ("demo-anjali", "Anjali (demo)", 5, [], ["ghutti", "papaya", "colostrum", "bath"],
      ("mother", "kal raat se bukhaar hai aur kaanp rahi hoon", "Danger sign (mother)", "code")),
     ("demo-farzana", "Farzana (demo)", 33, [6, 5, 4], ["food", "iron_tablet", "papaya", "greens_gas", "food"], None),
+    # Well through her 40 days, then low at month 3: why the checks go on after the confinement ends.
+    ("demo-meena", "Meena (demo)", 96, [5, 4, 9, 15], ["bed_rest", "food", "less_milk"],
+     ("mood", "kisi cheez mein mann nahi lagta, raat ko neend nahi aati", "Mood check score 15 of 30 (13 or more: "
+      "likely postpartum depression). Please visit.", "mood check")),
 ]
 
 
 def seed_demo():
-    """Three sample mothers so the ASHA view is not empty in a demo. Names say (demo). DEMO_SEED=0 turns it off."""
-    if os.getenv("DEMO_SEED", "1") == "0" or q("SELECT 1 FROM mothers WHERE sid LIKE 'demo-%' LIMIT 1"):
+    """Sample mothers so the ASHA view is not empty in a demo. Names say (demo). DEMO_SEED=0 turns it off."""
+    if os.getenv("DEMO_SEED", "1") == "0":
         return
     for sid, name, days, scores, cards, alert in DEMO:
+        if mother(sid):
+            continue
         add_mother(sid, name, days)
         for card in cards:
             add_turn(sid, "(demo)", "card", card, "")

@@ -4,6 +4,7 @@ never generated again. Without a key the reply still shows as text."""
 
 import hashlib
 import os
+import re
 from pathlib import Path
 
 import httpx
@@ -13,6 +14,7 @@ API_VERSION = os.getenv("CARTESIA_VERSION", "2025-04-16")
 MODEL = os.getenv("TTS_MODEL", "sonic-3")
 VOICE = os.getenv("TTS_VOICE", "")
 CACHE = Path(os.getenv("SAKHI_DB", Path(__file__).parent.parent / "data" / "sakhi.db")).parent / "tts"
+DEVANAGARI = re.compile("[\u0900-\u097f]")
 _text = {}  # id -> text not yet on disk; ponytail: grows with unique lines, fine for one process
 
 
@@ -40,11 +42,13 @@ def stream(h):
     text = _text.get(h)
     if text is None:
         return
-    # Replies are romanised Hinglish: Cartesia reads that as "hi" with en-IN
-    # normalisation (their guide); sent as "en" the Hindi words are mangled.
-    body = {"model_id": MODEL, "transcript": text, "voice": {"mode": "id", "id": VOICE},
-            "language": "hi", "normalization": "en-IN",
+    # Romanised Hinglish: Cartesia reads that as "hi" with en-IN normalisation
+    # (their guide); sent as "en" the Hindi words are mangled. Devanagari (Hindi
+    # mode) is plain "hi".
+    body = {"model_id": MODEL, "transcript": text, "voice": {"mode": "id", "id": VOICE}, "language": "hi",
             "output_format": {"container": "mp3", "sample_rate": 24000, "bit_rate": 64000}}
+    if not DEVANAGARI.search(text):
+        body["normalization"] = "en-IN"
     headers = {"X-API-Key": os.getenv("CARTESIA_API_KEY", "").strip(), "Cartesia-Version": API_VERSION}
     data = bytearray()
     with httpx.stream("POST", ENDPOINT, timeout=30, headers=headers, json=body) as r:
