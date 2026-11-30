@@ -12,7 +12,6 @@ Everything she says and every alert is kept (db.py), so the next visit opens
 with her day since delivery and a follow-up, and a mood check every 3 days.
 """
 
-import base64
 import json
 import os
 import re
@@ -24,7 +23,7 @@ load_dotenv()   # before the modules read their env
 
 import httpx  # noqa: E402
 from fastapi import FastAPI, File, Form, UploadFile  # noqa: E402
-from fastapi.responses import FileResponse  # noqa: E402
+from fastapi.responses import FileResponse, StreamingResponse  # noqa: E402
 
 from . import brain, db, mood, safety, voice  # noqa: E402
 
@@ -251,9 +250,17 @@ def respond(sid, said):
 
 
 def spoken(reply, **extra):
-    audio = voice.speak(reply["say"])
-    reply.update(extra, audio=base64.b64encode(audio).decode() if audio else None)
+    """The text goes back at once; the phone fetches the voice from /api/voice while it is made."""
+    h = voice.prepare(reply["say"])
+    reply.update(extra, audio=f"/api/voice/{h}.mp3" if h else None)
     return reply
+
+
+@app.get("/api/voice/{h}.mp3")
+def voice_file(h: str):
+    if p := voice.cached(h):
+        return FileResponse(p, media_type="audio/mpeg")
+    return StreamingResponse(voice.stream(h), media_type="audio/mpeg")
 
 
 @app.post("/api/hello")

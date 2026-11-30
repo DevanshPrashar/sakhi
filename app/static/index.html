@@ -254,7 +254,7 @@ function show(r) {
       : `<a href="tel:${n}">📞 ${esc(label)}</a>`).join("")}</div>`;
   } else if (r.kind === "elders") {
     cls += " elders"; html = `<div class="head">🔊 Maaji ke liye voice note</div>` + html +
-      (r.audio ? `<audio controls src="data:audio/mpeg;base64,${r.audio}"></audio><br><a download="sakhi-maaji.mp3" href="data:audio/mpeg;base64,${r.audio}">⬇ Save karo, WhatsApp pe bhejo</a>` : "");
+      (r.audio ? `<audio controls preload="none" src="${r.audio}"></audio><br><a download="sakhi-maaji.mp3" href="${r.audio}">⬇ Save karo, WhatsApp pe bhejo</a>` : "");
   } else if (r.kind === "mood") {
     cls += " mood";
     if (r.progress) { const [k, n] = r.progress.split(" / ").map(Number); html += `<div class="dots">${Array.from({ length: n }, (_, i) => `<i class="${i < k ? "on" : ""}"></i>`).join("")}</div>`; }
@@ -268,7 +268,7 @@ function show(r) {
 function speak(r) {
   return new Promise((done) => {
     if (!r.audio) return done();
-    player.src = "data:audio/mpeg;base64," + r.audio;
+    player.src = r.audio;
     player.onended = player.onerror = () => done();
     player.play().catch(() => done());
   });
@@ -283,7 +283,7 @@ function level() {
   const buf = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(buf);
   let s = 0; for (const v of buf) s += v * v; return Math.sqrt(s / buf.length);
 }
-// One utterance: wait for speech, stop after ~1 s of quiet. Blob, or null if stopped.
+// One utterance: wait for speech, stop after 0.8 s of quiet. Blob, or null if stopped.
 function listenOnce() {
   return new Promise((resolve) => {
     const rec = new MediaRecorder(stream); const chunks = [];
@@ -298,7 +298,7 @@ function listenOnce() {
       const base = floor / Math.max(n, 1), on = Math.max(base * 2.5, 0.015), off = Math.max(base * 1.8, 0.010);
       $("orb").style.setProperty("--lvl", Math.min(l * 4, 0.35).toFixed(3));
       if (l > on) { heard += 50; quiet = 0; if (heard >= 200 && !spoke) { spoke = true; ui("hear", "Sun rahi hoon..."); } }
-      else if (spoke && l < off) { quiet += 50; if (quiet >= 1100) rec.stop(); }
+      else if (spoke && l < off) { quiet += 50; if (quiet >= 800) rec.stop(); }
       if (spoke && t > 25000) rec.stop();
       if (!spoke && t > 30000) { started = performance.now(); floor = 0; n = 0; chunks.length = 0; }
     }, 50);

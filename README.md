@@ -11,7 +11,7 @@ cp .env.example .env      # optional: add keys (see below)
 docker compose up --build
 ```
 
-Open http://localhost:8000 and tap **Baat karo** once. From then on it is hands-free: Sakhi speaks, listens, notices when you stop (about a second of quiet), answers aloud, and listens again, until you tap **Band karo**. Her hands are full with a newborn; she should never have to tap per question. The browser asks for the microphone; that works on `localhost` or `https`. "Naya demo" starts again as a new mother.
+Open http://localhost:8000 and tap **Baat karo** once. From then on it is hands-free: Sakhi speaks, listens, notices when you stop (0.8 s of quiet), answers aloud, and listens again, until you tap **Band karo**. Her hands are full with a newborn; she should never have to tap per question. The browser asks for the microphone; that works on `localhost` or `https`. "Naya demo" starts again as a new mother.
 
 The app starts and shows its main screen **without any keys**; it then says which key is missing. With keys:
 
@@ -51,7 +51,7 @@ python test_sakhi.py     # no network, no keys: danger patterns, routing words, 
 python app/safety.py     # the danger-sign cases alone
 ```
 
-Measured on 30 Nov 2026: five routing sentences, `qwen/qwen3.8-27b` 5/5 at 0.86 s mean, `openai/gpt-oss-120b` 4/5 at 1.51 s. A full spoken turn (speech in, route, voice out) took 4.4-6.9 s.
+Measured on 30 Nov 2026: five routing sentences, `qwen/qwen3.8-27b` 5/5 at 0.86 s mean, `openai/gpt-oss-120b` 4/5 at 1.51 s. A full spoken turn (speech in, route, voice out) took 4.4-6.9 s when the reply waited for the whole MP3. Now the text comes back first and the phone streams the voice from `/api/voice/<id>.mp3` while Cartesia makes it, and every line is kept in `data/tts/`, so a card or mood question is generated once, ever. Through the public link: a new line starts playing about 1 s after the text, a line said before in 0.15 s. Stages: 0.8 s of silence to end her turn, Whisper 1.2 s, routing 0.7 s.
 
 ## Limits, stated plainly
 
@@ -69,5 +69,5 @@ app/main.py      one turn: safety -> who she is -> mood -> route -> card / elder
 app/db.py        mothers, turns, mood scores, alerts (SQLite)
 app/safety.py    danger signs (code)          app/mood.py     EPDS questions and scoring (code)
 app/cards.json   14 sourced myth cards        app/brain.py    Groq: Whisper + routing model
-app/voice.py     Cartesia text to speech      app/static/     the one page (Maa / ASHA didi)
+app/voice.py     Cartesia, streamed + cached      app/static/     the one page (Maa / ASHA didi)
 ```
