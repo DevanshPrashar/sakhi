@@ -161,7 +161,7 @@
     <div class="journey" id="journey">
       <div class="greet">Sakhi aapke saath hai</div>
       <div class="name" id="j-name">Namaste, nayi maa</div>
-      <div class="day" id="j-day"><span>Ek baar dabao, Sakhi aapka naam poochhegi</span></div>
+      <div class="day" id="j-day"><span>Ek baar button dabao, Sakhi aapka naam poochhegi</span></div>
       <div class="ticks" id="ticks"></div>
       <div class="pills" id="j-pills"><span class="pill">40 din ki dekhbhal</span><span class="pill">Haath free</span></div>
     </div>
@@ -203,7 +203,7 @@
       <button class="side" id="reset" title="Naya demo (nayi maa)" aria-label="Naya demo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
     </div>
-    <div id="state">Ek baar dabao, haath free rakho</div>
+    <div id="state">Ek baar button dabao, haath free rakho</div>
     <form id="typed"><input id="tin" placeholder="Apna sawaal likho" autocomplete="off"><button>Bhejo</button></form>
   </div>
 </div>
@@ -325,7 +325,7 @@ function stop() {
   live = false; player.pause();
   if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
   if (ctx) ctx.close(); ctx = null;
-  ui("", "Ek baar dabao, haath free rakho");
+  ui("", "Ek baar button dabao, haath free rakho");
 }
 $("mic").onclick = async () => {
   if (live) return stop();
@@ -340,7 +340,7 @@ async function typed(text) {
   if (!text) return;
   ui("think", "Soch rahi hoon...");
   const r = await post("/api/say", form({ text, sid }));
-  await reply(r); ui(live ? "live" : "", live ? "Boliye, main sun rahi hoon" : "Ek baar dabao, haath free rakho");
+  await reply(r); ui(live ? "live" : "", live ? "Boliye, main sun rahi hoon" : "Ek baar button dabao, haath free rakho");
 }
 $("typed").onsubmit = (e) => { e.preventDefault(); const t = $("tin").value.trim(); $("tin").value = ""; typed(t); };
 $("kbd").onclick = () => { $("typed").classList.toggle("on"); if ($("typed").classList.contains("on")) $("tin").focus(); };
