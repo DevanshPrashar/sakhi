@@ -32,6 +32,8 @@ const T = {
     alert: { mother: 'Khatre ka nishaan bataya', baby: 'Baby ke khatre ka nishaan bataya', sos: 'Madad ka button dabaya' },
     alertSent: 'ASHA didi ko khabar gayi',
     alertDone: 'ASHA didi ne dekh liya',
+    alertAlone: 'Sakhi ne 108 aur paas ka aspataal bataya',
+    moodHighAlone: 'Haal-check diya: mann bahut bhaari',
     vaccineGiven: (w: string) => `Teeke lag gaye: ${w}`,
     vaccineCheck: (w: string) => `Teeke (${w}): ASHA didi card dekhengi`,
     empty: 'Abhi yahan kuch nahi hai.',
@@ -66,6 +68,8 @@ const T = {
     alert: { mother: 'ख़तरे का निशान बताया', baby: 'बच्चे के ख़तरे का निशान बताया', sos: 'मदद का बटन दबाया' },
     alertSent: 'आशा दीदी को ख़बर गई',
     alertDone: 'आशा दीदी ने देख लिया',
+    alertAlone: 'सखी ने 108 और पास का अस्पताल बताया',
+    moodHighAlone: 'हाल-चेक दिया: मन बहुत भारी',
     vaccineGiven: (w: string) => `टीके लग गए: ${w}`,
     vaccineCheck: (w: string) => `टीके (${w}): आशा दीदी कार्ड देखेंगी`,
     empty: 'अभी यहाँ कुछ नहीं है।',
@@ -125,7 +129,7 @@ export default function Safar() {
             <Calendar day={day} visits={visits} vaccineDays={vaccines.map((v) => v.day)} t={t} lang={lang} />
             <View style={s.legend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Legend swatch={s.swToday} text={t.today} />
-              <Legend swatch={s.swVisit} text={t.visit} />
+              {visits.length > 0 && <Legend swatch={s.swVisit} text={t.visit} />}
               <Legend swatch={s.swVaccine} text={t.vaccineDay} />
               <Legend swatch={s.swGone} text={t.gone} />
             </View>
@@ -148,11 +152,13 @@ export default function Safar() {
             {next !== undefined && (
               <Ahead icon="home" text={`${t.nextVisit} · ${t.day(next)}`} when={later(next - day, lang)} />
             )}
-            {unmarked ? (
+            {/* A visit whose date came and is not marked, and the next real date: both, so neither hides the other */}
+            {unmarked && (
               <Ahead icon="shield" text={t.vaccineAsk(w(unmarked))} onPress={() => router.navigate('/baby')} />
-            ) : nextVaccine ? (
+            )}
+            {nextVaccine && (
               <Ahead icon="shield" text={t.vaccineNext(w(nextVaccine))} when={later(nextVaccine.day - day, lang)} />
-            ) : null}
+            )}
             {data?.mood_due_in != null && <Ahead icon="heart" text={t.moodNext} when={later(data.mood_due_in, lang)} />}
           </Animated.View>
         )}
@@ -162,7 +168,7 @@ export default function Safar() {
           <Text style={[s.h2, s.soFar]}>{t.soFar}</Text>
           {data?.items.map((item, i) => (
             <Row key={`${item.kind}-${item.at}-${i}`} label={item.day !== null ? t.day(item.day) : shortDate(item.at, hi)}>
-              <ItemText item={item} t={t} hi={hi} />
+              <ItemText item={item} t={t} hi={hi} asha={data?.has_asha ?? true} />
             </Row>
           ))}
           {data && data.items.length === 0 && (
@@ -264,17 +270,18 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ItemText({ item, t, hi }: { item: TimelineItem; t: Words; hi: boolean }) {
+// No ASHA visits her: nothing here says the ASHA was told (the server sends no-ASHA help instead: 108, a hospital).
+function ItemText({ item, t, hi, asha }: { item: TimelineItem; t: Words; hi: boolean; asha: boolean }) {
   switch (item.kind) {
     case 'question':
       return <Text style={s.rowText}>{t.question(hi ? item.topic_hi : item.topic)}</Text>;
     case 'mood':
-      return <Text style={s.rowText}>{t.mood[item.level]}</Text>;
+      return <Text style={s.rowText}>{item.level === 'high' && !asha ? t.moodHighAlone : t.mood[item.level]}</Text>;
     case 'alert':
       return (
         <Text style={s.rowText}>
           {t.alert[item.alert]}{' '}
-          <Text style={item.done ? s.doneText : s.muted}>· {item.done ? t.alertDone : t.alertSent}</Text>
+          <Text style={item.done ? s.doneText : s.muted}>· {!asha ? t.alertAlone : item.done ? t.alertDone : t.alertSent}</Text>
         </Text>
       );
     case 'vaccine': {

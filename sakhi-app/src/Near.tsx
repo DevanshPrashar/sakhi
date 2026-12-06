@@ -22,7 +22,8 @@ const T = {
   },
 };
 
-export default function NearList({ near }: { near: Near }) {
+// `directions`: the Raasta button. Madad keeps it (an emergency may need the way); the first run only lists them.
+export default function NearList({ near, directions = true }: { near: Near; directions?: boolean }) {
   const lang = useLang();
   const t = T[lang];
   return (
@@ -35,11 +36,13 @@ export default function NearList({ near }: { near: Near }) {
               <Text style={s.name}>{p.name}</Text>
               <Text style={s.km}>{t.km(p.km)}</Text>
             </View>
-            <PressScale onPress={() => Linking.openURL(mapsUrl(p)).catch(() => {})} role="link"
-              label={`${t.way}: ${p.name}`} style={s.way}>
-              <Icon name="chevron" size={18} color={c.tealInk} />
-              <Text style={s.wayText}>{t.way}</Text>
-            </PressScale>
+            {directions && (
+              <PressScale onPress={() => Linking.openURL(mapsUrl(p)).catch(() => {})} role="link"
+                label={`${t.way}: ${p.name}`} style={s.way}>
+                <Icon name="chevron" size={18} color={c.tealInk} />
+                <Text style={s.wayText}>{t.way}</Text>
+              </PressScale>
+            )}
           </View>
         ))}
       </View>

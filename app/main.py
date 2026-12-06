@@ -436,8 +436,8 @@ def handle(sid, said):
     else:
         cards = "\n".join(f"{c['id']}: {c['myth']}" for c in CARDS)
         intent = brain.ask_json(ROUTER.format(cards=cards), with_context(sid, said))
-        if intent.get("danger"):
-            return danger(sid, "mother", said, "model")
+        if intent.get("danger"):   # the model can add a danger the patterns missed; about the baby, the baby's help
+            return danger(sid, "baby" if safety.ABOUT_BABY.search(said) else "mother", said, "model")
     what = intent.get("intent")
     # A follow-up on the card she was just given ("aur kitna?") gets an answer, not the same card again.
     if what == "card" and intent.get("card") == just_answered_card(sid):
@@ -707,7 +707,7 @@ def me(sid: str):
         "ready": db.profile(sid) is not None, "baby": db.baby(sid),
         # Her ASHA as she told it (None: never asked, a phone caller), and her nearest government centres.
         "asha": (db.profile(sid) or {}).get("asha"), "near": nearest(sid),
-        "next_visit": next((d for d in VISIT_DAYS if d >= day), None),
+        "next_visit": next((d for d in VISIT_DAYS if d >= day), None) if has_asha(sid) else None,   # no ASHA: no visits
         "mood_due": mood_due(sid, day),
         "tip": {"id": tip["id"], "say": tip["say"], "say_hi": tip["say_hi"], "source": tip["source"], "url": tip["url"]},
     }
@@ -748,8 +748,10 @@ def timeline(sid: str):
         i["day"] = day(i["at"])
     # What comes next: every vaccine visit with her mark (the app picks the next one by her day), and the mood check.
     vaccines = [{k: v[k] for k in ("day", "when", "when_hi", "status")} for v in baby(sid)["visits"]]
-    return {"day": m["day"] if m else None, "visit_days": list(VISIT_DAYS), "items": items[:30], "vaccines": vaccines,
-            "mood_due_in": mood_due_in(m, sid) if m else None}
+    # No ASHA visits her (her first run said so): no visit days, and the app never says "ASHA didi ko khabar gayi".
+    asha = has_asha(sid)
+    return {"day": m["day"] if m else None, "visit_days": list(VISIT_DAYS) if asha else [], "has_asha": asha,
+            "items": items[:30], "vaccines": vaccines, "mood_due_in": mood_due_in(m, sid) if m else None}
 
 
 @app.get("/api/baby")

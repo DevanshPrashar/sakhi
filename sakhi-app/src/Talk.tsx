@@ -6,7 +6,7 @@ import {
   useAudioRecorder,
   useAudioSampleListener,
 } from 'expo-audio';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import Animated, { css, useReducedMotion, useSharedValue } from 'react-native-reanimated';
@@ -52,6 +52,7 @@ const T = {
     chat: 'Likhi hui baat dekho',
     orb: 'Awaaz wali baat',
     offline: 'Sakhi ke server se jud nahi pa rahe. Laptop pe server chal raha hai?',
+    moodAsk: 'Mera haal poochho',
     silence: 'Kuch sunaai nahi diya. Dabao aur bolo.',
     noMic: 'Mic ki ijaazat nahi mili. Settings mein mic chalu karo.',
     call: 'Call karo',
@@ -70,6 +71,7 @@ const T = {
     chat: 'लिखी हुई बात देखो',
     orb: 'आवाज़ वाली बात',
     offline: 'सखी के सर्वर से जुड़ नहीं पा रहे। लैपटॉप पर सर्वर चल रहा है?',
+    moodAsk: 'मेरा हाल पूछो',
     silence: 'कुछ सुनाई नहीं दिया। दबाओ और बोलो।',
     noMic: 'माइक की इजाज़त नहीं मिली। सेटिंग्स में माइक चालू करो।',
     call: 'कॉल करो',
@@ -201,8 +203,10 @@ export default function Talk() {
   });
 
   // Sakhi speaks first. A browser won't play sound before the first tap, so the web shows the greeting as text.
+  // Opened from Ghar's Haal-check: she has asked for it, so "Mera haal poochho" goes in place of the greeting.
+  const { ask: opening } = useLocalSearchParams<{ ask?: string }>();
   useEffect(() => {
-    hello()
+    (opening === 'mood' ? say(t.moodAsk) : hello())   // the reply carries her words back as `heard`
       .then((r) => show(r, Platform.OS !== 'web'))
       .catch(() => note(t.offline));
     return () => {

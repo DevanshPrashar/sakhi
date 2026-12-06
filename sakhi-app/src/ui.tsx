@@ -1,7 +1,7 @@
 // Shared by every screen: press feedback, the icon set, haptics, motion constants, and the language.
 import * as Haptics from 'expo-haptics';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Platform, Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import Animated, { css, cubicBezier, Easing } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { c } from './theme';
@@ -64,6 +64,11 @@ export function later(days: number, l: Lang) {
   const m = Math.round(days / 30);
   return l === 'hi' ? `${m} महीने बाद` : `${m} mahine baad`;
 }
+
+// ---- Text boxes: no browser focus ring ----
+// On the web the browser rings a focused <input>, which boxed the number inside the +91 field; a phone draws none.
+// Web only ('none' is not a React Native outline style, so its types refuse it).
+export const NO_RING = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as unknown as TextStyle;
 
 // ---- Motion (animate-expo): one curve everywhere ----
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);

@@ -247,7 +247,8 @@ export type TimelineItem = { at: string; day: number | null } & (
 );
 export type Timeline = {
   day: number | null;
-  visit_days: number[];
+  visit_days: number[]; // empty when no ASHA visits her (her first run said so)
+  has_asha: boolean;
   items: TimelineItem[];
   vaccines: { day: number; when: string; when_hi: string; status: VaccineStatus }[];
   mood_due_in: number | null; // days until her next mood check; null until she has told Sakhi her days

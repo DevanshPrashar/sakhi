@@ -1,12 +1,12 @@
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getBaby, markVaccine, say, voiceUrl, type BabyInfo, type Reply, type VaccineStatus, type Visit } from './api';
 import { c, f } from './theme';
-import { addToday, age, buzz, CSS_EASE_OUT, Icon, later, PressScale, TEL, useLang, useToday } from './ui';
+import { addToday, age, buzz, CSS_EASE_OUT, Icon, later, NO_RING, PressScale, TEL, useLang, useToday } from './ui';
 
 // ponytail: the baby's name, sex and birth weight come with onboarding (plan/05 `babies`); until then she is "Baby".
 // The baby was born on the mother's day 0, so her age is the mother's day since delivery.
@@ -53,6 +53,14 @@ const T = {
     offline: 'Sakhi se jud nahi pa rahe. Abhi 108 pe call karo.',
     call: 'Call karo',
     ok: 'Baby theek hai, band karo',
+    other: 'Kuch aur',
+    otherLabel: 'Baby mein kya ho raha hai?',
+    otherPh: 'Apne shabdon mein likho',
+    otherPrefix: 'Baby ko:',
+    send: 'Sakhi ko batao',
+    speak: 'Bolkar batao',
+    sakhiSays: 'Sakhi kehti hai',
+    gotIt: 'Theek hai',
   },
   hi: {
     title: 'बच्चा',
@@ -85,6 +93,14 @@ const T = {
     offline: 'सखी से जुड़ नहीं पा रहे। अभी 108 पे कॉल करो।',
     call: 'कॉल करो',
     ok: 'बच्चा ठीक है, बंद करो',
+    other: 'कुछ और',
+    otherLabel: 'बच्चे में क्या हो रहा है?',
+    otherPh: 'अपने शब्दों में लिखो',
+    otherPrefix: 'बच्चे को:',
+    send: 'सखी को बताओ',
+    speak: 'बोलकर बताओ',
+    sakhiSays: 'सखी कहती है',
+    gotIt: 'ठीक है',
   },
 };
 
@@ -166,7 +182,19 @@ export default function Baby() {
     setHelp(null);
   };
 
+  // "Kuch aur": her own words. The server checks them like any other (patterns, then the model) and answers.
+  const [other, setOther] = useState<string | null>(null); // null: the box is closed
+  const sendOther = () => {
+    const text = (other ?? '').trim();
+    if (!text) return;
+    setOther(null);
+    ask(`${t.otherPrefix} ${text}`); // "Baby ko:" so the danger check knows it is about the baby
+  };
+
   const showHelp = !!help && !('asking' in help);
+  // Red only when Sakhi says it is a danger sign (or she can't be reached: then 108). Anything else is her answer.
+  const isDanger = !(help && 'reply' in help && help.reply.kind !== 'danger');
+  const answer = help && 'reply' in help ? help.reply : null;
   const helpText = help && 'reply' in help ? help.reply.say : t.offline;
   const calls = help && 'reply' in help && help.reply.call?.length ? help.reply.call : OFFLINE_CALLS[lang];
 
@@ -233,7 +261,21 @@ export default function Baby() {
         </Animated.View>
 
         {/* Baby danger signs: one tap, and Sakhi calls for help */}
-        {showHelp ? (
+        {showHelp && !isDanger && answer ? (
+          <Animated.View style={[s.card, s.gap10, still ? null : mo.rise]} accessibilityLiveRegion="polite">
+            <Text style={s.answerLabel}>{t.sakhiSays}</Text>
+            <Text style={s.answerSay}>{answer.say}</Text>
+            {!!answer.source?.url && (
+              <PressScale onPress={() => Linking.openURL(answer.source!.url)} role="link" style={s.source}>
+                <Icon name="shield" size={16} color={c.teal} />
+                <Text style={s.sourceText}>{answer.source.name}</Text>
+              </PressScale>
+            )}
+            <PressScale onPress={close} style={[s.answer, s.answerSoft]}>
+              <Text style={[s.answerText, { color: c.roseD }]}>{t.gotIt}</Text>
+            </PressScale>
+          </Animated.View>
+        ) : showHelp ? (
           <Animated.View style={[s.danger, still ? null : mo.rise]} accessibilityLiveRegion="assertive">
             <Text style={s.dangerText}>{helpText}</Text>
             <View style={s.calls}>
@@ -260,7 +302,36 @@ export default function Baby() {
                   <Text style={s.chipText}>{g.label[L]}</Text>
                 </PressScale>
               ))}
+              <PressScale onPress={() => setOther(other === null ? '' : null)} disabled={!!help}
+                role="checkbox" checked={other !== null} style={[s.chip, s.chipOther, !!help && s.chipWait]}>
+                <Icon name="plus" size={16} color={c.redInk} />
+                <Text style={s.chipText}>{t.other}</Text>
+              </PressScale>
             </View>
+            {other !== null && !help && (
+              <View style={s.gap10}>
+                <Text style={s.label}>{t.otherLabel}</Text>
+                <TextInput
+                  value={other}
+                  onChangeText={setOther}
+                  placeholder={t.otherPh}
+                  placeholderTextColor={c.muted}
+                  accessibilityLabel={t.otherLabel}
+                  multiline
+                  maxLength={300}
+                  selectionColor={c.pink3}
+                  cursorColor={c.rose}
+                  style={s.otherInput}
+                />
+                <PressScale onPress={sendOther} disabled={!other.trim()} style={[s.answer, s.answerMain, !other.trim() && s.chipWait]}>
+                  <Text style={s.answerText}>{t.send}</Text>
+                </PressScale>
+                <PressScale onPress={() => router.push('/talk')} style={[s.answer, s.answerSoft]}>
+                  <Icon name="mic" size={18} color={c.roseD} />
+                  <Text style={[s.answerText, { color: c.roseD }]}>{t.speak}</Text>
+                </PressScale>
+              </View>
+            )}
           </Animated.View>
         )}
       </ScrollView>
@@ -406,6 +477,14 @@ const s = StyleSheet.create({
   sourceText: { fontFamily: f.bold, fontSize: 14, color: c.tealInk },
 
   // One kind of depth per card: the danger-sign card has a border, no shadow.
+  chipOther: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.card, borderWidth: 1.5, borderColor: c.redLine },
+  label: { fontFamily: f.semi, fontSize: 15, color: c.ink },
+  otherInput: {
+    minHeight: 88, borderWidth: 1.5, borderColor: c.border, borderRadius: 14, padding: 12, textAlignVertical: 'top',
+    fontFamily: f.medium, fontSize: 17, lineHeight: 24, color: c.ink, backgroundColor: c.card, ...NO_RING,
+  },
+  answerLabel: { fontFamily: f.bold, fontSize: 15, color: c.roseD },
+  answerSay: { fontFamily: f.regular, fontSize: 17, lineHeight: 25, color: c.ink },
   signs: { backgroundColor: c.card, borderRadius: 16, borderWidth: 2, borderColor: c.redLine, padding: 16, gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 48, borderRadius: 24, paddingHorizontal: 16, backgroundColor: c.redL, justifyContent: 'center' },

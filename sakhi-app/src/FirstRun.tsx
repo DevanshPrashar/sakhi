@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { currentLogin, logOut, nearby, saveFirstRun, type FirstRun as Answers, type Near } from './api';
 import NearList from './Near';
 import { c, f } from './theme';
-import { buzz, CSS_EASE_OUT, Icon, PressScale, Tick, useLang, type Lang } from './ui';
+import { buzz, CSS_EASE_OUT, Icon, type Lang, NO_RING, PressScale, Tick, useLang } from './ui';
 
 // The first run (plan/03): nine questions, one per screen (* = she may skip), then her consent, then
 // "Sab taiyaar" with "Badlo" on each answer. Back works on every step and keeps her answers.
@@ -710,7 +710,7 @@ function Place({ d, set, lang }: { d: Draft; set: (p: Partial<Draft>) => void; l
       {near && typeof near === 'object' && (
         <View style={s.field} accessibilityLiveRegion="polite">
           <Text style={s.label}>{t.near}</Text>
-          <NearList near={near} />
+          <NearList near={near} directions={false} />
         </View>
       )}
     </>
@@ -848,6 +848,7 @@ const s = StyleSheet.create({
   input: {
     fontFamily: f.bold, fontSize: 19, color: c.ink, paddingHorizontal: 14, paddingVertical: 10,
     borderWidth: 1.5, borderColor: c.border, borderRadius: 16, minHeight: 56, backgroundColor: c.card,
+    ...NO_RING,
   },
   ph: { fontFamily: f.regular },
   boxErr: { borderColor: c.red },

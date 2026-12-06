@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { G, Path } from 'react-native-svg';
 import { logIn } from './api';
 import { c, f } from './theme';
-import { CSS_EASE_OUT, Icon, PressScale, setLang, useLang } from './ui';
+import { CSS_EASE_OUT, Icon, NO_RING, PressScale, setLang, useLang } from './ui';
 
 // Login (plan/03): name, +91 number, language. No OTP and no password: her number is her id, the same one a
 // phone call uses, so the app and the call share one memory. A number Sakhi knows goes straight to Ghar.
@@ -223,7 +223,7 @@ const s = StyleSheet.create({
   label: { fontFamily: f.semi, fontSize: 15, color: c.ink },
   box: { borderWidth: 1.5, borderColor: c.border, borderRadius: 14, minHeight: 54 },
   boxErr: { borderColor: c.red },
-  input: { fontFamily: f.semi, fontSize: 19, color: c.ink, paddingHorizontal: 14, paddingVertical: 10 },
+  input: { fontFamily: f.semi, fontSize: 19, color: c.ink, paddingHorizontal: 14, paddingVertical: 10, ...NO_RING },
   phoneBox: { flexDirection: 'row', alignItems: 'stretch', overflow: 'hidden' },
   prefix: {
     fontFamily: f.semi, fontSize: 18, color: c.muted, backgroundColor: c.bg,

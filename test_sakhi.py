@@ -394,6 +394,23 @@ assert main.has_asha("never-did-first-run")                                     
 for sid in ("tel:+919833333333", "tel:+919844444444"):
     main.forget(sid)
 
+# No ASHA visits her ("Nahi aati" or "Pata nahi" in her first run): no visit days on Safar, no next visit on Ghar.
+db.add_mother("noasha", "Lata", 4)
+assert main.timeline("noasha")["visit_days"] == [3, 7, 14, 21, 28, 42] and main.me("noasha")["next_visit"] == 7
+for answer in ("no", "unknown"):
+    db.set_profile("noasha", {"asha": {"has": answer, "name": None, "phone": None}})
+    tl = main.timeline("noasha")
+    assert tl["visit_days"] == [] and tl["has_asha"] is False and main.me("noasha")["next_visit"] is None, answer
+main.forget("noasha")
+
+# The model can flag a danger the patterns miss; about the baby it gets the baby's help line, else the mother's.
+main.brain.ask_json = lambda system, user: {"danger": True, "intent": "other"}
+assert safety.check("baby ko baar baar ulti ho rahi hai, hara rang ki") is None          # no pattern: the model decides
+r = main.handle("bz", "baby ko baar baar ulti ho rahi hai, hara rang ki")
+assert r["kind"] == "danger" and r["say"].startswith("Bacche mein"), r["say"]
+assert main.handle("mz", "mujhe chakkar aa rahe hain aur haath sunn ho gaye")["say"].startswith("Ye khatre")
+assert db.recent_alert("bz")["kind"] == "baby" and db.recent_alert("mz")["kind"] == "mother"
+
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check})
 print("all checks pass")

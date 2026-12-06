@@ -89,6 +89,10 @@ PATTERNS = {
 }
 COMPILED = {kind: re.compile("|".join(p), re.IGNORECASE) for kind, p in PATTERNS.items()}
 
+# Is she talking about the baby? When the model (not a pattern above) flags danger, this picks the baby's help line.
+ABOUT_BABY = re.compile(r"\b(baby|bacch?a|bacch?e|bachcha|bachche|beti|beta|munna|munni|newborn|child)\b|बच्च|बेबी|शिशु",
+                        re.IGNORECASE)
+
 
 def check(text):
     """'mind', 'baby' or 'mother' (most urgent first), or None."""

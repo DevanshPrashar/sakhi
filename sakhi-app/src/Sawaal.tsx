@@ -6,7 +6,7 @@ import Animated, { css } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { history, voiceUrl, type Answer } from './api';
 import { c, f } from './theme';
-import { CSS_EASE_OUT, Icon, PressScale, useLang } from './ui';
+import { CSS_EASE_OUT, Icon, NO_RING, PressScale, useLang } from './ui';
 
 // Topics for the filter chips, by card id (app/cards.json). General answers (no card) sit under "Sab" only.
 const TOPICS = [
@@ -230,7 +230,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.card, borderWidth: 1.5, borderColor: c.border,
     borderRadius: 14, paddingHorizontal: 14, minHeight: 50,
   },
-  searchInput: { flex: 1, fontFamily: f.medium, fontSize: 17, color: c.ink, paddingVertical: 10 },
+  searchInput: { flex: 1, fontFamily: f.medium, fontSize: 17, color: c.ink, paddingVertical: 10, ...NO_RING },
 
   chips: { gap: 8, paddingBottom: 4 },
   chip: {
