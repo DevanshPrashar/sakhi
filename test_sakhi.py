@@ -502,10 +502,22 @@ assert main.set_habits("food", "fish", "roti").status_code == 400
 veg = main.set_habits("food", "veg", "rice")
 assert [x["id"] for x in veg["slots"]] == ["early", "breakfast", "mid", "lunch", "evening", "dinner", "night"]
 opts = {o["id"]: o for slot in main.meals.SLOTS for o in slot["options"]}
-assert all(opts[x["meal"]["id"]]["diet"] == "veg" and opts[x["meal"]["id"]]["staple"] in ("any", "rice")
-           for x in veg["slots"])
-assert all(x["meal"]["en"] and x["meal"]["hi"] for x in veg["slots"]) and len(veg["notes"]) == 1   # "always" only
+assert all(opts[o["id"]]["diet"] == "veg" and opts[o["id"]]["staple"] in ("any", "rice")
+           for x in veg["slots"] for o in x["options"])
+assert all(len(x["options"]) == 2 and all(o["en"] and o["hi"] for o in x["options"]) for x in veg["slots"])
+assert len(veg["notes"]) == 1                                                            # "always" only
 assert main.get_plan("food") == veg                                                     # the same all day
+# Her own meal times: breakfast 10, lunch 2, dinner 9 -> waking 8, snacks halfway; the night snack keeps its place.
+late = main.set_habits("food", "veg", "rice", breakfast=10, lunch=14, dinner=21)
+assert [x["hour"] for x in late["slots"]] == [8, 10, 12, 14, 17, 21, 23]
+assert late["slots"][3]["time"] == "2 pm" and late["slots"][3]["time_hi"] == "दोपहर 2 बजे"
+assert main.set_habits("food", "veg", "rice")["habits"]["times"]["lunch"] == 14          # kept when not sent
+assert main.set_habits("food", "veg", "rice", lunch=17).status_code == 400
+veg = main.set_habits("food", "veg", "rice", breakfast=8, lunch=13, dinner=20)
+# "Change": every meal moves on to new first choices, and stays changed when Ghar opens again.
+changed = main.change_plan("food")
+assert all(a["options"][0]["id"] != b["options"][0]["id"] for a, b in zip(veg["slots"], changed["slots"]))
+assert main.get_plan("food") == changed and main.get_plan("food")["habits"] == veg["habits"]
 # Every diet x staple x sugar combination has a meal in every slot (no empty sticky note).
 for diet in main.meals.DIETS:
     for staple in main.meals.STAPLES:
@@ -513,13 +525,20 @@ for diet in main.meals.DIETS:
             for day in range(0, 60, 7):
                 p = main.meals.plan({"diet": diet, "staple": staple}, {"problems": problems}, day)
                 assert len(p["slots"]) == 7
-                assert not ("sugar" in problems and any(opts[x["meal"]["id"]].get("sweet") for x in p["slots"]))
+                assert all(x["options"] for x in p["slots"])
+                if "low_blood" not in problems:   # "Change" gives a new day: no food from the plan before it
+                    for shift in range(2):
+                        a, b = (main.meals.plan({"diet": diet, "staple": staple}, {"problems": problems}, day, k)
+                                for k in (shift, shift + 1))
+                        assert all(not {o["id"] for o in x["options"]} & {o["id"] for o in y["options"]}
+                                   for x, y in zip(a["slots"], b["slots"])), (diet, staple, problems, day, shift)
+                assert not ("sugar" in problems and any(opts[o["id"]].get("sweet") for x in p["slots"] for o in x["options"]))
 # Sugar: no sweet foods. Low blood: iron first. Breastfeeding, BP, operation: a note each.
 db.set_profile("food", {"problems": ["sugar", "low_blood", "bp"], "feeding": "breast_only", "birth": "operation",
                         "habits": {"diet": "egg", "staple": "both"}})
 p = main.get_plan("food")
-assert not any(opts[x["meal"]["id"]].get("sweet") for x in p["slots"])
-assert sum("iron" in x["meal"]["tags"] for x in p["slots"]) >= 5
+assert not any(opts[o["id"]].get("sweet") for x in p["slots"] for o in x["options"])
+assert sum("iron" in x["options"][0]["tags"] for x in p["slots"]) >= 5
 assert [n["en"].split(":")[0] for n in p["notes"]][1:] == ["Feeding makes you hungry and thirsty",
     "For low blood", "Because of high sugar", "Because of high BP", "After an operation, protein helps your stitches heal"]
 assert "eats eggs" in main.her_story("food")                                            # the AI's answers know too

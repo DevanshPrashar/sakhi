@@ -272,10 +272,14 @@ export type MealSlot = {
   time_hi: string;
   title: string;
   title_hi: string;
-  meal: { id: string; en: string; hi: string; tags: Nutrient[] };
+  options: Meal[]; // "this, or that": she eats any one
 };
+export type Meal = { id: string; en: string; hi: string; tags: Nutrient[] };
+export type Meals3 = 'breakfast' | 'lunch' | 'dinner';
+export type Times = Record<Meals3, number>; // her hours, 24 h
 export type Plan = {
-  habits: { diet: Diet; staple: Staple } | null; // null: ask what she eats first
+  habits: { diet: Diet; staple: Staple; times: Times } | null; // null: ask what she eats first
+  times: Record<Meals3, { h: number; en: string; hi: string }[]>; // the hours she can pick, with their labels
   slots: MealSlot[];
   notes: { en: string; hi: string }[];
   source: string;
@@ -286,10 +290,18 @@ export async function plan(): Promise<Plan> {
   return get<Plan>(`/api/plan?sid=${encodeURIComponent(await sid())}`);
 }
 
-export async function setHabits(diet: Diet, staple: Staple): Promise<Plan> {
+// "Change": every meal moves on to its next choices (kept on the server).
+export async function changePlan(): Promise<Plan> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  return post<Plan>('/api/plan/change', f);
+}
+
+export async function setHabits(diet: Diet, staple: Staple, times: Times): Promise<Plan> {
   const f = new FormData();
   f.append('sid', await sid());
   f.append('diet', diet);
   f.append('staple', staple);
+  for (const [k, h] of Object.entries(times)) f.append(k, String(h));
   return post<Plan>('/api/habits', f);
 }

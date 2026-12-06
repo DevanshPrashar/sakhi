@@ -23,7 +23,7 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from dotenv import load_dotenv
 
@@ -783,8 +783,8 @@ def food_plan(sid):
     p, m = db.profile(sid) or {}, db.mother(sid)
     habits = p.get("habits")
     day = m["day"] if m else db.today().toordinal()
-    out = {"habits": habits, "source": meals.DATA["source"], "url": meals.DATA["url"]}
-    return out | (meals.plan(habits, p, day) if habits else {"slots": [], "notes": []})
+    out = {"habits": habits, "times": meals.time_choices(), "source": meals.DATA["source"], "url": meals.DATA["url"]}
+    return out | (meals.plan(habits, p, day, p.get("plan_shift", 0)) if habits else {"slots": [], "notes": []})
 
 
 @app.get("/api/plan")
@@ -792,13 +792,28 @@ def get_plan(sid: str):
     return food_plan(sid)
 
 
+@app.post("/api/plan/change")
+def change_plan(sid: str = Form(...)):
+    """"Change": every meal moves on to its next choices, and stays so until she changes it again."""
+    p = db.profile(sid) or {}
+    db.set_profile(sid, p | {"plan_shift": p.get("plan_shift", 0) + 1})
+    return food_plan(sid)
+
+
 @app.post("/api/habits")
-def set_habits(sid: str = Form(...), diet: str = Form(...), staple: str = Form(...)):
-    """What she eats: veg / egg / non-veg, and roti / rice / both. Kept in her profile; changeable any time."""
+def set_habits(sid: str = Form(...), diet: str = Form(...), staple: str = Form(...),
+               breakfast: Annotated[int | None, Form()] = None, lunch: Annotated[int | None, Form()] = None,
+               dinner: Annotated[int | None, Form()] = None):
+    """What she eats (veg / egg / non-veg, roti / rice / both) and when she eats breakfast, lunch and dinner.
+    Kept in her profile; changeable any time. No times sent: her old ones, or the usual 8, 1 and 8."""
     if diet not in meals.DIETS or staple not in meals.STAPLES:
         return JSONResponse({"error": "diet: veg|egg|nonveg, staple: roti|rice|both"}, status_code=400)
     p = db.profile(sid) or {}
-    db.set_profile(sid, p | {"habits": {"diet": diet, "staple": staple}})
+    times = (p.get("habits") or {}).get("times") or meals.DEFAULT_TIMES
+    times = {k: v if v is not None else times[k] for k, v in (("breakfast", breakfast), ("lunch", lunch), ("dinner", dinner))}
+    if any(times[k] not in meals.ASKED[k] for k in times):
+        return JSONResponse({"error": "breakfast 7-10, lunch 12-15, dinner 19-22"}, status_code=400)
+    db.set_profile(sid, p | {"habits": {"diet": diet, "staple": staple, "times": times}})
     return food_plan(sid)
 
 

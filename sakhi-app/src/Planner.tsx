@@ -1,27 +1,33 @@
 // Ghar's food plan: today's seven small meals as sticky notes, made by the server for her food habits and her
 // first-run answers (app/meals.py). Small meals every 2-3 hours keep a feeding mother's energy steady. This
 // screen writes no food advice of its own: every meal, mark and note comes from the server (CLAUDE.md).
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
-import { plan as loadPlan, setHabits, type Diet, type MealSlot, type Nutrient, type Plan, type Staple } from './api';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { changePlan, plan as loadPlan, setHabits, type Diet, type Meal, type MealSlot, type Meals3, type Nutrient, type Plan, type Staple } from './api';
 import { c, f } from './theme';
-import { buzz, Icon, PressScale, Tick, useLang } from './ui';
+import { buzz, Icon, PressScale, Tick, useLang, type Lang } from './ui';
 
 const T = {
   en: {
     title: "Today's food plan",
-    sub: '7 small meals · every 2–3 hours',
+    sub: '7 small meals · every 2–3 hours · tick what you ate',
     now: 'Now',
+    or: 'or',
     ate: 'Ate it',
-    eaten: 'Eaten',
     change: 'Change',
+    habits: 'What I eat',
     today: 'Eaten today',
     ask: 'What do you eat?',
     askSub: 'Sakhi will plan your meals around the food you eat at home.',
     diet: { veg: 'Vegetarian', egg: 'Eggs too', nonveg: 'Non-veg' },
     staple: 'Your main food',
     staples: { roti: 'Roti', rice: 'Rice', both: 'Both' },
+    when: 'When do you usually eat?',
+    whenSub: 'Sakhi will remind you 30 minutes before each meal.',
+    meals3: { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' },
     save: 'Make my plan',
     offline: "Can't show your plan now. Can't reach the server.",
     retry: 'Try again',
@@ -30,17 +36,21 @@ const T = {
   },
   hi: {
     title: 'आज का खाना',
-    sub: '7 छोटे खाने · हर 2–3 घंटे',
+    sub: '7 छोटे खाने · हर 2–3 घंटे · जो खाया उस पर टिक करो',
     now: 'अभी',
+    or: 'या',
     ate: 'खा लिया',
-    eaten: 'खा लिया',
     change: 'बदलो',
+    habits: 'मैं क्या खाती हूँ',
     today: 'आज खाया',
     ask: 'आप क्या खाती हो?',
     askSub: 'सखी आपके घर के खाने के हिसाब से आपका खाना बनाएगी।',
     diet: { veg: 'शाकाहारी', egg: 'अंडा भी', nonveg: 'माँसाहारी' },
     staple: 'आपका मुख्य खाना',
     staples: { roti: 'रोटी', rice: 'चावल', both: 'दोनों' },
+    when: 'आप आमतौर पर कब खाती हो?',
+    whenSub: 'हर खाने से 30 मिनट पहले सखी आपको याद दिलाएगी।',
+    meals3: { breakfast: 'नाश्ता', lunch: 'दोपहर का खाना', dinner: 'रात का खाना' },
     save: 'मेरा खाना बनाओ',
     offline: 'अभी आपका खाना नहीं दिख रहा। सर्वर से जुड़ नहीं पा रहे।',
     retry: 'फिर से कोशिश करो',
@@ -51,8 +61,36 @@ const T = {
 
 const PAPER = [c.noteYellow, c.notePeach, c.noteMint, c.noteLilac];
 const NUTRIENTS: Nutrient[] = ['energy', 'protein', 'iron', 'calcium', 'vitamins'];
-const NOTE_W = 196;
+const NOTE_W = 216;
 const GAP = 10;
+
+// A reminder 30 minutes before each meal, every day, on the phone itself (no server push). The night snack goes
+// with night feeds, not a clock, so it has none. The text says only which meal and when: the choices change
+// daily, a repeating reminder can't. Rescheduled only when her times or the language change. Not on the web.
+const REMIND = { title: { en: (m: MealSlot) => `${m.title} at ${m.time}`, hi: (m: MealSlot) => `${m.title_hi}, ${m.time_hi}` },
+  body: { en: 'In 30 minutes. Open Sakhi to see what to eat.', hi: '30 मिनट में। क्या खाना है, सखी में देखो।' } };
+if (Platform.OS !== 'web')
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  });
+let reminded = '';
+async function remind(slots: MealSlot[], lang: Lang) {
+  const key = lang + slots.map((m) => m.hour).join();
+  if (Platform.OS === 'web' || key === reminded) return;
+  if (!(await Notifications.requestPermissionsAsync()).granted) return; // asks once; after that it returns her answer
+  reminded = key;
+  await Notifications.setNotificationChannelAsync('meals', {
+    name: lang === 'hi' ? 'खाने की याद' : 'Meal reminders', importance: AndroidImportance.HIGH,
+  });
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  for (const m of slots.filter((x) => x.id !== 'night')) {
+    const at = m.hour * 60 - 30;
+    await Notifications.scheduleNotificationAsync({
+      content: { title: REMIND.title[lang](m), body: REMIND.body[lang] },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(at / 60), minute: at % 60, channelId: 'meals' },
+    });
+  }
+}
 
 // The meal she is in now: the last one whose hour has come (before 6 am it is still the night snack).
 function nowIndex(slots: MealSlot[], hour: number) {
@@ -70,8 +108,10 @@ export default function Planner() {
   const [p, setP] = useState<Plan | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
-  // ponytail: ticks live on this phone for today only, until a meals log (plan/05 `logs`) keeps them.
-  const [eaten, setEaten] = useState<Set<string>>(new Set());
+  const [changing, setChanging] = useState(false);
+  // Which choice she ate, per meal. ponytail: on this phone for today only, until a meals log (plan/05 `logs`)
+  // keeps them; a tick on a choice that "Change" swaps away is dropped with it.
+  const [eaten, setEaten] = useState<Record<string, string>>({});
   const strip = useRef<ScrollViewInstance>(null);
 
   const load = useCallback(() => {
@@ -83,6 +123,9 @@ export default function Planner() {
       .catch(() => setFailed(true));
   }, []);
   useFocusEffect(load); // every time Ghar opens: a new day may have a new plan
+  useEffect(() => {
+    if (p?.habits) remind(p.slots, lang).catch(() => {});
+  }, [p, lang]);
 
   const slots = p?.slots ?? [];
   const current = slots.length ? nowIndex(slots, new Date().getHours()) : -1;
@@ -101,16 +144,30 @@ export default function Planner() {
     );
   if (!p) return null;
   if (!p.habits || editing)
-    return <Habits t={t} start={p.habits} onSave={(d) => { setP(d); setEditing(false); }} onCancel={p.habits ? () => setEditing(false) : undefined} />;
+    return <Habits t={t} hi={hi} choices={p.times} start={p.habits} onSave={(d) => { setP(d); setEditing(false); }} onCancel={p.habits ? () => setEditing(false) : undefined} />;
 
-  const toggle = (id: string) => {
-    const next = new Set(eaten);
-    if (next.has(id)) next.delete(id);
+  const toggle = (slot: string, meal: string) => {
+    const next = { ...eaten };
+    if (next[slot] === meal) delete next[slot];
     else {
-      next.add(id);
+      next[slot] = meal;
       buzz('tick');
     }
     setEaten(next);
+  };
+  const ate = (slot: MealSlot) => slot.options.find((o) => o.id === eaten[slot.id]);
+  // The marks a meal shows: what she ate, or else what every choice gives (true whichever she picks).
+  const marks = (slot: MealSlot) =>
+    ate(slot)?.tags ?? NUTRIENTS.filter((n) => slot.options.every((o: Meal) => o.tags.includes(n)));
+  const change = () => {
+    setChanging(true);
+    changePlan()
+      .then((d) => {
+        setP(d);
+        buzz('step');
+      })
+      .catch(() => setFailed(true))
+      .finally(() => setChanging(false));
   };
 
   return (
@@ -120,7 +177,7 @@ export default function Planner() {
           <Text style={s.h2}>{t.title}</Text>
           <Text style={s.sub}>{t.sub}</Text>
         </View>
-        <PressScale onPress={() => setEditing(true)} style={s.link}>
+        <PressScale onPress={change} disabled={changing} style={[s.link, changing && s.off]}>
           <Text style={s.linkText}>{t.change}</Text>
         </PressScale>
       </View>
@@ -128,7 +185,6 @@ export default function Planner() {
       <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.strip}
         snapToInterval={NOTE_W + GAP} decelerationRate="fast">
         {slots.map((slot, i) => {
-          const done = eaten.has(slot.id);
           return (
             <View key={slot.id} style={[s.note, { backgroundColor: PAPER[i % PAPER.length] }, i === current && s.noteNow]}>
               <View style={s.rowBetween}>
@@ -136,17 +192,26 @@ export default function Planner() {
                 {i === current && <Text style={s.nowBadge}>{t.now}</Text>}
               </View>
               <Text style={s.noteTitle}>{hi ? slot.title_hi : slot.title}</Text>
-              <Text style={s.meal}>{hi ? slot.meal.hi : slot.meal.en}</Text>
+              <View style={s.fill}>
+                {slot.options.map((o, j) => {
+                  const done = eaten[slot.id] === o.id;
+                  return (
+                    <View key={o.id}>
+                      {j > 0 && <Text style={s.or}>{t.or}</Text>}
+                      <PressScale onPress={() => toggle(slot.id, o.id)} role="checkbox" checked={done}
+                        label={`${hi ? o.hi : o.en}: ${t.ate}`} style={s.choiceRow}>
+                        <Tick on={done} />
+                        <Text style={[s.meal, done && { color: c.tealInk }]}>{hi ? o.hi : o.en}</Text>
+                      </PressScale>
+                    </View>
+                  );
+                })}
+              </View>
               <View style={s.tags}>
-                {slot.meal.tags.map((tag) => (
+                {marks(slot).map((tag) => (
                   <Text key={tag} style={s.tag}>{t.tags[tag]}</Text>
                 ))}
               </View>
-              <PressScale onPress={() => toggle(slot.id)} role="checkbox" checked={done}
-                label={`${hi ? slot.title_hi : slot.title}: ${t.ate}`} style={s.ateRow}>
-                <Tick on={done} />
-                <Text style={[s.ateText, done && { color: c.tealInk }]}>{done ? t.eaten : t.ate}</Text>
-              </PressScale>
             </View>
           );
         })}
@@ -157,8 +222,8 @@ export default function Planner() {
         <Text style={s.small}>{t.today}</Text>
         <View style={s.balance}>
           {NUTRIENTS.map((n) => {
-            const planned = slots.filter((x) => x.meal.tags.includes(n)).length;
-            const got = slots.filter((x) => x.meal.tags.includes(n) && eaten.has(x.id)).length;
+            const planned = slots.filter((x) => marks(x).includes(n)).length;
+            const got = slots.filter((x) => ate(x)?.tags.includes(n)).length;
             if (!planned) return null;
             return (
               <View key={n} style={s.balanceItem} accessible accessibilityLabel={`${t.tags[n]} ${got} / ${planned}`}>
@@ -178,26 +243,33 @@ export default function Planner() {
           <Text style={s.noteLineText}>{hi ? n.hi : n.en}</Text>
         </View>
       ))}
-      <PressScale onPress={() => Linking.openURL(p.url)} role="link" style={s.source}>
-        <Icon name="shield" size={16} color={c.teal} />
-        <Text style={s.sourceText}>{p.source}</Text>
-      </PressScale>
+      <View style={[s.rowBetween, s.wrap]}>
+        <PressScale onPress={() => Linking.openURL(p.url)} role="link" style={s.source}>
+          <Icon name="shield" size={16} color={c.teal} />
+          <Text style={s.sourceText}>{p.source}</Text>
+        </PressScale>
+        <PressScale onPress={() => setEditing(true)} style={s.link}>
+          <Text style={s.linkText}>{t.habits}</Text>
+        </PressScale>
+      </View>
     </View>
   );
 }
 
-// First time (and "Change"): what she eats. Two taps, then her plan.
-function Habits({ t, start, onSave, onCancel }: {
-  t: (typeof T)['en']; start: Plan['habits']; onSave: (p: Plan) => void; onCancel?: () => void;
+// First time (and "What I eat"): what she eats. Two taps, then her plan.
+function Habits({ t, hi, choices, start, onSave, onCancel }: {
+  t: (typeof T)['en']; hi: boolean; choices: Plan['times']; start: Plan['habits']; onSave: (p: Plan) => void; onCancel?: () => void;
 }) {
+  const [times, setTimes] = useState<Partial<Record<Meals3, number>>>(start?.times ?? {});
+  const timed = (['breakfast', 'lunch', 'dinner'] as const).every((k) => times[k] !== undefined);
   const [diet, setDiet] = useState<Diet | null>(start?.diet ?? null);
   const [staple, setStaple] = useState<Staple | null>(start?.staple ?? null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const save = () => {
-    if (!diet || !staple) return;
+    if (!diet || !staple || !timed) return;
     setBusy(true);
-    setHabits(diet, staple)
+    setHabits(diet, staple, times as Record<Meals3, number>)
       .then(onSave)
       .catch(() => setFailed(true))
       .finally(() => setBusy(false));
@@ -225,8 +297,27 @@ function Habits({ t, start, onSave, onCancel }: {
           </PressScale>
         ))}
       </View>
+      <View>
+        <Text style={s.h2}>{t.when}</Text>
+        <Text style={s.sub}>{t.whenSub}</Text>
+      </View>
+      {(['breakfast', 'lunch', 'dinner'] as const).map((k) => (
+        <View key={k} style={s.gap6}>
+          <Text style={s.small}>{t.meals3[k]}</Text>
+          <View style={s.choices}>
+            {choices[k].map((c2) => (
+              <PressScale key={c2.h} onPress={() => setTimes({ ...times, [k]: c2.h })} role="checkbox"
+                checked={times[k] === c2.h} label={`${t.meals3[k]}: ${hi ? c2.hi : c2.en}`}
+                style={[s.choice, times[k] === c2.h && s.choiceOn]}>
+                <Text style={[s.choiceText, times[k] === c2.h && s.choiceTextOn]}>{hi ? c2.hi : c2.en}</Text>
+              </PressScale>
+            ))}
+          </View>
+        </View>
+      ))}
       {failed && <Text style={s.fail}>{t.offline}</Text>}
-      <PressScale onPress={save} disabled={!diet || !staple || busy} style={[s.btn, (!diet || !staple || busy) && s.off]}>
+      <PressScale onPress={save} disabled={!diet || !staple || !timed || busy}
+        style={[s.btn, (!diet || !staple || !timed || busy) && s.off]}>
         <Text style={s.btnText}>{t.save}</Text>
       </PressScale>
       {onCancel && (
@@ -244,6 +335,7 @@ const s = StyleSheet.create({
     shadowColor: c.rose, shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 2,
   },
   fill: { flex: 1 },
+  wrap: { flexWrap: 'wrap' },
   gap: { gap: 12 },
   gap6: { gap: 6 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
@@ -263,14 +355,14 @@ const s = StyleSheet.create({
     paddingHorizontal: 8, paddingVertical: 1, overflow: 'hidden',
   },
   noteTitle: { fontFamily: f.bold, fontSize: 16, color: c.ink },
-  meal: { fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.ink, flexGrow: 1 },
+  meal: { flex: 1, fontFamily: f.regular, fontSize: 14, lineHeight: 20, color: c.ink },
+  choiceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  or: { fontFamily: f.semi, fontSize: 12, color: c.muted, marginLeft: 36 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   tag: {
     fontFamily: f.semi, fontSize: 12, color: c.ink, backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 999,
     paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden',
   },
-  ateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
-  ateText: { fontFamily: f.semi, fontSize: 15, color: c.ink },
 
   balance: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   balanceItem: { width: '30%', gap: 4 },
