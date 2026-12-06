@@ -64,6 +64,12 @@ def last_card_turn(sid):
     return rows[0] if rows else None
 
 
+def answers(sid, limit=100):
+    """Her questions that got an answer (a card or two general sentences), newest first."""
+    return q("SELECT * FROM turns WHERE sid=? AND kind IN ('card', 'general') AND reply != '' "
+             "ORDER BY id DESC LIMIT ?", (sid, limit))
+
+
 def add_mood(sid, score):
     q("INSERT INTO moods (sid, at, score) VALUES (?,?,?)", (sid, now(), score))
 

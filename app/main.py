@@ -263,6 +263,12 @@ def opener(sid):
                "hai, aur ASHA didi ko maine bata diya tha.",
             " पिछली बार आपका मन बहुत भारी था। अब कैसा लग रहा है? टेली-मानस 14416 हमेशा खुला है, और आशा दीदी को "
             "मैंने बता दिया था।")}
+    if alert and alert["kind"] == "sos":   # she pressed SOS: there are no words of hers to read back
+        return {"kind": "hello", "say": day + L(
+            s, " Pichhli baar aapne madad ka button dabaya tha. Ab kaisa hai? Agar abhi bhi theek nahi lag raha, toh "
+               "ASHA didi ya 108 ko zaroor bulao.",
+            " पिछली बार आपने मदद का बटन दबाया था। अब कैसा है? अगर अभी भी ठीक नहीं लग रहा, तो आशा दीदी या 108 को "
+            "ज़रूर बुलाओ।")}
     if alert:
         return {"kind": "hello", "say": day + L(
             s, f" Pichhli baar aapne bataya tha: {alert['said']}. Ab kaisa hai? Agar abhi bhi wahi ho raha hai, toh "
@@ -419,6 +425,20 @@ def say(text: str = Form(...), sid: str = Form("demo"), lang: str = Form("hingli
     return respond(sid, text.strip())
 
 
+SOS_QUIET_MINUTES = 10
+
+
+@app.post("/api/sos")
+def sos(sid: str = Form(...), via: str = Form("button")):
+    """SOS in the app: an alert for the ASHA at once (her app rings). Pressing again within 10 minutes adds no
+    second alert, so a frightened mother tapping five times sends one. `via` says what she pressed (button, 108, 112)."""
+    last = db.recent_alert(sid, hours=SOS_QUIET_MINUTES / 60)
+    sent = not (last and last["kind"] == "sos")
+    if sent:
+        raise_alert(sid, "sos", "", f"SOS pressed in the app ({via}). Call her now.", "app")
+    return {"ok": True, "sent": sent, "asha": ASHA_NAME, "asha_phone": ASHA_PHONE}
+
+
 @app.post("/api/forget")
 def forget(sid: str = Form(...)):
     """Demo reset: start again as a new mother."""
@@ -428,6 +448,28 @@ def forget(sid: str = Form(...)):
 
 
 db.seed_demo()
+
+
+@app.get("/api/history")
+def history(sid: str):
+    """Mere sawaal: what she asked and Sakhi's answer, newest first. A card asked twice shows once (the latest)."""
+    m = db.mother(sid)
+    delivered = db.dt.date.fromisoformat(m["delivered"]) if m else None
+    items, seen = [], set()
+    for t in db.answers(sid):
+        if t["card"]:
+            if t["card"] in seen:
+                continue
+            seen.add(t["card"])
+        card = BY_ID.get(t["card"]) if t["card"] else None
+        h = voice.prepare(t["reply"])   # replay: a line said before is on disk, so it costs nothing
+        items.append({
+            "id": t["id"], "at": t["at"], "said": t["said"], "say": t["reply"], "kind": t["kind"], "card": t["card"],
+            "day": (db.dt.date.fromisoformat(t["at"][:10]) - delivered).days if delivered else None,
+            "source": {"name": card["source"], "url": card["url"]} if card else None,
+            "audio": f"/api/voice/{h}.mp3" if h else None,
+        })
+    return {"items": items}
 
 
 @app.get("/api/me")

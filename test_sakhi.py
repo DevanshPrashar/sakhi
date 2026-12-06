@@ -153,6 +153,26 @@ main.brain.ask_json = lambda system, user: {"name": "kavita", "days": 4}
 assert "Kavita" in main.respond("new2", "Kavita, chaar din")["say"] and main.db.mother("new2")
 assert not main.respond("new2", "Who are you?")["say"].endswith(main.ASK_AGAIN)      # known: no re-ask
 
+# Mere sawaal: her answered questions, newest first, sourced, a card asked twice shown once; no greetings or intros.
+main.brain.ask_json = lambda system, user: {"danger": False, "intent": "card", "card": "papaya"}
+main.respond("new2", "papita kha sakti hoon?")
+main.respond("new2", "papita sahi hai na?")
+main.brain.ask_json = lambda system, user: ({"in_scope": True, "say": "Haan, teeka samay pe lagwao."}
+                                            if "in_scope" in system else {"intent": "other"})
+main.respond("new2", "Teeka kab lagega?")
+items = main.history("new2")["items"]
+assert [i["kind"] for i in items] == ["general", "card"], items                   # newest first, papaya once
+assert items[1]["said"] == "papita sahi hai na?" and items[1]["source"]["url"].startswith("https://")
+assert items[1]["day"] == 4 and items[0]["source"] is None
+assert main.history("nobody")["items"] == []
+
+# SOS: one alert for the ASHA, not one per frightened tap; her next visit opens with a follow-up, not empty words.
+r = main.sos("new2", "button")
+assert r["sent"] and main.db.recent_alert("new2")["kind"] == "sos"
+assert not main.sos("new2", "108")["sent"]                                          # pressed again: no second alert
+assert sum(a["kind"] == "sos" for a in main.db.all_alerts() if a["sid"] == "new2") == 1
+assert "madad ka button" in main.opener("new2")["say"]
+
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check})
 print("all checks pass")
