@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   css,
@@ -9,28 +10,23 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
+import { me as loadMe, type Me } from './api';
 import { c, f } from './theme';
 import { buzz, CSS_EASE_OUT, EASE_OUT, Icon, PressScale, setLang, useLang } from './ui';
 
-// ponytail: one sample mother until /api/me is wired (plan/05); every screen reads this shape.
-const DEMO = { name: 'Priya', nameHi: 'प्रिया', place: 'Sitapur', placeHi: 'सीतापुर', day: 10, moodDue: true };
-
-// ASHA home visits after delivery (plan/03): the next one is worked out from her day.
-const VISIT_DAYS = [3, 7, 14, 21, 28, 42];
-
-// Tip of the day = a real card, word for word (app/cards.json "ghutti").
-const TIP = {
-  hinglish: 'Pehle chhah mahine bacche ko sirf maa ka doodh chahiye, paani, shahad ya ghutti bhi nahi. Shahad aur ghutti se chhote bacche ko infection ho sakta hai.',
-  hi: 'पहले छह महीने बच्चे को सिर्फ़ माँ का दूध चाहिए, पानी, शहद या घुट्टी भी नहीं। शहद और घुट्टी से छोटे बच्चे को इन्फ़ेक्शन हो सकता है।',
-  source: 'WHO: Breastfeeding',
-  url: 'https://www.who.int/health-topics/breastfeeding',
-};
+// Everything about her comes from the server (/api/me): her name and day, the next ASHA visit, whether a mood check
+// is due, and the tip (a sourced card). Iron and feeds are ticked on the phone only, until Tier 2 stores them.
 
 const T = {
   hinglish: {
-    hello: (n: string) => `Namaste ${n}`,
-    sub: (p: string) => `${p} · Sakhi aapke saath hai`,
+    hello: (n?: string) => (n ? `Namaste ${n}` : 'Namaste'),
+    sub: 'Sakhi aapke saath hai',
     days: '/ 42 din',
+    weeks: 'hafte',
+    welcome: 'Sakhi ko apna naam aur din batao',
+    welcomeSub: 'Ek baar batao, phir Sakhi har baar yaad rakhegi.',
+    offline: 'Sakhi ke server se jud nahi pa rahe.',
+    retry: 'Phir se',
     visit: 'Agli ASHA visit',
     visitWhen: (d: number, inN: number) => (inN === 0 ? `Aaj · din ${d}` : `Din ${d} · ${inN} din baad`),
     mood: 'Haal-check',
@@ -51,9 +47,14 @@ const T = {
     sos: 'Madad, emergency',
   },
   hi: {
-    hello: (n: string) => `नमस्ते ${n}`,
-    sub: (p: string) => `${p} · सखी आपके साथ है`,
+    hello: (n?: string) => (n ? `नमस्ते ${n}` : 'नमस्ते'),
+    sub: 'सखी आपके साथ है',
     days: '/ 42 दिन',
+    weeks: 'हफ़्ते',
+    welcome: 'सखी को अपना नाम और दिन बताओ',
+    welcomeSub: 'एक बार बताओ, फिर सखी हर बार याद रखेगी।',
+    offline: 'सखी के सर्वर से जुड़ नहीं पा रहे।',
+    retry: 'फिर से',
     visit: 'अगली आशा विज़िट',
     visitWhen: (d: number, inN: number) => (inN === 0 ? `आज · दिन ${d}` : `दिन ${d} · ${inN} दिन बाद`),
     mood: 'हाल-चेक',
@@ -77,7 +78,6 @@ const T = {
 
 // ---- Motion (animate-expo): short durations, reduced motion respected everywhere ----
 
-// First open: each block rises 12 px and fades in, 40 ms apart. Mount only; switching language does not replay it.
 // First open: each block rises 12 px and fades in, 40 ms apart (CSS animations: they keep layout intact on the web).
 const delay = (i: number) => ({ animationDelay: `${i * 40}ms` as const });
 
@@ -85,14 +85,26 @@ export type Go = 'talk' | 'call' | 'sos' | 'mood' | 'baby' | 'safar' | 'sawaal';
 
 export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   const lang = useLang();
-  const [iron, setIron] = useState(true);
-  const [feeds, setFeeds] = useState(6);
+  const [iron, setIron] = useState(false);
+  const [feeds, setFeeds] = useState(0);
   const t = T[lang];
   const hi = lang === 'hi';
-  const m = DEMO;
+  const [m, setMe] = useState<Me | null>(null); // null: loading; {} (no name): she hasn't told Sakhi yet
+  const [failed, setFailed] = useState(false);
 
-  const next = VISIT_DAYS.find((d) => d >= m.day);
-  const doneCount = Number(iron) + Number(feeds >= 8) + Number(!m.moodDue);
+  // Every time Ghar opens, so what she just told Sakhi shows here at once.
+  const load = useCallback(() => {
+    loadMe()
+      .then((d) => {
+        setMe(d);
+        setFailed(false);
+      })
+      .catch(() => setFailed(true));
+  }, []);
+  useFocusEffect(load);
+
+  const known = !!m?.name;
+  const doneCount = Number(iron) + Number(feeds >= 8) + Number(known && !m?.mood_due);
 
   const toggleIron = () => {
     if (!iron) buzz('tick');
@@ -109,11 +121,11 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
         {/* Header */}
         <Animated.View style={[s.header, mo.rise, delay(0)]}>
           <View style={s.avatar}>
-            <Text style={s.avatarText}>{(hi ? m.nameHi : m.name).slice(0, 1)}</Text>
+            {known ? <Text style={s.avatarText}>{m!.name!.slice(0, 1)}</Text> : <Icon name="baby" size={24} color={c.roseD} />}
           </View>
           <View style={s.fill}>
-            <Text style={s.hello} accessibilityRole="header">{t.hello(hi ? m.nameHi : m.name)}</Text>
-            <Text style={s.sub}>{t.sub(hi ? m.placeHi : m.place)}</Text>
+            <Text style={s.hello} accessibilityRole="header">{t.hello(m?.name)}</Text>
+            <Text style={s.sub}>{t.sub}</Text>
           </View>
           <PressScale onPress={() => setLang(hi ? 'hinglish' : 'hi')} label={t.langLabel} style={s.langBtn}>
             <Text style={s.langText}>{t.lang}</Text>
@@ -123,22 +135,44 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
           </PressScale>
         </Animated.View>
 
-        {/* Where she is: day ring, next ASHA visit, mood check */}
-        <Animated.View style={[s.card, s.hero, mo.rise, delay(1)]}>
-          <DayRing day={m.day} label={t.days} />
-          <View style={[s.fill, { gap: 10 }]}>
-            {next !== undefined && (
-              <View>
-                <Text style={s.metaLabel}>{t.visit}</Text>
-                <Text style={s.metaValue}>{t.visitWhen(next, next - m.day)}</Text>
-              </View>
-            )}
-            <PressScale onPress={() => onGo('mood')}>
-              <Text style={s.metaLabel}>{t.mood}</Text>
-              <Text style={[s.metaValue, m.moodDue && { color: c.rose }]}>{m.moodDue ? t.moodDue : t.moodDone}</Text>
+        {failed && (
+          <View style={s.offline} accessibilityLiveRegion="polite">
+            <Text style={s.offlineText}>{t.offline}</Text>
+            <PressScale onPress={load} style={s.retry}>
+              <Text style={s.retryText}>{t.retry}</Text>
             </PressScale>
           </View>
-        </Animated.View>
+        )}
+
+        {/* Where she is: day ring, next ASHA visit, mood check. Until she has told Sakhi: a welcome. */}
+        {known ? (
+          <Animated.View style={[s.card, s.hero, mo.rise, delay(1)]}>
+            <DayRing day={m!.day!} label={m!.day! > 42 ? t.weeks : t.days} />
+            <View style={[s.fill, { gap: 10 }]}>
+              {m!.next_visit != null && (
+                <View>
+                  <Text style={s.metaLabel}>{t.visit}</Text>
+                  <Text style={s.metaValue}>{t.visitWhen(m!.next_visit, m!.next_visit - m!.day!)}</Text>
+                </View>
+              )}
+              <PressScale onPress={() => onGo('mood')}>
+                <Text style={s.metaLabel}>{t.mood}</Text>
+                <Text style={[s.metaValue, m!.mood_due && { color: c.rose }]}>{m!.mood_due ? t.moodDue : t.moodDone}</Text>
+              </PressScale>
+            </View>
+          </Animated.View>
+        ) : m !== null ? (
+          <Animated.View style={[mo.rise, delay(1)]}>
+            <PressScale onPress={() => onGo('talk')} style={[s.card, s.welcome]}>
+              <View style={s.welcomeIcon}><Icon name="chat" size={26} color={c.rose} /></View>
+              <View style={s.fill}>
+                <Text style={s.welcomeTitle}>{t.welcome}</Text>
+                <Text style={s.metaLabel}>{t.welcomeSub}</Text>
+              </View>
+              <Icon name="chevron" size={20} color={c.muted} />
+            </PressScale>
+          </Animated.View>
+        ) : null}
 
         {/* The one main action */}
         <Animated.View style={[s.talkRow, mo.rise, delay(2)]}>
@@ -180,7 +214,7 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
             </PressScale>
           </View>
 
-          {m.moodDue && (
+          {known && m!.mood_due && (
             <PressScale onPress={() => onGo('mood')} style={s.task}>
               <Tick on={false} />
               <Text style={[s.taskText, s.fill]}>{t.moodTask}</Text>
@@ -189,15 +223,17 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
           )}
         </Animated.View>
 
-        {/* Tip of the day, from a sourced card */}
-        <Animated.View style={[s.tip, mo.rise, delay(4)]}>
-          <Text style={s.h2}>{t.tip}</Text>
-          <Text style={s.tipText}>{hi ? TIP.hi : TIP.hinglish}</Text>
-          <PressScale onPress={() => Linking.openURL(TIP.url)} role="link" style={s.source}>
-            <Icon name="shield" size={16} color={c.teal} />
-            <Text style={s.sourceText}>{TIP.source}</Text>
-          </PressScale>
-        </Animated.View>
+        {/* Tip of the day: a different sourced card each day, from the server */}
+        {m?.tip && (
+          <Animated.View style={[s.tip, mo.rise, delay(4)]}>
+            <Text style={s.h2}>{t.tip}</Text>
+            <Text style={s.tipText}>{hi ? m.tip.say_hi : m.tip.say}</Text>
+            <PressScale onPress={() => Linking.openURL(m.tip!.url)} role="link" style={s.source}>
+              <Icon name="shield" size={16} color={c.teal} />
+              <Text style={s.sourceText}>{m.tip.source}</Text>
+            </PressScale>
+          </Animated.View>
+        )}
       </ScrollView>
 
     </SafeAreaView>
@@ -220,14 +256,14 @@ function DayRing({ day, label }: { day: number; label: string }) {
   const arc = useAnimatedProps(() => ({ strokeDashoffset: len - drawn.get() }));
 
   return (
-    <View style={s.ring} accessible accessibilityLabel={`${day} ${label}`}>
+    <View style={s.ring} accessible accessibilityLabel={`${day > 42 ? Math.floor(day / 7) : day} ${label}`}>
       <Svg width={92} height={92} viewBox="0 0 92 92">
         <Circle cx={46} cy={46} r={r} fill="none" stroke={c.blush} strokeWidth={10} />
         <AnimatedCircle cx={46} cy={46} r={r} fill="none" stroke={c.rose} strokeWidth={10} strokeLinecap="round"
           strokeDasharray={`${len} ${len}`} animatedProps={arc} transform="rotate(-90 46 46)" />
       </Svg>
       <View style={s.ringCenter}>
-        <Text style={s.ringNum}>{day}</Text>
+        <Text style={s.ringNum}>{day > 42 ? Math.floor(day / 7) : day}</Text>
         <Text style={s.ringLabel}>{label}</Text>
       </View>
     </View>
@@ -270,6 +306,13 @@ const s = StyleSheet.create({
     shadowColor: c.rose, shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 2,
   },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  welcome: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  welcomeIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: c.blush, alignItems: 'center', justifyContent: 'center' },
+  welcomeTitle: { fontFamily: f.bold, fontSize: 17, lineHeight: 23, color: c.ink },
+  offline: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.line, borderRadius: 12, padding: 12 },
+  offlineText: { flex: 1, fontFamily: f.medium, fontSize: 14, color: c.ink },
+  retry: { minHeight: 40, paddingHorizontal: 14, borderRadius: 10, backgroundColor: c.card, justifyContent: 'center' },
+  retryText: { fontFamily: f.bold, fontSize: 14, color: c.rose },
   tasks: { gap: 14 },
   ring: { width: 92, height: 92 },
   ringCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
