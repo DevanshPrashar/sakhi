@@ -54,6 +54,41 @@ Another question about her own health after birth or her baby's (no card for it)
 
 **Nothing outside her and her baby's health is answered.** Cricket, news, money, homework, her husband's BP: the router marks it `off_topic` and Sakhi says one fixed line, in code: *"Main sirf aapki aur aapke bacche ki sehat ke baare mein baat karti hoon..."*. No model writes an answer to it. The model that writes the two general sentences must also confirm `in_scope: true`; if it says no, or is unsure, she gives the same line.
 
+**Asking about Sakhi is not off-topic.** "Who are you", "aap kaun ho", "kya kar sakti ho", "are you a doctor" get a warm fixed intro in code (`ABOUT`), never the "main sirf" line. Until she has said her name and days, every answer ends by asking for them again, so the question is never lost.
+
+## The Expo app (`sakhi-app/`)
+
+The finale build: the same Sakhi as an Android app (Expo), which also runs in a browser.
+- **Ghar (home):** her day ring, next ASHA visit, today's tasks, a tip of the day.
+- **Sakhi se baat karo:** tap the mic, speak, tap again. It shows what it heard, answers with a sourced card and speaks the answer.
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8020     # the server, from the repo root
+cd sakhi-app && npm install && npx expo start --lan --port 8081
+```
+
+- **Web:** http://localhost:8081. On a laptop it shows inside a phone frame.
+- **Phone:** Expo Go → `exp://<laptop-LAN-IP>:8081`, same Wi-Fi.
+
+## Working on Sakhi together
+
+So both of us, and every AI coding session, build the same way, **read [CLAUDE.md](CLAUDE.md) first**. Claude Code loads it automatically in this repo. It holds:
+- **The skills we use:**
+  - [Impeccable](https://github.com/pbakaus/impeccable) for design quality;
+  - [Emil Kowalski's skills](https://github.com/emilkowalski/skills) (`animate-expo`) for every animation, press and haptic in the app;
+  - [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) for palettes and UX checks;
+  - [GSAP](https://github.com/greensock/gsap-skills) for the web and the deck only.
+
+  Install them with `npx skills add <repo> -g --agent claude-code`.
+- **The rules:**
+  - design: colour tokens, the Mukta font, the icon set, 48 dp touch targets, every label in Hinglish and Hindi;
+  - motion: one curve, fixed durations, CSS animations, no motion on tabs, reduced motion respected;
+  - how Sakhi answers;
+  - checks to run before a commit;
+  - team rules: keys stay in `.env`, quote cost before paid runs.
+
+Product, flow, design and build-order docs are in `plan/`.
+
 ## Tests
 
 ```bash
@@ -80,4 +115,7 @@ app/db.py        mothers, turns, mood scores, alerts (SQLite)
 app/safety.py    danger signs (code)          app/mood.py     EPDS questions and scoring (code)
 app/cards.json   14 sourced myth cards        app/brain.py    Groq: Whisper + routing model
 app/voice.py     Cartesia, streamed + cached      app/static/     the one page (Maa / ASHA didi)
+sakhi-app/       the Expo app: src/app/ (screens), src/ui.tsx (shared UI + motion), src/theme.ts, src/api.ts
+plan/            PRD, TRD, app flow, UI/UX, schema, implementation plan
+CLAUDE.md        how we build: skills, design + motion rules, team rules
 ```
