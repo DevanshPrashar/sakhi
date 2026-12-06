@@ -72,6 +72,13 @@ ELDERS = re.compile(r"(maa\s*ji|maaji|saas|sasu|dadi|ammaji|ghar\s*wal(on|e))\s*
                     r"(bata|samjha|suna|bol|keh|note)|(tell|explain).{0,20}(mother.in.law|elders|family|maaji)"
                     r"|(माँ\s*जी|मां\s*जी|सास|सासू|दादी|अम्मा\s*जी|घर\s*वाल(ों|े))\s*(जी\s*)?को\s.{0,25}"
                     r"(बता|समझा|सुना|बोल|कह)", re.I)
+# "Baad mein": she wants to stop the mood check, or not start it. Never a bare "nahi"/"no": that answers a question.
+LATER = re.compile(r"baad\s*(me|mein|main)\b|abhi\s*(nahi|nahin|mat)|rehne\s*do|rahne\s*do|chhodo|chodo|"
+                   r"\blater\b|not\s*now|another\s*time|\bskip\b|stop\s*(the\s*)?(questions|check)|"
+                   r"बाद\s*में|अभी\s*(नहीं|मत)|रहने\s*दो|छोड़ो|छोडो", re.I)
+LATER_SAY = ("Okay, we will do it later. Whenever you want, just say \"ask me how I am\".",
+             "ठीक है, बाद में करेंगे। जब भी चाहो, बस बोलो \"मेरा हाल पूछो\"।")
+
 YES = re.compile(r"^\W*(haan|ha|haa|ji|jee|ji\s*haan|theek\s*hai|thik\s*hai|poocho|puchho|zaroor|bilkul|yes|ok|okay|"
                  r"chalo|haan\s*ji)\b"
                  # Devanagari: \b is unreliable after a vowel sign, so "not followed by a Devanagari letter"
@@ -428,6 +435,10 @@ def handle(sid, said):
         reply = about_her(sid, s, said)
         if reply:
             return reply
+    if (s["mood"] is not None or s["offer"] == "mood") and LATER.search(said):
+        # Nothing is scored or saved, so the check stays due: Sakhi offers it again next time.
+        s.update(mood=None, scores=[], offer=None)
+        return {"kind": "general", "say": L(s, *LATER_SAY)}
     if s["mood"] is not None:
         return mood_step(sid, s, said)
     if s["offer"] == "mood":

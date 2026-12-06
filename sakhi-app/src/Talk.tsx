@@ -59,6 +59,8 @@ const T = {
     orb: 'Voice conversation',
     offline: "Can't reach Sakhi's server. Is the server running on the laptop?",
     moodAsk: 'Ask me how I am',
+    later: 'Later',
+    laterLabel: 'Do the check-in later',
     silence: "I didn't hear anything. Tap and speak.",
     noMic: 'No microphone permission. Turn the mic on in Settings.',
     call: 'Call',
@@ -78,6 +80,8 @@ const T = {
     orb: 'आवाज़ वाली बात',
     offline: 'सखी के सर्वर से जुड़ नहीं पा रहे। लैपटॉप पर सर्वर चल रहा है?',
     moodAsk: 'मेरा हाल पूछो',
+    later: 'बाद में',
+    laterLabel: 'हाल-चेक बाद में करो',
     silence: 'कुछ सुनाई नहीं दिया। दबाओ और बोलो।',
     noMic: 'माइक की इजाज़त नहीं मिली। सेटिंग्स में माइक चालू करो।',
     call: 'कॉल करो',
@@ -282,6 +286,17 @@ export default function Talk() {
 
   const lastSakhi = [...msgs].reverse().find((m) => m.who === 'sakhi') as Extract<Msg, { who: 'sakhi' }> | undefined;
   const lastMaa = [...msgs].reverse().find((m) => m.who === 'maa' || m.who === 'note');
+  // A mood question is on screen: she can stop the check ("baad mein"); nothing is scored, Sakhi asks another day.
+  const inMood = lastSakhi?.kind === 'mood' && mode !== 'thinking';
+  const later = () => {
+    player.pause();
+    ask(t.later);
+  };
+  const laterBtn = inMood ? (
+    <PressScale onPress={later} label={t.laterLabel} style={s.laterBtn}>
+      <Text style={s.laterText}>{t.later}</Text>
+    </PressScale>
+  ) : null;
   const size = big ? 21 : 18;
 
   return (
@@ -353,6 +368,7 @@ export default function Talk() {
               <Icon name={mode === 'listening' ? 'check' : mode === 'speaking' ? 'pause' : 'mic'} size={30} color="#FFFFFF" />
             </PressScale>
             <Text style={s.hint}>{t.hint[mode]}</Text>
+            {laterBtn}
           </View>
         </View>
       ) : (
@@ -457,6 +473,7 @@ export default function Talk() {
               <Icon name={mode === 'listening' ? 'check' : mode === 'speaking' ? 'pause' : 'mic'} size={26} color="#FFFFFF" />
             </PressScale>
             <Text style={s.hint}>{t.hint[mode]}</Text>
+            {laterBtn}
           </View>
         </>
       )}
@@ -560,6 +577,8 @@ const s = StyleSheet.create({
     borderWidth: 5, borderColor: c.blush,
   },
   hint: { fontFamily: f.semi, fontSize: 15, color: c.muted, textAlign: 'center' },
+  laterBtn: { minHeight: 48, paddingHorizontal: 20, justifyContent: 'center', alignSelf: 'center' },
+  laterText: { fontFamily: f.semi, fontSize: 16, color: c.roseD, textDecorationLine: 'underline' },
 });
 
 const mo = css.create({

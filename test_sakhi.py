@@ -473,6 +473,28 @@ assert main.brain.transcribe(b"", "urdu.webm") == ("मुझे बुखार
 assert main.brain.transcribe(b"", "english.webm") == ("My baby is not feeding", "en")
 main.brain.httpx.post, os.environ["GROQ_API_KEY"] = _post, ""
 
+# "Baad mein": she can stop the mood check halfway, or say not now to the offer. Nothing is scored, it stays due.
+db.add_mother("later", "Usha", 10)
+main.brain.ask_json = lambda system, user: {"score": 1}
+main.start_mood(main.session("later"))
+main.handle("later", "thoda thoda")
+for words in ("baad mein", "abhi nahi", "Can we do this later?", "बाद में करेंगे", "skip"):
+    s = main.session("later")
+    s.update(mood=3, scores=[1, 1, 1])
+    r = main.handle("later", words)
+    assert r["say"] == main.LATER_SAY[0] and s["mood"] is None and s["scores"] == [], words
+assert db.moods("later") == [] and main.mood_due("later", 10)                          # not scored: still due
+s.update(mood=4, scores=[1] * 4)
+assert main.handle("later", "nahi")["kind"] == "mood" and s["mood"] == 5              # a plain "nahi" is an answer
+assert main.handle("later", "Not actually")["kind"] == "mood"
+s.update(mood=None, scores=[], offer="mood")                                            # her greeting offered it
+assert main.handle("later", "abhi nahi")["say"] == main.LATER_SAY[0] and s["offer"] is None
+s.update(mood=2, scores=[1, 1], lang="hi")
+assert main.handle("later", "बाद में")["say"] == main.LATER_SAY[1]
+s.update(mood=2, scores=[1, 1])
+assert main.handle("later", "baad mein, abhi bahut khoon aa raha hai")["kind"] == "danger"   # danger still first
+main.forget("later")
+
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check})
 print("all checks pass")
