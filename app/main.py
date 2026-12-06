@@ -35,7 +35,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
-from . import brain, db, mood, places, safety, voice  # noqa: E402
+from . import brain, db, meals, mood, places, safety, voice  # noqa: E402
 
 HERE = Path(__file__).parent
 CARDS = json.loads((HERE / "cards.json").read_text(encoding="utf-8"))
@@ -99,7 +99,8 @@ If an earlier part of the conversation is given, use it only to understand what 
   belly pain, infected stitches, thoughts of harming herself or the baby; baby not feeding, breathing badly,
   blue, very yellow, very sleepy or limp, fits, fever.
 - card: her question or her family's advice is about a card's topic (also when she asks if it is right).
-  Questions about what to eat, diet, iron or "khoon badhana" -> card "food".
+  Only questions about low blood, iron or "khoon badhana" -> card "food". Other questions about what to eat, her
+  meals, diet, protein or energy are "other" (Sakhi answers them for her own food habits).
 - mood: she says she feels sad, low, cries, cannot sleep from worry, or asks Sakhi to ask how she is.
 - elders: she asks Sakhi to tell or explain something to her mother-in-law, Maaji or the family.
 - greeting: only a hello.
@@ -313,6 +314,10 @@ def her_story(sid):
         lines.append("She feeds her baby only her own milk.")
     elif p.get("feeding") == "formula_too":
         lines.append("Her baby also gets formula or other milk.")
+    if h := p.get("habits"):
+        diet = {"veg": "is vegetarian", "egg": "is vegetarian but eats eggs", "nonveg": "eats meat, fish and eggs"}
+        staple = {"roti": "roti", "rice": "rice", "both": "roti and rice"}
+        lines.append(f"She {diet[h['diet']]}, and her staple is {staple[h['staple']]}: suggest only foods she eats.")
     if b:
         who = {"girl": "a girl", "boy": "a boy"}.get(b["sex"] or "")
         if who or b["name"]:
@@ -770,6 +775,31 @@ def timeline(sid: str):
     asha = has_asha(sid)
     return {"day": m["day"] if m else None, "visit_days": list(VISIT_DAYS) if asha else [], "has_asha": asha,
             "items": items[:30], "vaccines": vaccines, "mood_due_in": mood_due_in(m, sid) if m else None}
+
+
+def food_plan(sid):
+    """Today's seven small meals for her, from her food habits and first-run answers (meals.py). No habits yet:
+    the app asks what she eats first."""
+    p, m = db.profile(sid) or {}, db.mother(sid)
+    habits = p.get("habits")
+    day = m["day"] if m else db.today().toordinal()
+    out = {"habits": habits, "source": meals.DATA["source"], "url": meals.DATA["url"]}
+    return out | (meals.plan(habits, p, day) if habits else {"slots": [], "notes": []})
+
+
+@app.get("/api/plan")
+def get_plan(sid: str):
+    return food_plan(sid)
+
+
+@app.post("/api/habits")
+def set_habits(sid: str = Form(...), diet: str = Form(...), staple: str = Form(...)):
+    """What she eats: veg / egg / non-veg, and roti / rice / both. Kept in her profile; changeable any time."""
+    if diet not in meals.DIETS or staple not in meals.STAPLES:
+        return JSONResponse({"error": "diet: veg|egg|nonveg, staple: roti|rice|both"}, status_code=400)
+    p = db.profile(sid) or {}
+    db.set_profile(sid, p | {"habits": {"diet": diet, "staple": staple}})
+    return food_plan(sid)
 
 
 @app.get("/api/baby")

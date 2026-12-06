@@ -112,6 +112,8 @@ The raw `sid` stays (it's what "Call karo" sends). Screens show only the masked 
 | T1 | GET | `/api/asha` (extend) | + `today: [{sid, name, day, why}]` visits due, + `week` counts |
 | T2 | GET | `/api/baby?sid=` | **Built:** `{day, visits: [{day, when, when_hi, names, looks, looks_hi, source, url, status}]}`. Baby profile still to come |
 | T2 | POST | `/api/baby/vaccine` | **Built:** `{sid, stop, status}`, status `given` / `check` / empty (undo) → the same shape as GET |
+| T1 | GET | `/api/plan?sid=` | **Built:** today's food plan `{habits, slots: [{id, hour, time, time_hi, title, title_hi, meal: {id, en, hi, tags}}], notes: [{en, hi}], source, url}`; `habits: null` = ask what she eats first. Made in code (`meals.py`) from `meals.json`; rotates by her day |
+| T1 | POST | `/api/habits` | **Built:** `{sid, diet: veg\|egg\|nonveg, staple: roti\|rice\|both}` into `mothers.profile.habits` → the plan |
 | T2 | POST | `/api/log` | `{sid, kind, n}` feed / nappy / ifa |
 | T2 | POST | `/api/visits` | `{sid, day, checks, baby_kg, note}`; also closes that mother's open alerts |
 | T2 | GET / POST | `/api/family` | Family contacts and their switches |

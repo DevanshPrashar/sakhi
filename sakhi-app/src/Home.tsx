@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   css,
   ReduceMotion,
@@ -11,11 +11,12 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { logOut, me as loadMe, type Me } from './api';
+import Planner from './Planner';
 import { c, f } from './theme';
 import { addToday, age, buzz, CSS_EASE_OUT, EASE_OUT, Icon, monthOfLife, PressScale, setLang, Tick, useLang, useToday, type Lang } from './ui';
 
 // Everything about her comes from the server (/api/me): her name and day, the next ASHA visit, whether a mood check
-// is due, and the tip (a sourced card). Iron and feeds are ticked on the phone only, until Tier 2 stores them.
+// is due, and today's food plan (Planner.tsx). Iron and feeds are ticked on the phone only, until Tier 2 stores them.
 
 const T = {
   en: {
@@ -41,7 +42,6 @@ const T = {
     feedHint: '8–12 times, day and night',
     feedAdd: 'Fed once more',
     moodTask: 'Do the check-in · 2 minutes',
-    tip: "Today's tip",
     lang: 'हिं',
     langLabel: 'हिंदी में देखो',
     sos: 'Help, emergency',
@@ -73,7 +73,6 @@ const T = {
     feedHint: 'दिन-रात में 8–12 बार',
     feedAdd: 'एक बार और पिलाया',
     moodTask: 'हाल-चेक दो · 2 मिनट',
-    tip: 'आज की सीख',
     lang: 'En',
     langLabel: 'See in English',
     sos: 'मदद, इमरजेंसी',
@@ -217,8 +216,14 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
           </PressScale>
         </Animated.View>
 
+        {/* Today's food plan, made for her (Planner.tsx): first, because weakness and sugar dips after birth come
+            from long gaps between meals. Tasks follow. */}
+        <Animated.View style={[mo.rise, delay(3)]}>
+          <Planner />
+        </Animated.View>
+
         {/* Today's tasks */}
-        <Animated.View style={[s.card, s.tasks, mo.rise, delay(3)]}>
+        <Animated.View style={[s.card, s.tasks, mo.rise, delay(4)]}>
           <View style={s.rowBetween}>
             <Text style={s.h2}>{t.tasks}</Text>
             <Text style={s.metaLabel}>{t.done(doneCount)}</Text>
@@ -255,17 +260,6 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
           )}
         </Animated.View>
 
-        {/* Tip of the day: a different sourced card each day, from the server */}
-        {m?.tip && (
-          <Animated.View style={[s.tip, mo.rise, delay(4)]}>
-            <Text style={s.h2}>{t.tip}</Text>
-            <Text style={s.tipText}>{hi ? m.tip.say_hi : m.tip.say}</Text>
-            <PressScale onPress={() => Linking.openURL(m.tip!.url)} role="link" style={s.source}>
-              <Icon name="shield" size={16} color={c.teal} />
-              <Text style={s.sourceText}>{m.tip.source}</Text>
-            </PressScale>
-          </Animated.View>
-        )}
       </ScrollView>
 
     </SafeAreaView>
@@ -369,10 +363,6 @@ const s = StyleSheet.create({
   },
   counterNum: { fontFamily: f.bold, fontSize: 17, color: c.roseD },
 
-  tip: { backgroundColor: c.blush, borderRadius: 16, padding: 16, gap: 6 },
-  tipText: { fontFamily: f.regular, fontSize: 17, lineHeight: 25, color: '#4A1530' },
-  source: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 40 },
-  sourceText: { fontFamily: f.bold, fontSize: 14, color: c.tealInk },
 
 });
 

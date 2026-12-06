@@ -1,10 +1,10 @@
 import {
-  Mukta_400Regular,
-  Mukta_500Medium,
-  Mukta_600SemiBold,
-  Mukta_700Bold,
-  useFonts,
-} from '@expo-google-fonts/mukta';
+  NotoSansDevanagari_400Regular,
+  NotoSansDevanagari_500Medium,
+  NotoSansDevanagari_600SemiBold,
+  NotoSansDevanagari_700Bold,
+} from '@expo-google-fonts/noto-sans-devanagari';
+import { Roboto_400Regular, Roboto_500Medium, Roboto_600SemiBold, Roboto_700Bold, useFonts } from '@expo-google-fonts/roboto';
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -14,13 +14,16 @@ import { restore, usePhase } from '../api';
 import { c } from '../theme';
 
 export default function Layout() {
-  const [loaded] = useFonts({ Mukta_400Regular, Mukta_500Medium, Mukta_600SemiBold, Mukta_700Bold });
+  const [loaded] = useFonts({
+    Roboto_400Regular, Roboto_500Medium, Roboto_600SemiBold, Roboto_700Bold,
+    NotoSansDevanagari_400Regular, NotoSansDevanagari_500Medium, NotoSansDevanagari_600SemiBold, NotoSansDevanagari_700Bold,
+  });
   const { width, height } = useWindowDimensions();
   const phase = usePhase();
   useEffect(() => {
     restore();
   }, []);
-  // The splash stays up until Mukta is ready (so text never jumps fonts) and we know who is signed in.
+  // The splash stays up until the fonts are ready (so text never jumps fonts) and we know who is signed in.
   if (!loaded || phase === 'loading') return null;
 
   // Screen changes use the platform's own transition (animate-expo: never rebuilt in JS).

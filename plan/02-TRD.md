@@ -66,7 +66,7 @@ The phone is **a second door into the same `respond()`**. Safety, memory, the mo
   - `expo-audio` (alarm sound);
   - React Native `Vibration`;
   - `@react-native-async-storage/async-storage` (settings);
-  - `expo-font` (Mukta).
+  - `expo-font` (Roboto, Noto Sans Devanagari).
 - **Navigation: Expo Router** (the SDK 58 default; tabs and stacks come free, and Android Back works). No state library: `useState` + AsyncStorage. The Login screen (5 Dec) is a single screen in `App.tsx`; it moves under `src/app/` when the second screen lands.
 - **Alerts:** poll `GET /api/asha` every 5 s while the app is open. A higher alert id than the last one seen sets off the alarm.
 - **Push when the app is closed** (later, APK only): `expo-notifications` + FCM. Since SDK 53, Expo Go on Android can't receive remote push.

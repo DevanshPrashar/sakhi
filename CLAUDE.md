@@ -7,7 +7,7 @@ For everyone on Team Qurie (Devansh, Divya) and every AI coding session in this 
 | Path | What |
 |---|---|
 | `app/` | The Sakhi server (FastAPI). One turn: safety → who she is → mood → route → card / elders / general → voice. |
-| `app/cards.json`, `app/safety.py`, `app/mood.py` | **All health text and all safety logic.** The model only routes; it never writes health advice for a card, a danger sign or the mood check. |
+| `app/cards.json`, `app/safety.py`, `app/mood.py`, `app/meals.json` + `meals.py`, `app/vaccines.json` | **All health text and all safety logic.** The model only routes; it never writes health advice for a card, a danger sign, the mood check or the food plan. |
 | `sakhi-app/` | The Expo app (Android + web). Mother side now; the ASHA side joins it. |
 | `sakhi-app/src/app/` | Screens (Expo Router: every file is a route). The tabs (Ghar, Baby, Safar, Sawaal) live in `(tabs)/`. **Declare each tab with `<Tabs.Screen name=… />` in `(tabs)/_layout.tsx`**, or Expo Router 58 renders a blank screen. Full-screen pages like `talk.tsx` sit outside `(tabs)/`. |
 | `sakhi-app/src/ui.tsx` | Shared: `PressScale` (every button), `Icon`, `buzz` (haptics), motion constants, the language switch. |
@@ -58,12 +58,13 @@ Safety: never run `design/scripts/*/generate.py` (the logo and icon generators i
 ## Design rules (the app)
 
 - **Look:** light pink and white, light mode only. Tokens are in `src/theme.ts`: rose `#B3245F` for main actions, red **only** for danger, amber **only** for mood alerts, teal for calls, "done" and sources.
-- **Type:** Mukta everywhere (Latin and Devanagari).
+- **Type:** Roboto for English, Noto Sans Devanagari for हिंदी (`f` in `theme.ts`; on the web each face lists both, on a phone the system fills in Devanagari).
 - **Icons:** the `Icon` set in `src/ui.tsx` (24 grid, 2 px stroke). No emoji, no icon library.
 - **Touch:** every target ≥ 48 dp. Every pressable is a `PressScale`.
 - **Cards:** radius 12–16, one kind of depth (a shadow *or* a border, not both). No eyebrow or kicker labels above headings. No strike-through on Hindi text (it collides with the line along the top of the letters).
 - **Words:** Hindi (Devanagari) **or** English, never Hinglish. Every label exists in both (`T.en` / `T.hi` in each screen). Short, warm, "aap" in Hindi. Buttons say their action ("Call", "कॉल करो", "Mark as visited").
-- **Health text comes only from the server** (`cards.json`, `safety.HELP`, `mood.py`). A screen never writes health advice of its own.
+- **Health text comes only from the server** (`cards.json`, `safety.HELP`, `mood.py`, `meals.json`, `vaccines.json`). A screen never writes health advice of its own.
+- **Sticky notes** (`noteYellow` / `notePeach` / `noteMint` / `noteLilac`) are for the food plan's meals only, never for alerts or actions.
 
 ## Motion rules (animate-expo, as we apply them)
 

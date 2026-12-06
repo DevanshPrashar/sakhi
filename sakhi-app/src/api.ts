@@ -260,3 +260,36 @@ export type Timeline = {
 };
 
 export const timeline = async () => get<Timeline>(await withSid('/api/timeline'));
+
+// ---- Food plan: seven small meals for today, from her food habits (GET /api/plan, POST /api/habits) ----
+export type Diet = 'veg' | 'egg' | 'nonveg';
+export type Staple = 'roti' | 'rice' | 'both';
+export type Nutrient = 'energy' | 'protein' | 'iron' | 'calcium' | 'vitamins';
+export type MealSlot = {
+  id: string;
+  hour: number;
+  time: string;
+  time_hi: string;
+  title: string;
+  title_hi: string;
+  meal: { id: string; en: string; hi: string; tags: Nutrient[] };
+};
+export type Plan = {
+  habits: { diet: Diet; staple: Staple } | null; // null: ask what she eats first
+  slots: MealSlot[];
+  notes: { en: string; hi: string }[];
+  source: string;
+  url: string;
+};
+
+export async function plan(): Promise<Plan> {
+  return get<Plan>(`/api/plan?sid=${encodeURIComponent(await sid())}`);
+}
+
+export async function setHabits(diet: Diet, staple: Staple): Promise<Plan> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('diet', diet);
+  f.append('staple', staple);
+  return post<Plan>('/api/habits', f);
+}

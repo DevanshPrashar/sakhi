@@ -37,7 +37,7 @@ Rules:
 - Rose for everything else.
 
 ## Type
-- **Mukta** (400 / 500 / 600 / 700) everywhere. It renders Hindi and Latin letters well. (Yatra One is dropped.)
+- **Roboto** for English and **Noto Sans Devanagari** for Hindi (400 / 500 / 600 / 700), drawn to match. (Mukta and Yatra One are dropped.)
 - **Mother app:** body 16–18 px; card answers 18 px / 1.45; headings 22–30 px bold.
 - **ASHA app:** body ≥ 16 px; tile numbers 24–28 px bold; names 17–19 px bold.
 

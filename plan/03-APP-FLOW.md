@@ -63,7 +63,7 @@ Login (naam, +91 number, हिंदी | English)  ── "Aage chalo"
 
 | Screen | On it | Goes to |
 |---|---|---|
-| **Ghar** | Name, language switch, SOS; day ring "10 / 42 din" + next ASHA visit + haal-check due (T1); **Sakhi se baat karo** + 📞 call-me; Aaj ke kaam (T2); Aaj ki seekh, a card she can listen to (T1) | Baat, Call me, Madad, Mood check |
+| **Ghar** | Name, language switch, SOS; age ring + next ASHA visit + haal-check due (T1); **Sakhi se baat karo** + 📞 call-me; **Aaj ka khaana**: 7 small meals as sticky notes (every 2–3 hours, against weakness and sugar dips while feeding), made by the server from her food habits (asked once: veg / egg / non-veg, roti / rice; "Change") and her first-run answers (low blood: iron first; sugar: no sweet foods; BP, operation, breastfeeding: a note each), "Ate it" ticks and the day's nutrient bars; then Aaj ke kaam. (The day's tip was removed.) | Baat, Call me, Madad, Mood check |
 | **Sakhi se baat** | Live talk. **Now:** mic, answer cards with source, Maaji note. **T2:** live captions with the spoken line highlighted, "galat suna? Theek karo", save, suggested next questions, "Rok kar bolo" (barge-in), large text | Answer card, Danger, Mood check |
 | **Call me** | `+91` number → **Call karo**; the "+1 number se call aayegi" warning. T3: "Kab?" (Abhi / Shaam 6 / Har 3 din) | Back to Ghar; the phone rings |
 | **Answer card** | "Ghar mein kehte hain" vs "Sakhi kehti hai", source, **Maaji ko sunao**, Phir se suno, Aur poochho | Baat |

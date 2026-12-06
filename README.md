@@ -81,7 +81,7 @@ So both of us, and every AI coding session, build the same way, **read [CLAUDE.m
 
   Install them with `npx skills add <repo> -g --agent claude-code`.
 - **The rules:**
-  - design: colour tokens, the Mukta font, the icon set, 48 dp touch targets, every label in Hindi and English (no Hinglish);
+  - design: colour tokens, Roboto + Noto Sans Devanagari, the icon set, 48 dp touch targets, every label in Hindi and English (no Hinglish);
   - motion: one curve, fixed durations, CSS animations, no motion on tabs, reduced motion respected;
   - how Sakhi answers;
   - checks to run before a commit;

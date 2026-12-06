@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 // Sakhi v2 tokens (plan/04-UI-UX.md). Light only: used outdoors, in daylight.
 export const c = {
   bg: '#FFF7F9',
@@ -19,12 +21,20 @@ export const c = {
   teal: '#1F7A6D',
   tealL: '#E3F2EF',
   tealInk: '#155A50',
+  // Food plan sticky notes: soft paper colours, one per meal in turn (never for alerts or actions).
+  noteYellow: '#FFF3C4',
+  notePeach: '#FFE3D3',
+  noteMint: '#DCF2E7',
+  noteLilac: '#EDE4F8',
 };
 
-// Mukta covers Latin and Devanagari, so English and हिंदी share one face.
+// Roboto for English, Noto Sans Devanagari (drawn to match it) for हिंदी. Roboto has no Devanagari: on the web the
+// browser takes those letters from the second name; on a phone the system font fills them in (Android's own
+// Devanagari font is Noto Sans Devanagari).
+const face = (roboto: string, noto: string) => (Platform.OS === 'web' ? `${roboto}, ${noto}` : roboto);
 export const f = {
-  regular: 'Mukta_400Regular',
-  medium: 'Mukta_500Medium',
-  semi: 'Mukta_600SemiBold',
-  bold: 'Mukta_700Bold',
+  regular: face('Roboto_400Regular', 'NotoSansDevanagari_400Regular'),
+  medium: face('Roboto_500Medium', 'NotoSansDevanagari_500Medium'),
+  semi: face('Roboto_600SemiBold', 'NotoSansDevanagari_600SemiBold'),
+  bold: face('Roboto_700Bold', 'NotoSansDevanagari_700Bold'),
 };
