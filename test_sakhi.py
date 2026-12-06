@@ -13,6 +13,20 @@ from pydantic import ValidationError  # noqa: E402
 
 from app import db, main, mood, safety  # noqa: E402
 
+# Conversations here are in English unless a test says Hindi (in the app, every call sends her language).
+_new_session = main.session
+
+
+def _english_session(sid):
+    fresh = sid not in main.sessions
+    s = _new_session(sid)
+    if fresh:
+        s["lang"] = "en"
+    return s
+
+
+main.session = _english_session
+
 # Routing words that must not be mistaken for each other.
 assert not main.ELDERS.search("Saas keh rahi hai pehla doodh mat pilao, sahi hai?")
 assert main.ELDERS.search("Ye maaji ko bata do")
@@ -31,11 +45,11 @@ assert all(c["say"] and c["source"] and c["url"].startswith("https://") and c["i
 # A new mother is asked who she is; her answer is saved with her day since delivery.
 assert main.opener("t")["say"] == main.ASK_ABOUT_HER
 main.brain.ask_json = lambda system, user: {"name": "priya", "days": 9}
-assert "9va din" in main.handle("t", "Main Priya hoon, nau din hue")["say"]
+assert "today is day 9 after your delivery" in main.handle("t", "Main Priya hoon, nau din hue")["say"]
 assert db.mother("t")["day"] == 9 and db.mother("t")["name"] == "Priya"
 
 # Day 9, never checked: Sakhi offers the mood check and "haan" starts it.
-assert main.opener("t")["say"].endswith("Bas das chhote sawaal hain.")
+assert main.opener("t")["say"].endswith("Just ten short questions.")
 assert main.handle("t", "haan ji")["progress"] == "1 / 10"
 
 # Danger beats everything, even mid mood check, and never calls a model.
@@ -46,7 +60,7 @@ assert r["kind"] == "danger" and r["call"][0][0] == "14416" and s["mood"] is Non
 assert db.all_alerts()[0]["reason"] == "Thoughts of self-harm" and db.all_alerts()[0]["by"] == "code"
 # ...and the next visit follows it up.
 hello = main.opener("t")["say"]
-assert "mann bahut bhaari tha" in hello and "mar jaun" not in hello   # never read self-harm words back
+assert "feeling very low" in hello and "mar jaun" not in hello   # never read self-harm words back
 
 # Mood check arithmetic: question 10 above zero is an alert on its own.
 main.brain.ask_json = lambda system, user: {"score": 1}
@@ -57,7 +71,7 @@ assert db.all_alerts()[0]["by"] == "mood check, question 10"
 # Nine answers of 2 = 18 -> likely, the ASHA is told; nine of 1 = 9 -> no alert. Both are kept.
 for each, alerted in ((2, True), (1, False)):
     # question 10 answered "never" (0); the other nine score `each`
-    main.brain.ask_json = lambda system, user, e=each: {"score": 0 if "nuksaan" in user else e}
+    main.brain.ask_json = lambda system, user, e=each: {"score": 0 if "harming yourself" in user else e}
     before = len(db.all_alerts())
     s.update(mood=0, scores=[])
     for _ in range(10):
@@ -66,19 +80,20 @@ for each, alerted in ((2, True), (1, False)):
 assert [m["score"] for m in db.moods("t")] == [18, 9]
 
 # Sakhi has no end date: she says where the mother is, and the mood checks go on, less often.
-assert main.since(9) == "aaj aapka 9va din hai"
-assert main.since(50) == "delivery ko 7 hafte ho gaye" and main.since(96) == "delivery ko 3 mahine ho gaye"
+assert main.since(9) == "today is day 9 after your delivery" and main.since(0) == "your delivery was today"
+assert main.since(50) == "it has been 7 weeks since your delivery" and main.since(96) == "it has been 3 months since your delivery"
+assert main.since(9, True) == "आज आपका 9वाँ दिन है" and main.since(50, True) == "डिलीवरी को 7 हफ़्ते हो गए"
 assert [main.mood_every(d) for d in (10, 42, 60, 200)] == [3, 3, 7, 14]
 main.brain.ask_json = lambda system, user: {"name": "meena", "days": 96}
-assert "3 mahine" in main.handle("m", "Main Meena hoon, teen mahine hue")["say"]
-assert main.opener("m")["say"].endswith("Bas das chhote sawaal hain.")     # and her mood is still asked
+assert "3 months" in main.handle("m", "Main Meena hoon, teen mahine hue")["say"]
+assert main.opener("m")["say"].endswith("Just ten short questions.")     # and her mood is still asked
 db.add_mood("m", 4)
-assert "haal" not in main.opener("m")["say"]                              # not again the same day...
+assert "how you are" not in main.opener("m")["say"]                              # not again the same day...
 os.environ["SAKHI_TODAY"] = (db.today() + db.dt.timedelta(days=14)).isoformat()
-assert main.opener("m")["say"].endswith("Bas das chhote sawaal hain.")     # ...but two weeks on, yes
+assert main.opener("m")["say"].endswith("Just ten short questions.")     # ...but two weeks on, yes
 os.environ.pop("SAKHI_TODAY")
 main.brain.ask_json = lambda system, user: {"name": "sita", "days": 800}     # no cap on how long ago
-assert "2 saal" in main.handle("w", "Sita, do saal pehle")["say"] and db.mother("w")["day"] == 800
+assert "2 years" in main.handle("w", "Sita, do saal pehle")["say"] and db.mother("w")["day"] == 800
 assert main.mood_every(800) == 14
 
 # Hindi mode: she hears and reads Devanagari, the quick word checks understand it, and code still decides.
@@ -139,7 +154,7 @@ def no_model(system, user):
 main.brain.ask_json = no_model
 for q in ("Who are you?", "aap kaun ho", "Tum kya kar sakti ho?", "Are you a doctor?", "आप कौन हो?"):
     r = main.handle("h", q)
-    assert r["kind"] == "about" and "sirf" not in r["say"] and "सिर्फ़" not in r["say"], q
+    assert r["kind"] == "about" and "only talk" not in r["say"] and "सिर्फ़" not in r["say"], q
 for q in ("Mere doctor ne kaha aaram karo", "Kaun sa khaana achha hai?", "who gave you this?"):
     assert not main.ABOUT_RE.search(q), q
 main.brain.ask_json = lambda system, user: {"intent": "about"}                      # the router can name it too
@@ -172,10 +187,10 @@ def intake(system, user):
 main.brain.ask_json = intake
 assert main.opener("lr")["say"] == main.ASK_ABOUT_HER
 assert main.respond("lr", "Saki?")["say"].endswith(main.ASK_AGAIN) and not main.session("lr").get("name")
-assert main.respond("lr", "Mera naam hai Lakshmi Rani.")["say"] == "Shukriya Lakshmi. Delivery ko kitne din hue?"
+assert main.respond("lr", "Mera naam hai Lakshmi Rani.")["say"] == "Thank you Lakshmi. How many days since your delivery?"
 r = main.respond("lr", "Kya main naha sakti hoon?")
-assert r["kind"] == "general" and r["say"].endswith("Lakshmi, delivery ko kitne din hue?") and "naam" not in r["say"]
-assert main.opener("lr")["say"] == "Namaste Lakshmi, delivery ko kitne din hue?"          # she reopens the talk screen
+assert r["kind"] == "general" and r["say"].endswith("Lakshmi, how many days since your delivery?") and "name" not in r["say"]
+assert main.opener("lr")["say"] == "Namaste Lakshmi, how many days since your delivery?"          # she reopens the talk screen
 assert "Lakshmi" in main.respond("lr", "Bees.")["say"]
 assert db.mother("lr")["name"] == "Lakshmi" and db.mother("lr")["day"] == 20
 main.forget("lr")
@@ -201,7 +216,7 @@ r = main.sos("new2", "button")
 assert r["sent"] and main.db.recent_alert("new2")["kind"] == "sos"
 assert not main.sos("new2", "108")["sent"]                                          # pressed again: no second alert
 assert sum(a["kind"] == "sos" for a in main.db.all_alerts() if a["sid"] == "new2") == 1
-assert "madad ka button" in main.opener("new2")["say"]
+assert "pressed the help button" in main.opener("new2")["say"]
 
 # Ghar: real data from what Sakhi remembers. Day 4: next ASHA visit day 7, mood check due (from day 3, none yet).
 me = main.me("new2")
@@ -254,7 +269,7 @@ main.brain.ask_json = lambda system, user: {"name": "sita", "days": 45}
 main.handle("vac", "Sita, 45 din")
 main.mark_vaccine("vac", 42, "check")
 row = next(m for m in main.asha()["mothers"] if m["sid"] == "vac")
-assert row["teeka_check"] == ["6 hafte"] and row["open"] == 0 and main.baby("vac")["day"] == 45
+assert row["teeka_check"] == ["6 weeks"] and row["open"] == 0 and main.baby("vac")["day"] == 45
 main.forget("vac")
 assert db.vaccines("vac") == {}
 
@@ -378,12 +393,12 @@ p = db.profile("tel:+919833333333")
 assert p["place"] == {"pincode": "261001", "village": "Lauli"} and p["asha"] == {"has": "no", "name": None, "phone": None}
 assert main.me("tel:+919833333333")["near"]["places"][2]["group"] == "hospital"
 r = main.handle("tel:+919833333333", "mujhe bahut khoon aa raha hai")
-assert r["kind"] == "danger" and "ASHA" not in r["say"] and "Sabse paas sarkari aspataal" in r["say"]
+assert r["kind"] == "danger" and "ASHA" not in r["say"] and "Nearest government hospital" in r["say"]
 assert ["asha", "ASHA didi"] not in r["call"] and r["near"]["group"] == "hospital"
 r = main.handle("tel:+919833333333", "baby doodh nahi pee raha")
 assert r["kind"] == "danger" and "ASHA" not in r["say"]
 assert "ASHA" not in main.handle("tel:+919833333333", "jeena nahi chahti")["say"]           # self-harm help too
-assert "ASHA" not in main.opener("tel:+919833333333")["say"]                                # "...108 ko zaroor bulao"
+assert "ASHA" not in main.opener("tel:+919833333333")["say"]                                # "...please call 108"
 assert "ASHA" not in main.mood.result(20, tell_asha=False)[0] and main.mood.result(20, tell_asha=False)[1]
 assert "आशा" not in main.mood.result(20, hi=True, tell_asha=False)[0]
 first_run(sid="tel:+919844444444", pincode="261001", asha="yes", asha_name="Sunita", asha_phone="+919812345678")
@@ -407,9 +422,56 @@ main.forget("noasha")
 main.brain.ask_json = lambda system, user: {"danger": True, "intent": "other"}
 assert safety.check("baby ko baar baar ulti ho rahi hai, hara rang ki") is None          # no pattern: the model decides
 r = main.handle("bz", "baby ko baar baar ulti ho rahi hai, hara rang ki")
-assert r["kind"] == "danger" and r["say"].startswith("Bacche mein"), r["say"]
-assert main.handle("mz", "mujhe chakkar aa rahe hain aur haath sunn ho gaye")["say"].startswith("Ye khatre")
+assert r["kind"] == "danger" and r["say"].startswith("This could be a danger sign in your baby"), r["say"]
+assert main.handle("mz", "mujhe chakkar aa rahe hain aur haath sunn ho gaye")["say"].startswith("This could be a danger sign.")
 assert db.recent_alert("bz")["kind"] == "baby" and db.recent_alert("mz")["kind"] == "mother"
+
+# Hindi or English, never Hinglish: Sakhi answers in the language she SPOKE, whatever the app's setting.
+class _Audio:   # what FastAPI's UploadFile gives turn()
+    filename = "speech.webm"
+
+    class file:
+        read = staticmethod(lambda: b"")
+
+
+_transcribe = main.brain.transcribe
+main.brain.transcribe = lambda audio, name: ("मुझे बहुत ख़ून आ रहा है", "hi")
+r = main.turn(_Audio, sid="sp", lang="en")
+assert r["lang"] == "hi" and r["say"].startswith("ये ख़तरे") and main.session("sp")["lang"] == "hi"
+main.brain.transcribe = lambda audio, name: ("I have heavy bleeding", "en")
+r = main.turn(_Audio, sid="sp", lang="hi")
+assert r["lang"] == "en" and r["say"].startswith("This could be a danger sign.")
+main.brain.transcribe = _transcribe
+assert main.lang_code("hinglish") == "en" and main.lang_code("hi") == "hi"   # phones saved before the change
+
+# Whisper detects the language; Hindi it writes in Urdu script is asked again as Hindi (Devanagari).
+asked = []
+
+
+class _Reply:
+    def __init__(self, j):
+        self.j = j
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.j
+
+
+def _whisper(url, headers, timeout, files, data):
+    asked.append(data.get("language"))
+    if data.get("language") == "hi":
+        return _Reply({"language": "hindi", "text": "मुझे बुखार है"})
+    return _Reply({"language": "urdu", "text": "مجھے بخار ہے"} if "urdu" in files["file"][0]
+                  else {"language": "english", "text": "My baby is not feeding"})
+
+
+_post, os.environ["GROQ_API_KEY"] = main.brain.httpx.post, "test"
+main.brain.httpx.post = _whisper
+assert main.brain.transcribe(b"", "urdu.webm") == ("मुझे बुखार है", "hi") and asked == [None, "hi"]
+assert main.brain.transcribe(b"", "english.webm") == ("My baby is not feeding", "en")
+main.brain.httpx.post, os.environ["GROQ_API_KEY"] = _post, ""
 
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check})

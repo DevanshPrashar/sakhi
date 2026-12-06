@@ -8,11 +8,11 @@ import { Icon, PressScale, useLang } from './ui';
 // The list is OpenStreetMap's (ODbL): the credit line always shows.
 
 const T = {
-  hinglish: {
-    kind: { sub: 'Sub-centre, ANM didi', phc: 'PHC, sarkari daktar', chc: 'CHC, sarkari aspataal', hospital: 'Sarkari aspataal' },
-    km: (n: number) => `lagbhag ${n} km`,
-    way: 'Raasta',
-    approx: 'Aapke pincode ke ilaake ke andaaz se.',
+  en: {
+    kind: { sub: 'Sub-centre, ANM didi', phc: 'PHC, government doctor', chc: 'CHC, government hospital', hospital: 'Government hospital' },
+    km: (n: number) => `about ${n} km`,
+    way: 'Directions',
+    approx: 'Estimated from your pincode area.',
   },
   hi: {
     kind: { sub: 'सब-सेंटर, एएनएम दीदी', phc: 'पीएचसी, सरकारी डॉक्टर', chc: 'सीएचसी, सरकारी अस्पताल', hospital: 'सरकारी अस्पताल' },

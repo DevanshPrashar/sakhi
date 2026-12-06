@@ -156,8 +156,8 @@
   <!-- Mother -->
   <div class="view" id="maa">
     <div id="keys" class="warn" hidden></div>
-    <div class="langbar"><div class="seg" id="lang" role="group" aria-label="Bhasha / भाषा">
-      <button data-l="hinglish">Hinglish</button><button data-l="hi">हिंदी</button></div></div>
+    <div class="langbar"><div class="seg" id="lang" role="group" aria-label="भाषा / Language">
+      <button data-l="hi">हिंदी</button><button data-l="en">English</button></div></div>
     <div class="journey" id="journey">
       <div class="greet" data-t="greet">Sakhi aapke saath hai</div>
       <div class="name" id="j-name" data-t="newmaa">Namaste, nayi maa</div>
@@ -211,18 +211,18 @@ let status = {}, player = new Audio();
 const AV = `<div class="av"><svg viewBox="0 0 48 48"><g fill="#b8326a"><path d="M24 9c4 5 4 11 0 16-4-5-4-11 0-16z"/><path d="M11 18c6 0 10 4 12 9-6 1-11-3-12-9z" opacity=".8"/><path d="M37 18c-6 0-10 4-12 9 6 1 11-3 12-9z" opacity=".8"/></g><path d="M12 31c4 5 20 5 24 0" stroke="#e8913a" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>`;
 // Every word on the mother's side, in both languages. The ASHA tab stays as it is.
 const T = {
-  hinglish: {
-    tag: "nayi maa ki saheli", maa: "Maa", greet: "Sakhi aapke saath hai", newmaa: "Namaste, nayi maa", hello: "Namaste, ",
-    firsttap: "Ek baar button dabao, Sakhi aapka naam poochhegi", always: "Jab tak zaroorat, saath", handsfree: "Haath free",
-    hero: "Ek baar mic dabao, phir bas baat karo.<br>Sakhi sunegi, jawaab degi, aur phir sunegi.<br><b>Khaana &middot; doodh pilana &middot; ghar ki salah &middot; mann ki baat</b>",
-    sugg: ["Saas keh rahi hai pehla doodh mat pilao, sahi hai?", "Kya khaun ki khoon badhe?", "Mera haal poocho", "Ye Maaji ko bata do", "Papita kha sakti hoon?"],
-    type: "Likh kar poochho", mic: "Baat shuru karo", reset: "Naya demo (nayi maa)", ask: "Apna sawaal likho", send: "Bhejo",
-    idle: "Ek baar button dabao, haath free rakho", coming: "Sakhi aa rahi hai...", listen: "Boliye, main sun rahi hoon",
-    hearing: "Sun rahi hoon...", think: "Soch rahi hoon...", speaking: "Sakhi bol rahi hai...",
-    noserver: "Server se baat nahi ho paayi. Phir se boliye.", nomic: "Mic ki permission chahiye (localhost ya https par)",
-    trouble: "Dikkat", urgent: "Turant madad lein", ashatold: "ASHA didi ko alert gaya", note: "Maaji ke liye voice note",
-    save: "Save karo, WhatsApp pe bhejo", done: "Haal-check poora", nocheck: "Haal-check abhi baaki", lastcheck: "Pichhla haal-check",
-    after: "delivery ke baad", Din: "Din", Mahina: "Mahina", Saal: "Saal",
+  en: {
+    tag: "a new mother's friend", maa: "Mother", greet: "Sakhi is with you", newmaa: "Namaste, new mother", hello: "Namaste, ",
+    firsttap: "Tap the button once, and Sakhi will ask your name", always: "With you as long as you need", handsfree: "Hands free",
+    hero: "Tap the mic once, then just talk.<br>Sakhi listens, answers, and listens again.<br><b>Food &middot; breastfeeding &middot; advice from home &middot; how you feel</b>",
+    sugg: ["My mother-in-law says don't give the first milk, is that right?", "What should I eat to build my blood?", "Ask me how I am", "Tell this to Maaji", "Can I eat papaya?"],
+    type: "Ask in writing", mic: "Start talking", reset: "New demo (new mother)", ask: "Write your question", send: "Send",
+    idle: "Tap the button once, keep your hands free", coming: "Sakhi is coming...", listen: "Speak, I'm listening",
+    hearing: "Listening...", think: "Thinking...", speaking: "Sakhi is speaking...",
+    noserver: "Couldn't reach the server. Please speak again.", nomic: "Microphone permission needed (on localhost or https)",
+    trouble: "Problem", urgent: "Get help now", ashatold: "ASHA didi was alerted", note: "Voice note for Maaji",
+    save: "Save, send on WhatsApp", done: "Check-in done", nocheck: "Check-in still due", lastcheck: "Last check-in",
+    after: "after delivery", Din: "Day", Mahina: "Month", Saal: "Year",
   },
   hi: {
     tag: "नई माँ की सहेली", maa: "माँ", greet: "सखी आपके साथ है", newmaa: "नमस्ते, नई माँ", hello: "नमस्ते, ",
@@ -238,8 +238,9 @@ const T = {
     after: "डिलीवरी के बाद", Din: "दिन", Mahina: "महीना", Saal: "साल",
   },
 };
-// ?lang=hi or ?lang=hinglish in the link sets it (for sharing a demo); otherwise her last choice on this phone.
-let lang = (new URLSearchParams(location.search).get("lang") || store.get("sakhi.lang")) === "hi" ? "hi" : "hinglish";
+// ?lang=hi or ?lang=en in the link sets it (for sharing a demo); otherwise her last choice on this phone, Hindi first.
+// Hindi or English, never Hinglish: an old saved "hinglish" opens in English. Sakhi's voice follows what she speaks.
+let lang = (new URLSearchParams(location.search).get("lang") || store.get("sakhi.lang") || "hi") === "hi" ? "hi" : "en";
 const t = (k) => T[lang][k];
 function setLang(l) {
   lang = l; store.set("sakhi.lang", l);

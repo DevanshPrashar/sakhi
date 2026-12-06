@@ -10,34 +10,34 @@ import { CSS_EASE_OUT, Icon, NO_RING, PressScale, useLang } from './ui';
 
 // Topics for the filter chips, by card id (app/cards.json). General answers (no card) sit under "Sab" only.
 const TOPICS = [
-  { id: 'doodh', label: { hinglish: 'Doodh', hi: 'दूध' }, cards: ['colostrum', 'ghutti', 'less_milk'] },
-  { id: 'khaana', label: { hinglish: 'Khaana', hi: 'खाना' },
+  { id: 'doodh', label: { en: 'Milk', hi: 'दूध' }, cards: ['colostrum', 'ghutti', 'less_milk'] },
+  { id: 'khaana', label: { en: 'Food', hi: 'खाना' },
     cards: ['food', 'papaya', 'cold_foods', 'greens_gas', 'less_water', 'ghee', 'iron_tablet'] },
-  { id: 'aaram', label: { hinglish: 'Aaram', hi: 'आराम' }, cards: ['bath', 'bed_rest', 'kajal'] },
-  { id: 'mann', label: { hinglish: 'Mann', hi: 'मन' }, cards: ['crying_nazar'] },
+  { id: 'aaram', label: { en: 'Rest', hi: 'आराम' }, cards: ['bath', 'bed_rest', 'kajal'] },
+  { id: 'mann', label: { en: 'Feelings', hi: 'मन' }, cards: ['crying_nazar'] },
 ];
 
 // ponytail: about 3 lines on a phone; a measured line count (onTextLayout) if this ever clips oddly.
 const LONG = 140;
 
 const T = {
-  hinglish: {
-    title: 'Mere sawaal',
-    all: 'Sab',
-    find: 'Dhoondho, jaise doodh',
-    day: (d: number) => `Din ${d}`,
-    general: 'Aam jaankari · ASHA didi se zaroor poochho',
-    play: 'Jawaab suno',
-    stop: 'Rok do',
-    more: 'Poora padho',
-    less: 'Kam dikhao',
-    empty: 'Abhi tak koi sawaal nahi.',
-    emptyHint: 'Sakhi se jo bhi poochhogi, uska jawaab yahan rahega.',
-    ask: 'Sakhi se poochho',
-    none: 'Is mein koi sawaal nahi mila.',
-    offline: 'Sakhi ke server se jud nahi pa rahe.',
-    retry: 'Phir se koshish karo',
-    loading: 'Ek pal…',
+  en: {
+    title: 'My questions',
+    all: 'All',
+    find: 'Search, like milk',
+    day: (d: number) => `Day ${d}`,
+    general: 'General information · please check with your ASHA didi',
+    play: 'Listen to the answer',
+    stop: 'Stop',
+    more: 'Read all',
+    less: 'Show less',
+    empty: 'No questions yet.',
+    emptyHint: "Whatever you ask Sakhi, the answer will be kept here.",
+    ask: 'Ask Sakhi',
+    none: 'No questions found here.',
+    offline: "Can't reach Sakhi's server.",
+    retry: 'Try again',
+    loading: 'One moment…',
   },
   hi: {
     title: 'मेरे सवाल',

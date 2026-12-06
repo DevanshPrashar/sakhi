@@ -30,7 +30,7 @@ Sakhi, finale build. Local only, never commit. This is also **the contract the A
 - `mothers` gains `profile TEXT` (JSON), added with the same `ALTER … except OperationalError` pattern:
   ```json
   {"birth": "normal|operation", "first_baby": true, "problems": ["bp","low_blood","sugar"],
-   "feeding": "breast_only|formula_too", "lang": "hinglish|hi",
+   "feeding": "breast_only|formula_too", "lang": "en|hi",
    "consent": {"remember": true, "danger_to_asha": true, "mood_to_asha": true, "at": "2026-12-…"}}
   ```
 - `babies` (below) moves up to **T1**: onboarding asks the baby's sex, name and birth weight, and `born` = the delivery date.
@@ -65,7 +65,7 @@ Added with `CREATE TABLE IF NOT EXISTS`, the same as today.
 to   : "+91XXXXXXXXXX"   (either this…)
 sid  : "tel:+91XXXXXXXXXX" (…or an existing mother's id, from the ASHA side)
 pin  : "…"
-lang : "hinglish" | "hi"  (optional; default the mother's last language, else hinglish)
+lang : "en" | "hi"  (optional; default the mother's last language, else hi; an old "hinglish" is read as "en")
 ```
 Checks, in order:
 1. Twilio is configured.
@@ -78,7 +78,7 @@ Then it calls Twilio. Replies:
 - `{"ok": true, "call": "queued"}`
 - `{"error": "pin" | "number" | "busy" | "cap" | "off" | "twilio"}`
 
-The page and the app map those error codes to the Hinglish lines in doc 03.
+The page and the app map those error codes to the Hindi and English lines in doc 03.
 
 **`WS /phone/stream`**: Twilio only.
 | Direction | Event | Content |

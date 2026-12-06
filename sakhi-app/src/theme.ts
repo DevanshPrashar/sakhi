@@ -21,7 +21,7 @@ export const c = {
   tealInk: '#155A50',
 };
 
-// Mukta covers Latin and Devanagari, so Hinglish and हिंदी share one face.
+// Mukta covers Latin and Devanagari, so English and हिंदी share one face.
 export const f = {
   regular: 'Mukta_400Regular',
   medium: 'Mukta_500Medium',

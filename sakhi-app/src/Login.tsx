@@ -11,17 +11,17 @@ import { CSS_EASE_OUT, Icon, NO_RING, PressScale, setLang, useLang } from './ui'
 // phone call uses, so the app and the call share one memory. A number Sakhi knows goes straight to Ghar.
 
 const T = {
-  hinglish: {
+  en: {
     brand: 'Sakhi',
-    tag: 'Nayi maa ki saheli',
-    name: 'Aapka naam',
-    namePh: 'Jaise: Priya',
+    tag: "A new mother's friend",
+    name: 'Your name',
+    namePh: 'For example: Priya',
     phone: 'Mobile number',
-    phoneErr: '10 ank ka mobile number daaliye, 6, 7, 8 ya 9 se shuru',
-    note: 'Isi number pe Sakhi call bhi karegi. App ho ya call, Sakhi ko sab yaad rahega.',
-    next: 'Aage chalo',
-    foot: 'Koi password nahi. Pehle se hain? Wahi number daalo.',
-    offline: 'Sakhi ke server se jud nahi pa rahe. Internet dekh kar phir se dabaiye.',
+    phoneErr: 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9',
+    note: 'Sakhi will also call you on this number. App or call, Sakhi remembers everything.',
+    next: 'Continue',
+    foot: 'No password. Been here before? Enter the same number.',
+    offline: "Can't reach Sakhi's server. Check your internet and tap again.",
   },
   hi: {
     brand: 'सखी',
@@ -75,16 +75,16 @@ export default function Login() {
           {/* Language: not animated, it is a switch (CLAUDE.md) */}
           <View style={s.langRow} accessibilityRole="radiogroup" accessibilityLabel="Bhasha / भाषा">
             <View style={s.seg}>
-              {(['hinglish', 'hi'] as const).map((l) => (
+              {(['hi', 'en'] as const).map((l) => (
                 <PressScale
                   key={l}
                   onPress={() => setLang(l)}
-                  label={l === 'hinglish' ? 'Hinglish' : 'हिंदी'}
+                  label={l === 'en' ? 'English' : 'हिंदी'}
                   role="checkbox"
                   checked={lang === l}
                   style={[s.segBtn, lang === l && s.segOn]}
                 >
-                  <Text style={[s.segText, lang === l && s.segTextOn]}>{l === 'hinglish' ? 'Hinglish' : 'हिंदी'}</Text>
+                  <Text style={[s.segText, lang === l && s.segTextOn]}>{l === 'en' ? 'English' : 'हिंदी'}</Text>
                 </PressScale>
               ))}
             </View>

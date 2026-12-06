@@ -60,7 +60,7 @@ Sakhi, finale build. Local only, never commit.
 2. "Call me" for the mother: for 8 Dec, the quickest place is a pill on today's `index.html` (the judges' page until the Expo web export works). The v2 **Call me** screen comes with the Expo mother app in Phase 8. Number, PIN remembered (doc 05 open question), error lines from doc 03.
 3. Today's web ASHA tab: a "Call karo" pill on callable mothers (sends `sid`), until the ASHA app replaces it.
 
-*Done when:* both buttons ring a real phone, and each error case shows its Hinglish line.
+*Done when:* both buttons ring a real phone, and each error case shows its Hindi or English line.
 
 ## Phase 6: ASHA app (7–8 Dec; Divya, or after Phase 4)
 Built to the v2 look (doc 04) from day one, but only the 8 Dec pieces:

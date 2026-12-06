@@ -2,7 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { setLang, store, type Lang } from './ui';
+import { getLang, setLang, store, type Lang } from './ui';
 
 // Expo Go on the phone reaches the laptop by the address it loaded the app from; the web view uses localhost.
 const lanHost = Constants.expoConfig?.hostUri?.split(':')[0];
@@ -40,6 +40,7 @@ export async function restore() {
   try {
     l = saved ? JSON.parse(saved) : null;
   } catch {}
+  if (l) l.lang = l.lang === 'hi' ? 'hi' : 'en'; // saved before English replaced Hinglish ("hinglish"): English
   apply(l);
 }
 
@@ -186,17 +187,20 @@ export type Answer = {
 
 export const history = async () => (await get<{ items: Answer[] }>(await withSid('/api/history'))).items;
 
+// Every call says the screen's language. Spoken turns are then answered in whatever she actually spoke
+// (the server detects it); typed words and the greeting use this one.
 export async function hello(): Promise<Reply> {
   const f = new FormData();
   f.append('sid', await sid());
+  f.append('lang', getLang());
   return post<Reply>('/api/hello', f);
 }
 
-export async function say(text: string, lang?: 'hinglish' | 'hi'): Promise<Reply> {
+export async function say(text: string, lang: Lang = getLang()): Promise<Reply> {
   const f = new FormData();
   f.append('sid', await sid());
   f.append('text', text);
-  if (lang) f.append('lang', lang); // the Baby screen's danger signs answer in the language she is reading
+  f.append('lang', lang);
   return post<Reply>('/api/say', f);
 }
 
@@ -204,6 +208,7 @@ export async function say(text: string, lang?: 'hinglish' | 'hi'): Promise<Reply
 export async function turn(uri: string) {
   const f = new FormData();
   f.append('sid', await sid());
+  f.append('lang', getLang());
   if (Platform.OS === 'web') {
     f.append('audio', await (await fetch(uri)).blob(), 'speech.webm');
   } else {

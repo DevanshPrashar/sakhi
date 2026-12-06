@@ -62,7 +62,7 @@ Safety: never run `design/scripts/*/generate.py` (the logo and icon generators i
 - **Icons:** the `Icon` set in `src/ui.tsx` (24 grid, 2 px stroke). No emoji, no icon library.
 - **Touch:** every target ≥ 48 dp. Every pressable is a `PressScale`.
 - **Cards:** radius 12–16, one kind of depth (a shadow *or* a border, not both). No eyebrow or kicker labels above headings. No strike-through on Hindi text (it collides with the line along the top of the letters).
-- **Words:** every label exists in Hinglish **and** हिंदी (`T.hinglish` / `T.hi` in each screen). Short, warm, "aap". Buttons say their action ("Call karo", "Visit kar liya").
+- **Words:** Hindi (Devanagari) **or** English, never Hinglish. Every label exists in both (`T.en` / `T.hi` in each screen). Short, warm, "aap" in Hindi. Buttons say their action ("Call", "कॉल करो", "Mark as visited").
 - **Health text comes only from the server** (`cards.json`, `safety.HELP`, `mood.py`). A screen never writes health advice of its own.
 
 ## Motion rules (animate-expo, as we apply them)
@@ -85,6 +85,8 @@ Safety: never run `design/scripts/*/generate.py` (the logo and icon generators i
 - **Haptics:** `buzz()`: one per real event (a tick, a step, a danger card), never the only feedback, nothing on the web.
 
 ## How Sakhi answers (server rules)
+
+- **Language: Hindi or English, never Hinglish.** Sakhi answers in the language she *spoke*: Whisper detects it each turn (`brain.transcribe`), whatever the app's switch says. Typed words and the greeting use the app's language. Every fixed line on the server is a pair, `L(s, english, hindi)`; cards and help lines have `say` (English) and `say_hi`. The voice note for her elders is always Hindi. Mothers may still *speak* Hinglish: the danger patterns and the router read it.
 
 - **Danger signs first**, in code, always. A model can add a danger flag, never remove one.
 - **"Who are you / aap kaun ho / are you a doctor"** → the fixed `ABOUT` intro. Never the "main sirf sehat…" line.

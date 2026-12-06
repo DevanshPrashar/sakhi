@@ -6,61 +6,62 @@ import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getBaby, markVaccine, say, voiceUrl, type BabyInfo, type Reply, type VaccineStatus, type Visit } from './api';
 import { c, f } from './theme';
-import { addToday, age, buzz, CSS_EASE_OUT, Icon, later, NO_RING, PressScale, TEL, useLang, useToday } from './ui';
+import { addToday, age, buzz, CSS_EASE_OUT, Icon, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday } from './ui';
 
 // ponytail: the baby's name, sex and birth weight come with onboarding (plan/05 `babies`); until then she is "Baby".
 // The baby was born on the mother's day 0, so her age is the mother's day since delivery.
 
-// One tap sends her words to the server as if she had said them: safety.py decides, raises the ASHA alert
+// One tap sends the sign to the server as if she had said it, in English whatever she reads (safety.py's English
+// patterns cover all five; the reply comes in her screen's language): safety.py decides, raises the ASHA alert
 // and sends back the help text. This screen writes no advice of its own (CLAUDE.md).
 const SIGNS = [
-  { label: ['Doodh nahi pee raha', 'दूध नहीं पी रहा'], said: 'baby doodh nahi pee raha' },
-  { label: ['Saans tez', 'साँस तेज़'], said: 'baby ki saans tez chal rahi hai' },
-  { label: ['Bahut peela', 'बहुत पीला'], said: 'baby bahut peela ho gaya hai' },
-  { label: ['Bukhaar ya thanda', 'बुखार या ठंडा'], said: 'baby ko tez bukhaar hai ya thanda pad gaya' },
-  { label: ['Sust, hil nahi raha', 'सुस्त, हिल नहीं रहा'], said: 'baby sust hai, hil nahi raha' },
+  { label: ['Not feeding', 'दूध नहीं पी रहा'], said: 'baby is not feeding' },
+  { label: ['Fast breathing', 'साँस तेज़'], said: 'baby is breathing fast' },
+  { label: ['Very yellow', 'बहुत पीला'], said: 'baby is very yellow' },
+  { label: ['Fever or cold to touch', 'बुखार या ठंडा'], said: 'baby has a high fever or has gone cold' },
+  { label: ['Limp, not moving', 'सुस्त, हिल नहीं रहा'], said: 'baby is limp, not moving' },
 ];
 
 const T = {
-  hinglish: {
+  en: {
     title: 'Baby',
-    sub: (day: number) => `Umar: ${age(day, 'hinglish').n} ${age(day, 'hinglish').unit}`,
-    noDay: 'Sakhi ko batao delivery ko kitne din hue, phir teeke ki taarikh yahan dikhegi.',
-    tell: 'Sakhi ko batao',
-    feeds: 'Aaj doodh',
-    feedGoal: '/ 8–12 baar',
-    feedAdd: 'Abhi pilaya',
-    nappies: 'Geele nappy',
+    sub: (day: number) => `Age: ${age(day, 'en').n} ${age(day, 'en').unit}`,
+    noDay: 'Tell Sakhi how many days since your delivery, and the vaccine dates will show here.',
+    tell: 'Tell Sakhi',
+    feeds: 'Feeds today',
+    feedGoal: '/ 8–12 times',
+    feedAdd: 'Just fed',
+    nappies: 'Wet nappies',
     nappyGoal: '/ 6+',
-    nappyAdd: 'Ek aur',
-    vaccines: 'Teeke',
-    card: 'Sarkari teeka card ke hisaab se',
-    done: 'lag gaye',
-    today: 'aaj',
-    inDays: (n: number) => later(n, 'hinglish'),
-    asked: 'Kya baby ko ye sab laga?',
-    allGiven: 'Haan, sab lag gaye',
-    someLeft: 'Kuch reh gaya / pata nahi',
-    ashaWill: 'ASHA didi card dekhengi',
-    showCard: 'Apna teeka card ASHA didi ko dikhao. Wo dekh kar batayengi kaunsa baaki hai.',
-    change: 'Badlo',
-    loadFail: 'Teeke abhi nahi dikh rahe. Server se jud nahi pa rahe.',
-    retry: 'Phir se try karo',
-    saveFail: 'Save nahi hua, phir se dabao.',
-    signs: 'Baby mein inme se kuch hai?',
-    signsSub: 'Kuch bhi ho toh dabao, Sakhi turant madad bulayegi',
-    asking: 'Sakhi madad bula rahi hai…',
-    offline: 'Sakhi se jud nahi pa rahe. Abhi 108 pe call karo.',
-    call: 'Call karo',
-    ok: 'Baby theek hai, band karo',
-    other: 'Kuch aur',
-    otherLabel: 'Baby mein kya ho raha hai?',
-    otherPh: 'Apne shabdon mein likho',
-    otherPrefix: 'Baby ko:',
-    send: 'Sakhi ko batao',
-    speak: 'Bolkar batao',
-    sakhiSays: 'Sakhi kehti hai',
-    gotIt: 'Theek hai',
+    nappyAdd: 'One more',
+    vaccines: 'Vaccines',
+    card: 'As on the government vaccine card',
+    done: 'given',
+    today: 'today',
+    inDays: (n: number) => later(n, 'en'),
+    asked: 'Were all of these given to your baby?',
+    allGiven: 'Yes, all given',
+    someLeft: "Some were missed / I don't know",
+    ashaWill: 'ASHA didi will check the card',
+    showCard: 'Show your vaccine card to your ASHA didi. She will check which ones are left.',
+    change: 'Change',
+    loadFail: "Can't show the vaccines now. Can't reach the server.",
+    retry: 'Try again',
+    saveFail: "Couldn't save. Tap again.",
+    signs: 'Does your baby have any of these?',
+    signsSub: 'If anything is wrong, tap it. Sakhi will get help at once.',
+    asking: 'Sakhi is getting help…',
+    offline: "Can't reach Sakhi. Call 108 now.",
+    call: 'Call',
+    ok: 'Baby is fine, close',
+    other: 'Something else',
+    otherLabel: "What is happening with your baby?",
+    otherPh: 'Write it in your own words',
+    otherPrefix: 'Baby:',
+    send: 'Tell Sakhi',
+    speak: 'Say it instead',
+    sakhiSays: 'Sakhi says',
+    gotIt: 'Okay',
   },
   hi: {
     title: 'बच्चा',
@@ -105,8 +106,8 @@ const T = {
 };
 
 // Only numbers the phone can dial; "asha" has no number in the demo (Talk does the same).
-const OFFLINE_CALLS: Record<'hinglish' | 'hi', [string, string][]> = {
-  hinglish: [['108', 'Ambulance 108']],
+const OFFLINE_CALLS: Record<Lang, [string, string][]> = {
+  en: [['108', 'Ambulance 108']],
   hi: [['108', 'एम्बुलेंस 108']],
 };
 
@@ -339,7 +340,7 @@ export default function Baby() {
   );
 }
 
-type Words = (typeof T)['hinglish'];
+type Words = (typeof T)['en'];
 
 // One vaccine visit. Its date has come and nothing is marked: she is asked in plain words, not vaccine names.
 function VisitRow({ v, day, hi, t, last, next, onMark }: {

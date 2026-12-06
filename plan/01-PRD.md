@@ -32,7 +32,7 @@ Story line: **"The mother needs no app. The ASHA has one."**
 | # | Feature |
 |---|---|
 | M1 | **Sakhi calls you:** an outbound phone call to any Indian mobile (Twilio). |
-| M2 | **Same brain on the call:** danger rules, myth cards, mood check (EPDS), memory, Hinglish and Hindi. |
+| M2 | **Same brain on the call:** danger rules, myth cards, mood check (EPDS), memory, Hindi and English (her spoken language, detected). |
 | M3 | **ASHA app (Android, Expo):** a danger or mood alert makes the phone ring and vibrate within 10 s while the app is open. |
 | M4 | **"Call karo":** from the ASHA app or the web ASHA tab, Sakhi calls that mother back. |
 | M5 | **"📞 Mujhe call karo"** on the web Maa screen (for judges and smartphone users). |

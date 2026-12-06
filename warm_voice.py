@@ -19,7 +19,7 @@ from app import main, mood, safety, voice  # noqa: E402
 
 def fixed_lines():
     out = []
-    for lang in ("hinglish", "hi"):
+    for lang in ("en", "hi"):
         s = {"lang": lang, "mood": None, "scores": [], "offer": None}
         hi = lang == "hi"
         ask_again = main.L(s, main.ASK_AGAIN, main.ASK_AGAIN_HI)

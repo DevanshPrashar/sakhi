@@ -21,10 +21,12 @@ export function store<T>(init: T) {
   };
 }
 
-// ---- Language: one switch for the whole app ----
-export type Lang = 'hinglish' | 'hi';
-const langStore = store<Lang>('hinglish');
+// ---- Language: Hindi (Devanagari) or English, one switch for the whole app; never Hinglish ----
+// The screens follow this switch; Sakhi's voice follows the language she speaks (the server detects it each turn).
+export type Lang = 'en' | 'hi';
+const langStore = store<Lang>('hi');
 export const setLang = langStore.set;
+export const getLang = langStore.get; // for calls made outside a screen (api.ts)
 export const useLang = langStore.useValue;
 
 // ---- Today's counts: Ghar and Baby show the same feeds and wet nappies ----
@@ -40,10 +42,10 @@ export const TEL = new Set(['108', '14416', '112']);
 // ---- Time words: the same steps as the server's since() (days to 6 weeks, then weeks, months, years) ----
 // Postpartum does not end at day 42: recovery runs for months, so the app keeps counting.
 export function age(day: number, l: Lang) {
-  const [n, hl, hi] =
-    day <= 42 ? [day, 'din', 'दिन'] : day < 91 ? [Math.floor(day / 7), 'hafte', 'हफ़्ते']
-    : day < 730 ? [Math.floor(day / 30), 'mahine', 'महीने'] : [Math.floor(day / 365), 'saal', 'साल'];
-  return { n, unit: l === 'hi' ? hi : hl };
+  const [n, en, hi] =
+    day <= 42 ? [day, 'day', 'दिन'] : day < 91 ? [Math.floor(day / 7), 'week', 'हफ़्ते']
+    : day < 730 ? [Math.floor(day / 30), 'month', 'महीने'] : [Math.floor(day / 365), 'year', 'साल'];
+  return { n, unit: l === 'hi' ? hi : n === 1 ? en : `${en}s` };
 }
 
 // The baby's month of life, in 30-day blocks with no last one: days 1-30 are month 1, 31-60 month 2, and on.
@@ -51,18 +53,16 @@ export function age(day: number, l: Lang) {
 export function monthOfLife(day: number, l: Lang) {
   const i = day <= 0 ? 0 : Math.floor((day - 1) / 30);
   const n = i + 1;
-  const words = l === 'hi'
-    ? ['पहला', 'दूसरा', 'तीसरा', 'चौथा'][i] ?? `${n}वाँ`
-    : ['Pehla', 'Doosra', 'Teesra', 'Chautha'][i] ?? `${n}va`;
-  return { first: i * 30 + 1, last: i * 30 + 30, name: `${words} ${l === 'hi' ? 'महीना' : 'mahina'}` };
+  const name = l === 'hi' ? `${['पहला', 'दूसरा', 'तीसरा', 'चौथा'][i] ?? `${n}वाँ`} महीना` : `Month ${n}`;
+  return { first: i * 30 + 1, last: i * 30 + 30, name };
 }
 
 // "In 32 days" up to two months away, then "in about N months".
 export function later(days: number, l: Lang) {
-  if (days <= 0) return l === 'hi' ? 'आज' : 'aaj';
-  if (days < 60) return l === 'hi' ? `${days} दिन बाद` : `${days} din baad`;
+  if (days <= 0) return l === 'hi' ? 'आज' : 'today';
+  if (days < 60) return l === 'hi' ? `${days} दिन बाद` : days === 1 ? 'tomorrow' : `in ${days} days`;
   const m = Math.round(days / 30);
-  return l === 'hi' ? `${m} महीने बाद` : `${m} mahine baad`;
+  return l === 'hi' ? `${m} महीने बाद` : `in ${m} months`;
 }
 
 // ---- Text boxes: no browser focus ring ----

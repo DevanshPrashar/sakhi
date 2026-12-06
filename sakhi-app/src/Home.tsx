@@ -18,37 +18,37 @@ import { addToday, age, buzz, CSS_EASE_OUT, EASE_OUT, Icon, monthOfLife, PressSc
 // is due, and the tip (a sourced card). Iron and feeds are ticked on the phone only, until Tier 2 stores them.
 
 const T = {
-  hinglish: {
+  en: {
     hello: (n?: string) => (n ? `Namaste ${n}` : 'Namaste'),
-    sub: 'Sakhi aapke saath hai',
-    welcome: 'Sakhi ko apna naam aur din batao',
-    welcomeSub: 'Ek baar batao, phir Sakhi har baar yaad rakhegi.',
-    offline: 'Sakhi ke server se jud nahi pa rahe.',
-    retry: 'Phir se',
-    visit: 'Agli ASHA visit',
-    hospital: 'Sabse paas sarkari aspataal',
-    km: (n: number) => `lagbhag ${n} km`,
-    visitWhen: (d: number, inN: number) => (inN === 0 ? `Aaj · din ${d}` : `Din ${d} · ${inN} din baad`),
-    mood: 'Haal-check',
-    moodDue: 'Aaj · 10 sawaal',
-    moodDone: 'Ho gaya',
-    talk: 'Sakhi se baat karo',
-    callMe: 'Mujhe call karo',
-    tasks: 'Aaj ke kaam',
-    done: (n: number) => `${n} / 3 ho gaye`,
-    iron: 'Iron ki goli li',
-    feed: 'Baby ko doodh pilaya',
-    feedHint: 'din-raat mein 8–12 baar',
-    feedAdd: 'Ek baar aur pilaya',
-    moodTask: 'Haal-check do · 2 minute',
-    tip: 'Aaj ki seekh',
+    sub: 'Sakhi is with you',
+    welcome: 'Tell Sakhi your name and your days',
+    welcomeSub: 'Tell her once, and Sakhi will remember every time.',
+    offline: "Can't reach Sakhi's server.",
+    retry: 'Try again',
+    visit: 'Next ASHA visit',
+    hospital: 'Nearest government hospital',
+    km: (n: number) => `about ${n} km`,
+    visitWhen: (d: number, inN: number) => (inN === 0 ? `Today · day ${d}` : `Day ${d} · in ${inN} ${inN === 1 ? 'day' : 'days'}`),
+    mood: 'Check-in',
+    moodDue: 'Today · 10 questions',
+    moodDone: 'Done',
+    talk: 'Talk to Sakhi',
+    callMe: 'Call me',
+    tasks: "Today's tasks",
+    done: (n: number) => `${n} / 3 done`,
+    iron: 'Took my iron tablet',
+    feed: 'Fed my baby',
+    feedHint: '8–12 times, day and night',
+    feedAdd: 'Fed once more',
+    moodTask: 'Do the check-in · 2 minutes',
+    tip: "Today's tip",
     lang: 'हिं',
-    langLabel: 'Hindi mein dekho',
-    sos: 'Madad, emergency',
-    out: 'Log out karo',
-    outQ: 'Is phone se log out karein? Aapki baatein Sakhi ke paas rahengi, number daal kar wapas aa sakti ho.',
-    outYes: 'Haan, log out',
-    outNo: 'Nahi',
+    langLabel: 'हिंदी में देखो',
+    sos: 'Help, emergency',
+    out: 'Log out',
+    outQ: 'Log out of this phone? Sakhi keeps your conversations; enter your number to come back.',
+    outYes: 'Yes, log out',
+    outNo: 'No',
   },
   hi: {
     hello: (n?: string) => (n ? `नमस्ते ${n}` : 'नमस्ते'),
@@ -74,8 +74,8 @@ const T = {
     feedAdd: 'एक बार और पिलाया',
     moodTask: 'हाल-चेक दो · 2 मिनट',
     tip: 'आज की सीख',
-    lang: 'Hi',
-    langLabel: 'Hinglish mein dekho',
+    lang: 'En',
+    langLabel: 'See in English',
     sos: 'मदद, इमरजेंसी',
     out: 'लॉग आउट करो',
     outQ: 'इस फ़ोन से लॉग आउट करें? आपकी बातें सखी के पास रहेंगी, नंबर डाल कर वापस आ सकती हो।',
@@ -150,7 +150,7 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
             <Text style={s.hello} accessibilityRole="header">{t.hello(m?.name)}</Text>
             <Text style={s.sub}>{t.sub}</Text>
           </View>
-          <PressScale onPress={() => setLang(hi ? 'hinglish' : 'hi')} label={t.langLabel} style={s.langBtn}>
+          <PressScale onPress={() => setLang(hi ? 'en' : 'hi')} label={t.langLabel} style={s.langBtn}>
             <Text style={s.langText}>{t.lang}</Text>
           </PressScale>
           <PressScale onPress={() => onGo('sos')} label={t.sos} style={s.sos}>

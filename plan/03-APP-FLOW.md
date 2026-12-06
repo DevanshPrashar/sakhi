@@ -36,7 +36,7 @@ SPEAK (streamed μ-law) ──► mark received ──► LISTEN …
 - Half duplex at first; barge-in later (T2).
 - Danger → spoken help line, an alert row, and the ASHA app rings.
 - Self-harm words are never read back.
-- Language comes from whoever started the call. Default Hinglish.
+- Language: Sakhi answers in the language she speaks, Hindi or English (detected each turn). Default Hindi.
 - Her number is her id: `sid = tel:+91XXXXXXXXXX`.
 
 ## 2 · Mother app (v2)
@@ -46,7 +46,7 @@ SPEAK (streamed μ-law) ──► mark received ──► LISTEN …
 
 **Login and first run (T1, Expo):**
 ```
-Login (naam, +91 number, Hinglish | हिंदी)  ── "Aage chalo"
+Login (naam, +91 number, हिंदी | English)  ── "Aage chalo"
    ├─ known number → Ghar (no OTP, no questions again)
    └─ new number  → 7 questions, one per screen (tap or speak; Sakhi reads each aloud; * can skip)
                      1 Delivery kab hui?   2 Normal / Operation   3 Pehla baccha?

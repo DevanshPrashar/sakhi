@@ -81,7 +81,7 @@ Rules:
 - Never more than ~8 s of Sakhi talking without a pause.
 
 ## Copy
-- Hinglish in Latin script by default; every mother-side string also has a Devanagari version (Hindi mode).
+- Hindi (Devanagari, the default) or English, never Hinglish: every mother-side string exists in both. The screens follow her switch; Sakhi's voice follows the language she speaks.
 - Short, warm, "aap". Labels are verbs: "Call karo", "Suno", "Maaji ko sunao", "Visit kar liya", "Dekh liya".
 - Health text comes **only** from `cards.json`, `safety.HELP` and `mood.py`. Screens never invent health advice.
 

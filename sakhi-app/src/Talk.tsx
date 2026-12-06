@@ -27,7 +27,10 @@ type NewMsg = DistOmit<Msg, 'id'>; // Omit that keeps the union apart
 type Mode = 'idle' | 'listening' | 'thinking' | 'speaking';
 
 // Real questions sent to the server as typed text; the server routes them like speech.
-const CHIPS = ['Kya khaun ki khoon badhe?', 'Pehla peela doodh phenk doon?', 'Mera haal poochho'];
+const CHIPS = {
+  en: ['What should I eat to build my blood?', 'Should I throw away the first yellow milk?', 'Ask me how I am'],
+  hi: ['ख़ून बढ़ाने के लिए क्या खाऊँ?', 'पहला पीला दूध फेंक दूँ?', 'मेरा हाल पूछो'],
+};
 
 // Hands-free turn-taking, the same rules as the web page: learn the room's noise for 0.4 s, her speech counts after
 // 0.2 s above it, and 0.8 s of quiet ends her turn. Nothing said for 8 s: stop listening and wait for a tap.
@@ -39,24 +42,24 @@ const GIVE_UP_MS = 8000;
 const MAX_TURN_MS = 20000;
 
 const T = {
-  hinglish: {
-    status: { idle: 'Aapki baari', listening: 'Sun rahi hai', thinking: 'Soch rahi hai', speaking: 'Bol rahi hai' },
-    youSaid: 'Aapne kaha',
-    filler: 'Hmm, achha…',
-    next: 'Ya ye poochho',
-    save: 'Save karo',
-    saved: 'Save ho gaya',
-    hint: { idle: 'Dabao aur bolo', listening: 'Bolo, ruk jaogi toh main samajh jaungi', thinking: 'Ek pal…', speaking: 'Beech mein bolne ke liye dabao' },
-    back: 'Band karo',
-    big: 'Bade akshar',
-    chat: 'Likhi hui baat dekho',
-    orb: 'Awaaz wali baat',
-    offline: 'Sakhi ke server se jud nahi pa rahe. Laptop pe server chal raha hai?',
-    moodAsk: 'Mera haal poochho',
-    silence: 'Kuch sunaai nahi diya. Dabao aur bolo.',
-    noMic: 'Mic ki ijaazat nahi mili. Settings mein mic chalu karo.',
-    call: 'Call karo',
-    listeningCaption: 'Main sun rahi hoon…',
+  en: {
+    status: { idle: 'Your turn', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' },
+    youSaid: 'You said',
+    filler: 'Hmm, okay…',
+    next: 'Or ask this',
+    save: 'Save',
+    saved: 'Saved',
+    hint: { idle: 'Tap and speak', listening: "Speak; when you stop, I'll understand", thinking: 'One moment…', speaking: 'Tap to speak in between' },
+    back: 'Close',
+    big: 'Large text',
+    chat: 'See the written conversation',
+    orb: 'Voice conversation',
+    offline: "Can't reach Sakhi's server. Is the server running on the laptop?",
+    moodAsk: 'Ask me how I am',
+    silence: "I didn't hear anything. Tap and speak.",
+    noMic: 'No microphone permission. Turn the mic on in Settings.',
+    call: 'Call',
+    listeningCaption: "I'm listening…",
   },
   hi: {
     status: { idle: 'आपकी बारी', listening: 'सुन रही है', thinking: 'सोच रही है', speaking: 'बोल रही है' },
@@ -88,7 +91,7 @@ export default function Talk() {
   const reduced = useReducedMotion();
   const [view, setView] = useState<'orb' | 'chat'>('orb');
   const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [chips, setChips] = useState(CHIPS);
+  const [chips, setChips] = useState(CHIPS[lang]);
   const [mode, setMode] = useState<Mode>('thinking');
   const [saved, setSaved] = useState<Set<number>>(new Set());
   const [big, setBig] = useState(false);

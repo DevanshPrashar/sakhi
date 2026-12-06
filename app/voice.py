@@ -42,13 +42,10 @@ def stream(h):
     text = _text.get(h)
     if text is None:
         return
-    # Romanised Hinglish: Cartesia reads that as "hi" with en-IN normalisation
-    # (their guide); sent as "en" the Hindi words are mangled. Devanagari (Hindi
-    # mode) is plain "hi".
-    body = {"model_id": MODEL, "transcript": text, "voice": {"mode": "id", "id": VOICE}, "language": "hi",
+    # Sakhi speaks Hindi (Devanagari) or English, never Hinglish: the script says which language to voice it in.
+    body = {"model_id": MODEL, "transcript": text, "voice": {"mode": "id", "id": VOICE},
+            "language": "hi" if DEVANAGARI.search(text) else "en",
             "output_format": {"container": "mp3", "sample_rate": 24000, "bit_rate": 64000}}
-    if not DEVANAGARI.search(text):
-        body["normalization"] = "en-IN"
     headers = {"X-API-Key": os.getenv("CARTESIA_API_KEY", "").strip(), "Cartesia-Version": API_VERSION}
     data = bytearray()
     with httpx.stream("POST", ENDPOINT, timeout=30, headers=headers, json=body) as r:

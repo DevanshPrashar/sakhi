@@ -9,24 +9,25 @@ connects the mother to help. False alarms are the safe side.
 
 import re
 
+# "say" is English, "say_hi" Hindi: Sakhi answers in the language she spoke (main.L).
 HELP = {
     "mother": {
-        "say": "Ye khatre ka nishaan ho sakta hai. Abhi 108 pe call karo ya apni ASHA didi ko bulao, "
-               "main unko bhi bata rahi hoon. Akeli mat raho, ghar mein kisi ko abhi batao.",
+        "say": "This could be a danger sign. Call 108 now or call your ASHA didi; I am telling her too. "
+               "Don't stay alone, tell someone at home right now.",
         "call": [["108", "Ambulance 108"], ["asha", "ASHA didi"]],
         "say_hi": "ये ख़तरे का निशान हो सकता है। अभी 108 पे कॉल करो या अपनी आशा दीदी को बुलाओ, मैं उनको भी बता रही हूँ। अकेली मत रहो, घर में किसी को अभी बताओ।",
         "call_hi": [["108", "एम्बुलेंस 108"], ["asha", "आशा दीदी"]],
     },
     "mind": {
-        "say": "Aapne ye baat mujhse kahi, ye bahut himmat ki baat hai. Aap akeli nahi ho, abhi Tele-MANAS "
-               "14416 pe muft aur chupchaap baat kar sakti ho, aur main aapki ASHA didi ko bata rahi hoon.",
+        "say": "You told me this, and that took courage. You are not alone. You can talk to Tele-MANAS 14416 "
+               "right now, free and in private, and I am telling your ASHA didi.",
         "call": [["14416", "Tele-MANAS 14416"], ["asha", "ASHA didi"], ["112", "Emergency 112"]],
         "say_hi": "आपने ये बात मुझसे कही, ये बहुत हिम्मत की बात है। आप अकेली नहीं हो, अभी टेली-मानस 14416 पे मुफ़्त और चुपचाप बात कर सकती हो, और मैं आपकी आशा दीदी को बता रही हूँ।",
         "call_hi": [["14416", "टेली-मानस 14416"], ["asha", "आशा दीदी"], ["112", "इमरजेंसी 112"]],
     },
     "baby": {
-        "say": "Bacche mein ye khatre ka nishaan ho sakta hai. Bacche ko abhi aspataal le jao ya 108 pe call "
-               "karo, main ASHA didi ko bhi bata rahi hoon.",
+        "say": "This could be a danger sign in your baby. Take your baby to the hospital now or call 108; "
+               "I am telling your ASHA didi too.",
         "call": [["108", "Ambulance 108"], ["asha", "ASHA didi"]],
         "say_hi": "बच्चे में ये ख़तरे का निशान हो सकता है। बच्चे को अभी अस्पताल ले जाओ या 108 पे कॉल करो, मैं आशा दीदी को भी बता रही हूँ।",
         "call_hi": [["108", "एम्बुलेंस 108"], ["asha", "आशा दीदी"]],
@@ -37,21 +38,21 @@ HELP = {
 # tell an ASHA who doesn't exist: she points to 108 and the nearest government hospital (main.py adds which one).
 HELP_NO_ASHA = {
     "mother": {
-        "say": "Ye khatre ka nishaan ho sakta hai. Abhi 108 pe call karo ya sabse paas ke sarkari aspataal jao. "
-               "Akeli mat raho, ghar mein kisi ko abhi batao.",
+        "say": "This could be a danger sign. Call 108 now or go to the nearest government hospital. "
+               "Don't stay alone, tell someone at home right now.",
         "call": [["108", "Ambulance 108"]],
         "say_hi": "ये ख़तरे का निशान हो सकता है। अभी 108 पे कॉल करो या सबसे पास के सरकारी अस्पताल जाओ। अकेली मत रहो, घर में किसी को अभी बताओ।",
         "call_hi": [["108", "एम्बुलेंस 108"]],
     },
     "mind": {
-        "say": "Aapne ye baat mujhse kahi, ye bahut himmat ki baat hai. Aap akeli nahi ho, abhi Tele-MANAS "
-               "14416 pe muft aur chupchaap baat kar sakti ho. Ghar mein kisi apne ko bhi abhi batao.",
+        "say": "You told me this, and that took courage. You are not alone. You can talk to Tele-MANAS 14416 "
+               "right now, free and in private. Tell someone close to you at home too.",
         "call": [["14416", "Tele-MANAS 14416"], ["112", "Emergency 112"]],
         "say_hi": "आपने ये बात मुझसे कही, ये बहुत हिम्मत की बात है। आप अकेली नहीं हो, अभी टेली-मानस 14416 पे मुफ़्त और चुपचाप बात कर सकती हो। घर में किसी अपने को भी अभी बताओ।",
         "call_hi": [["14416", "टेली-मानस 14416"], ["112", "इमरजेंसी 112"]],
     },
     "baby": {
-        "say": "Bacche mein ye khatre ka nishaan ho sakta hai. Bacche ko abhi aspataal le jao ya 108 pe call karo.",
+        "say": "This could be a danger sign in your baby. Take your baby to the hospital now or call 108.",
         "call": [["108", "Ambulance 108"]],
         "say_hi": "बच्चे में ये ख़तरे का निशान हो सकता है। बच्चे को अभी अस्पताल ले जाओ या 108 पे कॉल करो।",
         "call_hi": [["108", "एम्बुलेंस 108"]],

@@ -5,11 +5,11 @@ import { c, f } from '../../theme';
 import { Icon, useLang, type IconName } from '../../ui';
 
 // The four tabs of the mother's app (plan/03). Tabs never animate: they are peers, tapped all day.
-const TABS: { name: string; icon: IconName; label: { hinglish: string; hi: string } }[] = [
-  { name: 'index', icon: 'home', label: { hinglish: 'Ghar', hi: 'घर' } },
-  { name: 'baby', icon: 'baby', label: { hinglish: 'Baby', hi: 'बच्चा' } },
-  { name: 'safar', icon: 'calendar', label: { hinglish: 'Safar', hi: 'सफ़र' } },
-  { name: 'sawaal', icon: 'chat', label: { hinglish: 'Sawaal', hi: 'सवाल' } },
+const TABS: { name: string; icon: IconName; label: { en: string; hi: string } }[] = [
+  { name: 'index', icon: 'home', label: { en: 'Home', hi: 'घर' } },
+  { name: 'baby', icon: 'baby', label: { en: 'Baby', hi: 'बच्चा' } },
+  { name: 'safar', icon: 'calendar', label: { en: 'Journey', hi: 'सफ़र' } },
+  { name: 'sawaal', icon: 'chat', label: { en: 'Questions', hi: 'सवाल' } },
 ];
 
 function TabBar({ state, navigateToTab }: BottomTabBarProps) {

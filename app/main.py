@@ -14,8 +14,8 @@ in the first 6 weeks, weekly to 3 months, then every 2 weeks. There is no end
 date: healing, breastfeeding and postpartum depression do not stop at the 40 days
 of custom, so Sakhi stays as long as the mother keeps talking to her.
 
-Language: Hinglish in Latin script by default; Hindi mode (lang=hi from the page)
-hears Devanagari and says every line in Devanagari. L(s, hinglish, hindi) picks.
+Language: Hindi (Devanagari) or English, never Hinglish. Sakhi answers in the language she SPEAKS: Whisper
+detects it each turn. Typed words and the greeting use the app's language (lang=hi|en). L(s, english, hindi) picks.
 Alert reasons stay in English for the ASHA.
 """
 
@@ -50,11 +50,11 @@ TOPIC_HI = {"colostrum": "पहले पीले दूध", "ghutti": "घ�
             "less_water": "पानी पीने", "ghee": "घी और लड्डू", "iron_tablet": "आयरन की गोली",
             "bath": "नहाने", "bed_rest": "आराम और चलने", "kajal": "काजल",
             "crying_nazar": "रोने और नज़र", "food": "खाने"}
-TOPIC = {"colostrum": "pehle peele doodh", "ghutti": "ghutti aur shahad", "less_milk": "doodh kam hone",
-         "papaya": "papite", "cold_foods": "thandi cheezon", "greens_gas": "hari sabzi aur gas",
-         "less_water": "paani peene", "ghee": "ghee aur laddu", "iron_tablet": "iron ki goli",
-         "bath": "nahane", "bed_rest": "aaram aur chalne", "kajal": "kajal",
-         "crying_nazar": "rone aur nazar", "food": "khaane"}
+TOPIC = {"colostrum": "the first yellow milk", "ghutti": "ghutti and honey", "less_milk": "having less milk",
+         "papaya": "eating papaya", "cold_foods": "cold foods", "greens_gas": "greens and gas",
+         "less_water": "drinking water", "ghee": "ghee and laddoos", "iron_tablet": "the iron tablet",
+         "bath": "bathing", "bed_rest": "rest and walking", "kajal": "kajal",
+         "crying_nazar": "crying and nazar", "food": "food"}
 ASHA_NAME = os.getenv("ASHA_NAME", "Sunita didi")
 ASHA_PHONE = os.getenv("ASHA_PHONE", "")
 
@@ -76,7 +76,7 @@ YES = re.compile(r"^\W*(haan|ha|haa|ji|jee|ji\s*haan|theek\s*hai|thik\s*hai|pooc
                  r"chalo|haan\s*ji)\b"
                  # Devanagari: \b is unreliable after a vowel sign, so "not followed by a Devanagari letter"
                  r"|^[\s,.!?।]*(हाँ|हां|जी|ठीक\s*है|पूछो|पूछिए|ज़रूर|जरूर|बिल्कुल|चलो|ओके|हा)(?![\u0900-\u097f])", re.I)
-ASK_ABOUT_HER = "Namaste, main Sakhi hoon, aapki saheli. Aapka naam kya hai, aur delivery ko kitne din hue?"
+ASK_ABOUT_HER = "Namaste, I am Sakhi, your friend. What is your name, and how many days since your delivery?"
 ASK_ABOUT_HER_HI = "नमस्ते, मैं सखी हूँ, आपकी सहेली। आपका नाम क्या है, और डिलीवरी को कितने दिन हुए?"
 
 ROUTER = """You route what a new mother (after giving birth, rural North India) said to her helper Sakhi.
@@ -125,8 +125,8 @@ If an earlier part of the conversation is given, use it to understand a follow-u
 Otherwise JSON: {{"in_scope": true, "say": "..."}}"""
 
 # Said, in code, to anything outside her and her baby's health. No model writes an answer to those.
-OFF_TOPIC = ("Main sirf aapki aur aapke bacche ki sehat ke baare mein baat karti hoon, jaise khaana, doodh pilana, "
-             "aaram ya mann ki baat. Inme se kuch bhi poochhna ho toh zaroor poochho.")
+OFF_TOPIC = ("I only talk about your health and your baby's health, like food, breastfeeding, rest or how you are "
+             "feeling. Ask me anything about these.")
 OFF_TOPIC_HI = ("मैं सिर्फ़ आपकी और आपके बच्चे की सेहत के बारे में बात करती हूँ, जैसे खाना, दूध पिलाना, आराम या "
                 "मन की बात। इनमें से कुछ भी पूछना हो तो ज़रूर पूछो।")
 
@@ -135,14 +135,14 @@ ABOUT_RE = re.compile(r"\b(who|what)\s+(are|r)\s+(you|u)\b|\byour\s+name\b|what\
                       r"(doctor|real|human|person|robot|bot|ai)\b|\b(aap|tum)\s*(hai\s*)?kaun\b|\bkaun\s*ho\b"
                       r"|(aap|tum)\s*kya\s*kar\s*sakti|(aap|tum)\s*doctor\s*ho"
                       r"|(आप|तुम)\s*कौन|कौन\s*हो|(आप|तुम)\s*क्या\s*कर\s*सकती|(आप|तुम)\s*डॉक्टर\s*हो", re.I)
-ABOUT = ("Main Sakhi hoon, aapki saheli. Aap mujhse apni aur apne bacche ki sehat, khaane, doodh pilane, ghar ki "
-         "salah ya mann ki kisi bhi baat ke baare mein poochh sakti ho. Main doctor nahi hoon, par zaroorat ho toh "
-         "ASHA didi aur 108 tak pahunchaungi.")
+ABOUT = ("I am Sakhi, your friend. You can ask me about your health and your baby's health, food, breastfeeding, "
+         "advice from home, or anything on your mind. I am not a doctor, but if you need help I will connect you "
+         "to your ASHA didi and 108.")
 ABOUT_HI = ("मैं सखी हूँ, आपकी सहेली। आप मुझसे अपनी और अपने बच्चे की सेहत, खाने, दूध पिलाने, घर की सलाह या मन "
             "की किसी भी बात के बारे में पूछ सकती हो। मैं डॉक्टर नहीं हूँ, पर ज़रूरत हो तो आशा दीदी और 108 तक "
             "पहुँचाऊँगी।")
 # Until she has said her name and days, every answer ends by asking again, so the question is never lost.
-ASK_AGAIN = "Ab bataiye, aapka naam kya hai, aur delivery ko kitne din hue?"
+ASK_AGAIN = "Now tell me, what is your name, and how many days since your delivery?"
 ASK_AGAIN_HI = "अब बताइए, आपका नाम क्या है, और डिलीवरी को कितने दिन हुए?"
 
 ELDER_NOTE = """Write a short voice note from Sakhi to a new mother's elders. Write in {script},
@@ -150,33 +150,38 @@ at most three sentences, very respectful (use "aap"), start with "{greet}" Thank
 the mother and the baby. Explain the fact below simply, as what doctors and the government health programme
 advise today. Never say they are wrong or that the old way is bad.{about} JSON: {{"say": "..."}}
 Fact: """
-SCRIPT = {"hinglish": "romanised Hinglish (Latin script only)",
+SCRIPT = {"en": "simple, warm everyday English (short common words)",
           "hi": "simple everyday spoken Hindi in Devanagari script only (no Latin letters)"}
 
-THANKS = ["Achha.", "Samajh gayi.", "Theek hai.", "Hmm, shukriya."]
+THANKS = ["Okay.", "I see.", "Alright.", "Thank you."]
 THANKS_HI = ["अच्छा।", "समझ गई।", "ठीक है।", "हम्म, शुक्रिया।"]
 
 
-def nth(n, hi=False):
-    if hi:
-        return {0: "आज डिलीवरी का दिन", 1: "पहला दिन", 2: "दूसरा दिन", 3: "तीसरा दिन", 4: "चौथा दिन",
-                6: "छठा दिन"}.get(n, f"{n}वाँ दिन")
-    return {0: "aaj delivery ka din", 1: "pehla din", 2: "doosra din", 3: "teesra din", 4: "chautha din",
-            6: "chhatha din"}.get(n, f"{n}va din")
+def nth(n):
+    """Her day, in Hindi words."""
+    return {0: "आज डिलीवरी का दिन", 1: "पहला दिन", 2: "दूसरा दिन", 3: "तीसरा दिन", 4: "चौथा दिन",
+            6: "छठा दिन"}.get(n, f"{n}वाँ दिन")
 
 
 def since(day, hi=False):
     """Where she is, spoken: her day for the first six weeks, then weeks, then months, then years."""
     if day <= 42:
-        return f"आज आपका {nth(day, hi)} है" if hi else f"aaj aapka {nth(day)} hai"
-    n, unit, unit_hi = ((day // 7, "hafte", "हफ़्ते") if day < 91 else (day // 30, "mahine", "महीने") if day < 730
-                        else (day // 365, "saal", "साल"))
-    return f"डिलीवरी को {n} {unit_hi} हो गए" if hi else f"delivery ko {n} {unit} ho gaye"
+        if hi:
+            return f"आज आपका {nth(day)} है"
+        return "your delivery was today" if day == 0 else f"today is day {day} after your delivery"
+    n, unit, unit_hi = ((day // 7, "weeks", "हफ़्ते") if day < 91 else (day // 30, "months", "महीने") if day < 730
+                        else (day // 365, "years", "साल"))
+    return f"डिलीवरी को {n} {unit_hi} हो गए" if hi else f"it has been {n} {unit} since your delivery"
 
 
-def L(s, hinglish, hindi):
-    """The line in the language she chose on the page."""
-    return hindi if s.get("lang") == "hi" else hinglish
+def L(s, english, hindi):
+    """The line in her language: the one she last spoke in (speech is detected each turn), else the app's."""
+    return hindi if s.get("lang") == "hi" else english
+
+
+def lang_code(lang):
+    """"hi" or "en". Phones and profiles saved before English replaced Hinglish send "hinglish": that is "en"."""
+    return "hi" if lang == "hi" else "en"
 
 
 def mood_every(day):
@@ -205,7 +210,7 @@ def mood_due_in(m, sid):
 
 
 def session(sid):
-    return sessions.setdefault(sid, {"mood": None, "scores": [], "offer": None, "asked": False, "lang": "hinglish"})
+    return sessions.setdefault(sid, {"mood": None, "scores": [], "offer": None, "asked": False, "lang": "hi"})
 
 
 def card_reply(s, card):
@@ -240,7 +245,7 @@ def danger(sid, kind, said, by):
     near = nearest(sid)
     hospital = next((p for p in near["places"] if p["group"] == "hospital"), None) if near else None
     if hospital and kind in ("mother", "baby"):   # where to go, named: a fact from the list, not advice
-        say += L(s, f" Sabse paas sarkari aspataal: {hospital['name']}, lagbhag {hospital['km']} km.",
+        say += L(s, f" Nearest government hospital: {hospital['name']}, about {hospital['km']} km.",
                  f" सबसे पास सरकारी अस्पताल: {hospital['name']}, लगभग {hospital['km']} किमी।")
     return {"kind": "danger", "say": say, "call": L(s, help_["call"], help_["call_hi"]),
             "near": hospital if kind in ("mother", "baby") else None}
@@ -261,7 +266,7 @@ def mood_step(sid, s, said):
     asked, anchors = mood.QUESTIONS[i]
     score = brain.ask_json(mood.SCORER, f"Question: {asked}\nAnchors: {anchors}\nHer answer: {said}").get("score")
     if score not in (0, 1, 2, 3):
-        return {"kind": "mood", "say": L(s, "Maaf karna, main theek se samajh nahi paayi. ",
+        return {"kind": "mood", "say": L(s, "Sorry, I did not understand that well. ",
                                          "माफ़ करना, मैं ठीक से समझ नहीं पाई। ") + question(s, i)}
     if i == mood.SELF_HARM and score > 0:
         return danger(sid, "mind", said, "mood check, question 10")
@@ -332,9 +337,9 @@ def still_to_ask(s, again=False):
     """Ask only what Sakhi doesn't know yet, so she is never asked her name twice."""
     gap = missing(s)
     if gap == "days":
-        return L(s, f"{s['name']}, delivery ko kitne din hue?", f"{s['name']}, डिलीवरी को कितने दिन हुए?")
+        return L(s, f"{s['name']}, how many days since your delivery?", f"{s['name']}, डिलीवरी को कितने दिन हुए?")
     if gap == "name":
-        return L(s, "Aapka naam kya hai?", "आपका नाम क्या है?")
+        return L(s, "What is your name?", "आपका नाम क्या है?")
     return L(s, ASK_AGAIN, ASK_AGAIN_HI) if again else L(s, ASK_ABOUT_HER, ASK_ABOUT_HER_HI)
 
 
@@ -352,14 +357,14 @@ def about_her(sid, s, said):
     if isinstance(days, int) and days >= 0:
         s["days"] = days
     if not s["name"]:
-        return {"kind": "hello", "say": L(s, "Aapka naam kya hai?", "आपका नाम क्या है?")}
+        return {"kind": "hello", "say": L(s, "What is your name?", "आपका नाम क्या है?")}
     if s.get("days") is None:
-        return {"kind": "hello", "say": L(s, f"Shukriya {s['name']}. Delivery ko kitne din hue?",
+        return {"kind": "hello", "say": L(s, f"Thank you {s['name']}. How many days since your delivery?",
                                           f"शुक्रिया {s['name']}। डिलीवरी को कितने दिन हुए?")}
     db.add_mother(sid, s["name"], s["days"])
     return {"kind": "hello", "say": L(
-        s, f"Shukriya {s['name']}, {since(s['days'])}. Mujhse kuch bhi poochho, jaise khaane, doodh pilane ya ghar "
-           "ki kisi salah ke baare mein.",
+        s, f"Thank you {s['name']}, {since(s['days'])}. Ask me anything, like about food, breastfeeding or advice "
+           "from home.",
         f"शुक्रिया {s['name']}, {since(s['days'], True)}। मुझसे कुछ भी पूछो, जैसे खाने, दूध पिलाने या घर की किसी "
         "सलाह के बारे में।")}
 
@@ -372,42 +377,42 @@ def opener(sid):
         s["asked"] = True
         say = still_to_ask(s)
         if s.get("name"):   # she told her name earlier in this visit: greet her by it, ask only the days
-            say = L(s, "Namaste ", "नमस्ते ") + say
+            say = "Namaste " + say if s.get("lang") != "hi" else "नमस्ते " + say
         return {"kind": "hello", "say": say}
     day = L(s, f"Namaste {m['name']}, {since(m['day'])}.", f"नमस्ते {m['name']}, {since(m['day'], True)}।")
     alert = db.recent_alert(sid)
     asha = has_asha(sid)
-    who, who_hi = ("ASHA didi ya 108", "आशा दीदी या 108") if asha else ("108", "108")
+    who, who_hi = ("your ASHA didi or 108", "आशा दीदी या 108") if asha else ("108", "108")
     if alert and alert["kind"] in ("mind", "mood"):   # never read her words about self-harm back to her
         told = asha and (alert["kind"] == "mind" or mood_shared(sid))
         return {"kind": "hello", "say": day + L(
-            s, " Pichhli baar aapka mann bahut bhaari tha. Ab kaisa lag raha hai? Tele-MANAS 14416 hamesha khula "
-               "hai" + (", aur ASHA didi ko maine bata diya tha." if told else "."),
+            s, " Last time you were feeling very low. How are you feeling now? Tele-MANAS 14416 is always open" +
+               (", and I had told your ASHA didi." if told else "."),
             " पिछली बार आपका मन बहुत भारी था। अब कैसा लग रहा है? टेली-मानस 14416 हमेशा खुला है" +
             (", और आशा दीदी को मैंने बता दिया था।" if told else "।"))}
     if alert and alert["kind"] == "sos":   # she pressed SOS: there are no words of hers to read back
         return {"kind": "hello", "say": day + L(
-            s, " Pichhli baar aapne madad ka button dabaya tha. Ab kaisa hai? Agar abhi bhi theek nahi lag raha, toh "
-               f"{who} ko zaroor bulao.",
+            s, " Last time you pressed the help button. How are you now? If you still don't feel well, please call "
+               f"{who}.",
             f" पिछली बार आपने मदद का बटन दबाया था। अब कैसा है? अगर अभी भी ठीक नहीं लग रहा, तो {who_hi} को "
             "ज़रूर बुलाओ।")}
     if alert:
         return {"kind": "hello", "say": day + L(
-            s, f" Pichhli baar aapne bataya tha: {alert['said']}. Ab kaisa hai? Agar abhi bhi wahi ho raha hai, toh "
-               f"{who} ko zaroor bulao.",
+            s, f" Last time you told me: {alert['said']}. How are you now? If it is still happening, please call "
+               f"{who}.",
             f" पिछली बार आपने बताया था: {alert['said']}। अब कैसा है? अगर अभी भी वही हो रहा है, तो {who_hi} "
             "को ज़रूर बुलाओ।")}
     if mood_due(sid, m["day"]):
         s["offer"] = "mood"
-        return {"kind": "hello", "say": day + L(s, " Kuch din ho gaye, kya main aapka haal poochhun? Bas das "
-                                                   "chhote sawaal hain.",
+        return {"kind": "hello", "say": day + L(s, " It has been a few days. May I ask how you are? Just ten "
+                                                   "short questions.",
                                                 " कुछ दिन हो गए, क्या मैं आपका हाल पूछूँ? बस दस छोटे सवाल हैं।")}
     last = db.last_card_turn(sid)
     if last and last["card"] in TOPIC:
         return {"kind": "hello", "say": day + L(
-            s, f" Pichhli baar aapne {TOPIC[last['card']]} ke baare mein poocha tha. Aaj kya jaanna hai?",
+            s, f" Last time you asked about {TOPIC[last['card']]}. What would you like to know today?",
             f" पिछली बार आपने {TOPIC_HI[last['card']]} के बारे में पूछा था। आज क्या जानना है?")}
-    return {"kind": "hello", "say": day + L(s, " Aaj kya jaanna hai?", " आज क्या जानना है?")}
+    return {"kind": "hello", "say": day + L(s, " What would you like to know today?", " आज क्या जानना है?")}
 
 
 def handle(sid, said):
@@ -449,26 +454,27 @@ def handle(sid, said):
     if what == "elders":
         last = db.last_card_turn(sid)
         if not last or last["card"] not in BY_ID:
-            return {"kind": "general", "say": L(s, "Pehle mujhse koi sawaal poochho, phir main Maaji ke liye voice "
-                                                   "note bana dungi.",
+            return {"kind": "general", "say": L(s, "First ask me a question, then I will make a voice note for "
+                                                   "Maaji.",
                                                 "पहले मुझसे कोई सवाल पूछो, फिर मैं माँजी के लिए वॉइस नोट बना दूँगी।")}
         card = BY_ID[last["card"]]
-        prompt = ELDER_NOTE.format(script=SCRIPT[s["lang"]], greet=L(s, "Maaji, pranaam.", "माँजी, प्रणाम।"),
+        # Always Hindi: the note is played to her elders, whatever language she uses with Sakhi.
+        prompt = ELDER_NOTE.format(script=SCRIPT["hi"], greet="माँजी, प्रणाम।",
                                    about=her_story(sid))
-        note = brain.ask_json(prompt, card["say"]).get("say", "")
+        note = brain.ask_json(prompt, card["say_hi"]).get("say", "")
         return {"kind": "elders", "say": note, "source": {"name": card["source"], "url": card["url"]}}
     if what == "greeting":
         return opener(sid)
     if what == "about":
         return about(s)
     if what == "thanks":
-        return {"kind": "general", "say": L(s, "Koi baat nahi. Aur kuch poochhna ho toh boliye.",
+        return {"kind": "general", "say": L(s, "You're welcome. Ask me anything else.",
                                              "कोई बात नहीं। और कुछ पूछना हो तो बोलिए।")}
     if what != "other":      # off_topic, or anything the router did not name: never answered
         return off_topic(s)
     name, day = (m["name"], m["day"]) if m else ("the mother", "a few days")
     asha = has_asha(sid)
-    prompt = GENERAL.format(name=name, day=day, script=SCRIPT[s["lang"]], about=her_story(sid),
+    prompt = GENERAL.format(name=name, day=day, script=SCRIPT[lang_code(s["lang"])], about=her_story(sid),
                             ask="her ASHA didi" if asha else "a doctor at the nearest government health centre")
     got = brain.ask_json(prompt, with_context(sid, said))
     if got.get("in_scope") is not True or not got.get("say"):   # the second check: when unsure, she declines
@@ -535,33 +541,34 @@ def voice_file(h: str):
 
 def use_lang(sid, lang):
     """The page sends its language with every call; switching takes effect on the next line."""
-    session(sid)["lang"] = "hi" if lang == "hi" else "hinglish"
+    session(sid)["lang"] = lang_code(lang)
 
 
 @app.post("/api/hello")
-def hello(sid: str = Form("demo"), lang: str = Form("hinglish")):
+def hello(sid: str = Form("demo"), lang: str = Form("hi")):
     """Sakhi speaks first when the conversation opens."""
     use_lang(sid, lang)
     return spoken(opener(sid))
 
 
 @app.post("/api/turn")
-def turn(audio: UploadFile = File(...), sid: str = Form("demo"), lang: str = Form("hinglish")):
+def turn(audio: UploadFile = File(...), sid: str = Form("demo"), lang: str = Form("hi")):
     use_lang(sid, lang)
     try:
-        said = brain.transcribe(audio.file.read(), audio.filename or "speech.webm", lang == "hi")
+        said, spoke = brain.transcribe(audio.file.read(), audio.filename or "speech.webm")
     except brain.NoKey as e:
         return {"error": f"{e}: add it to .env and restart."}
     except httpx.HTTPError as e:
         return {"error": f"Speech-to-text failed ({type(e).__name__}). Try again."}
     if not said:
         return {"heard": "", "kind": "silence", "say": "", "audio": None}
-    print(f"[turn] {sid}: {said}", flush=True)
-    return respond(sid, said)
+    session(sid)["lang"] = spoke   # she spoke Hindi or English: Sakhi answers in it, from this line on
+    print(f"[turn] {sid} ({spoke}): {said}", flush=True)
+    return {**respond(sid, said), "lang": spoke}
 
 
 @app.post("/api/say")
-def say(text: str = Form(...), sid: str = Form("demo"), lang: str = Form("hinglish")):
+def say(text: str = Form(...), sid: str = Form("demo"), lang: str = Form("hi")):
     """Typed fallback for a phone with no mic permission, and for tests."""
     use_lang(sid, lang)
     return respond(sid, text.strip())
@@ -602,7 +609,7 @@ def clean_name(n):
 
 
 @app.post("/api/login")
-def login(phone: str = Form(...), name: str = Form(""), lang: str = Form("hinglish")):
+def login(phone: str = Form(...), name: str = Form(""), lang: str = Form("hi")):
     """No OTP (SMS to Indian numbers needs DLT registration). A number that finished the first run goes straight
     to Ghar; one Sakhi knows only from a call gets the first run with her name and days filled in.
     ponytail: anyone who types her number sees her history. Real launch: OTP or a missed-call check."""
@@ -612,7 +619,7 @@ def login(phone: str = Form(...), name: str = Form(""), lang: str = Form("hingli
     sid, m = f"tel:{phone}", db.mother(f"tel:{phone}")
     p = db.profile(sid)
     return {"sid": sid, "known": p is not None, "name": m["name"] if m else clean_name(name) or None,
-            "day": m["day"] if m else None, "lang": (p or {}).get("lang", "hi" if lang == "hi" else "hinglish")}
+            "day": m["day"] if m else None, "lang": lang_code((p or {}).get("lang", lang))}
 
 
 @app.get("/api/nearby")
@@ -632,7 +639,7 @@ class FirstRun(BaseModel):
     """Her seven answers (* = she may skip) and her consent."""
     sid: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=60)
-    lang: Literal["hinglish", "hi"] = "hinglish"
+    lang: Literal["en", "hi", "hinglish"] = "hi"   # "hinglish": a phone not yet updated; stored as "en"
     days: int = Field(ge=0, le=1100)                                   # 1 Delivery kab hui?
     birth: Literal["normal", "operation"]                              # 2
     first_baby: bool                                                   # 3
@@ -661,7 +668,7 @@ def save_profile(a: FirstRun):
     db.add_mother(a.sid, name, a.days)
     has = a.asha == "yes"
     db.set_profile(a.sid, {"birth": a.birth, "first_baby": a.first_baby, "problems": a.problems,
-                           "feeding": a.feeding, "lang": a.lang,
+                           "feeding": a.feeding, "lang": lang_code(a.lang),
                            "place": {"pincode": a.pincode, "village": clean_name(a.village) or None},
                            "asha": {"has": a.asha, "name": clean_name(a.asha_name) or None if has else None,
                                     "phone": a.asha_phone if has else None},

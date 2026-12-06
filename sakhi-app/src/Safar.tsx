@@ -5,46 +5,46 @@ import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { timeline, type Timeline, type TimelineItem } from './api';
 import { c, f } from './theme';
-import { age, CSS_EASE_OUT, Icon, later, monthOfLife, PressScale, useLang, type IconName } from './ui';
+import { age, CSS_EASE_OUT, Icon, later, monthOfLife, PressScale, useLang, type IconName, type Lang } from './ui';
 
 // The server sends these too; this copy draws the calendar while it loads or when it can't be reached.
 
 const T = {
-  hinglish: {
-    title: 'Mera safar',
-    dayOf: (d: number) => `${age(d, 'hinglish').n} ${age(d, 'hinglish').unit}`,
-    monthDays: (first: number, last: number) => `din ${first}–${last}`,
+  en: {
+    title: 'My journey',
+    dayOf: (d: number) => `${age(d, 'en').n} ${age(d, 'en').unit}`,
+    monthDays: (first: number, last: number) => `days ${first}–${last}`,
     calendar: (name: string, d: number, v: number[], tk: number[]) =>
-      `${name}, aaj din ${d}.` + (v.length ? ` ASHA visit: din ${v.join(', ')}.` : '') + (tk.length ? ` Teeke: din ${tk.join(', ')}.` : ''),
-    vaccineDay: 'Teeke',
-    ahead: 'Aage',
-    vaccineNext: (w: string) => `Teeke (${w})`,
-    vaccineAsk: (w: string) => `Teeke (${w}): lag gaye? Baby mein batao`,
-    moodNext: 'Haal-check',
-    today: 'Aaj',
+      `${name}, today is day ${d}.` + (v.length ? ` ASHA visits: days ${v.join(', ')}.` : '') + (tk.length ? ` Vaccines: days ${tk.join(', ')}.` : ''),
+    vaccineDay: 'Vaccines',
+    ahead: 'Coming up',
+    vaccineNext: (w: string) => `Vaccines (${w})`,
+    vaccineAsk: (w: string) => `Vaccines (${w}): were they given? Tell me in Baby`,
+    moodNext: 'Check-in',
+    today: 'Today',
     visit: 'ASHA visit',
-    gone: 'Beet gaye',
-    soFar: 'Ab tak',
-    day: (d: number) => `Din ${d}`,
-    nextVisit: 'ASHA didi aayengi',
-    question: (topic: string | null) => (topic ? `Sawaal poochha: ${topic} ke baare mein` : 'Sakhi se sawaal poochha'),
-    mood: { ok: 'Haal-check diya: mann theek', mid: 'Haal-check diya: mann thoda bhaari', high: 'Haal-check diya: Sakhi ne ASHA didi ko bataya' },
-    alert: { mother: 'Khatre ka nishaan bataya', baby: 'Baby ke khatre ka nishaan bataya', sos: 'Madad ka button dabaya' },
-    alertSent: 'ASHA didi ko khabar gayi',
-    alertDone: 'ASHA didi ne dekh liya',
-    alertAlone: 'Sakhi ne 108 aur paas ka aspataal bataya',
-    moodHighAlone: 'Haal-check diya: mann bahut bhaari',
-    vaccineGiven: (w: string) => `Teeke lag gaye: ${w}`,
-    vaccineCheck: (w: string) => `Teeke (${w}): ASHA didi card dekhengi`,
-    empty: 'Abhi yahan kuch nahi hai.',
-    emptySub: 'Sakhi se jo bhi baat karogi, wo yahan dikhega.',
-    ask: 'Sakhi se poochho',
-    loadFail: 'Abhi nahi dikh raha. Server se jud nahi pa rahe.',
-    retry: 'Phir se try karo',
-    after: 'Sakhi har din saath hai, aaj bhi aur mahinon baad bhi: baby ke teeke, doodh aur aapka mann.',
-    noDay: 'Sakhi ko batao delivery ko kitne din hue',
-    noDaySub: 'Phir yahan aapka safar dikhega: ASHA didi ki visit, teeke aur haal-check.',
-    tell: 'Sakhi ko batao',
+    gone: 'Gone by',
+    soFar: 'So far',
+    day: (d: number) => `Day ${d}`,
+    nextVisit: 'ASHA didi will visit',
+    question: (topic: string | null) => (topic ? `Asked about ${topic}` : 'Asked Sakhi a question'),
+    mood: { ok: 'Did the check-in: feeling okay', mid: 'Did the check-in: feeling a little low', high: 'Did the check-in: Sakhi told your ASHA didi' },
+    alert: { mother: 'Told Sakhi a danger sign', baby: 'Told Sakhi a danger sign in the baby', sos: 'Pressed the help button' },
+    alertSent: 'ASHA didi was told',
+    alertDone: 'ASHA didi has seen it',
+    alertAlone: 'Sakhi gave 108 and the nearest hospital',
+    moodHighAlone: 'Did the check-in: feeling very low',
+    vaccineGiven: (w: string) => `Vaccines given: ${w}`,
+    vaccineCheck: (w: string) => `Vaccines (${w}): ASHA didi will check the card`,
+    empty: 'Nothing here yet.',
+    emptySub: 'Whatever you talk about with Sakhi will show here.',
+    ask: 'Ask Sakhi',
+    loadFail: "Can't show this now. Can't reach the server.",
+    retry: 'Try again',
+    after: 'Sakhi is with you every day, today and months from now: your baby\'s vaccines, feeding, and how you feel.',
+    noDay: 'Tell Sakhi how many days since your delivery',
+    noDaySub: 'Then your journey shows here: ASHA visits, vaccines and check-ins.',
+    tell: 'Tell Sakhi',
   },
   hi: {
     title: 'मेरा सफ़र',
@@ -83,7 +83,7 @@ const T = {
     tell: 'सखी को बताओ',
   },
 };
-type Words = (typeof T)['hinglish'];
+type Words = (typeof T)['en'];
 
 export default function Safar() {
   const lang = useLang();
@@ -203,7 +203,7 @@ export default function Safar() {
 // The current month of her baby's life as 30 days (five rows of six). ASHA visit days are outlined, vaccine
 // days carry a dot. The whole grid is one label for a screen reader.
 function Calendar({ day, visits, vaccineDays, t, lang }: {
-  day: number; visits: number[]; vaccineDays: number[]; t: Words; lang: 'hinglish' | 'hi';
+  day: number; visits: number[]; vaccineDays: number[]; t: Words; lang: Lang;
 }) {
   const m = monthOfLife(day, lang);
   const inMonth = (d: number) => d >= m.first && d <= m.last;
