@@ -9,7 +9,7 @@ For everyone on Team Qurie (Devansh, Divya) and every AI coding session in this 
 | `app/` | The Sakhi server (FastAPI). One turn: safety → who she is → mood → route → card / elders / general → voice. |
 | `app/cards.json`, `app/safety.py`, `app/mood.py` | **All health text and all safety logic.** The model only routes; it never writes health advice for a card, a danger sign or the mood check. |
 | `sakhi-app/` | The Expo app (Android + web). Mother side now; the ASHA side joins it. |
-| `sakhi-app/src/app/` | Screens (Expo Router: every file is a route). |
+| `sakhi-app/src/app/` | Screens (Expo Router: every file is a route). The tabs (Ghar, Baby, Safar, Sawaal) live in `(tabs)/`. **Declare each tab with `<Tabs.Screen name=… />` in `(tabs)/_layout.tsx`**, or Expo Router 58 renders a blank screen. Full-screen pages like `talk.tsx` sit outside `(tabs)/`. |
 | `sakhi-app/src/ui.tsx` | Shared: `PressScale` (every button), `Icon`, `buzz` (haptics), motion constants, the language switch. |
 | `sakhi-app/src/theme.ts` | Colour and font tokens. Never hard-code a hex in a screen. |
 | `sakhi-app/src/api.ts` | The only place that talks to the server. |

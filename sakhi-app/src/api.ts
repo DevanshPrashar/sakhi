@@ -23,7 +23,7 @@ export type Reply = {
   error?: string;
 };
 
-async function post(path: string, form: FormData): Promise<Reply> {
+async function post<T>(path: string, form: FormData): Promise<T> {
   const r = await fetch(`${BASE}${path}`, { method: 'POST', body: form });
   if (!r.ok) throw new Error(`${path} ${r.status}`);
   return r.json();
@@ -31,17 +31,51 @@ async function post(path: string, form: FormData): Promise<Reply> {
 
 export const voiceUrl = (audio?: string | null) => (audio ? `${BASE}${audio}` : null);
 
-export function hello() {
+// SOS: an alert for the ASHA at once. `via` says what she pressed: the big button, 108 or 112.
+export function sos(via: 'button' | '108' | '112') {
   const f = new FormData();
   f.append('sid', SID);
-  return post('/api/hello', f);
+  f.append('via', via);
+  return post<{ ok: boolean; sent: boolean; asha: string; asha_phone: string }>('/api/sos', f);
 }
 
-export function say(text: string) {
+// Who her ASHA is, and whether there is a number to call.
+export async function status(): Promise<{ asha: string; asha_phone: string }> {
+  const r = await fetch(`${BASE}/api/status`);
+  if (!r.ok) throw new Error(`/api/status ${r.status}`);
+  return r.json();
+}
+
+// Mere sawaal: her answered questions, newest first (GET /api/history).
+export type Answer = {
+  id: number;
+  at: string;
+  day: number | null;
+  said: string;
+  say: string;
+  kind: 'card' | 'general';
+  card: string | null;
+  source: { name: string; url: string } | null;
+  audio: string | null;
+};
+
+export async function history(): Promise<Answer[]> {
+  const r = await fetch(`${BASE}/api/history?sid=${encodeURIComponent(SID)}`);
+  if (!r.ok) throw new Error(`/api/history ${r.status}`);
+  return (await r.json()).items;
+}
+
+export function hello(): Promise<Reply> {
+  const f = new FormData();
+  f.append('sid', SID);
+  return post<Reply>('/api/hello', f);
+}
+
+export function say(text: string): Promise<Reply> {
   const f = new FormData();
   f.append('sid', SID);
   f.append('text', text);
-  return post('/api/say', f);
+  return post<Reply>('/api/say', f);
 }
 
 // One recorded turn: the phone records .m4a, the browser records .webm. Whisper takes both.
@@ -54,5 +88,5 @@ export async function turn(uri: string) {
     // React Native's FormData takes a file descriptor object; the DOM types don't know it.
     f.append('audio', { uri, name: 'speech.m4a', type: 'audio/m4a' } as unknown as Blob);
   }
-  return post('/api/turn', f);
+  return post<Reply>('/api/turn', f);
 }

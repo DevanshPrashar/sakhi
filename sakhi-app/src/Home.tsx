@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   css,
   ReduceMotion,
@@ -49,7 +49,6 @@ const T = {
     lang: 'हिं',
     langLabel: 'Hindi mein dekho',
     sos: 'Madad, emergency',
-    tabs: ['Ghar', 'Baby', 'Safar', 'Sawaal'],
   },
   hi: {
     hello: (n: string) => `नमस्ते ${n}`,
@@ -73,7 +72,6 @@ const T = {
     lang: 'Hi',
     langLabel: 'Hinglish mein dekho',
     sos: 'मदद, इमरजेंसी',
-    tabs: ['घर', 'बच्चा', 'सफ़र', 'सवाल'],
   },
 };
 
@@ -202,7 +200,6 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
         </Animated.View>
       </ScrollView>
 
-      <TabBar labels={t.tabs} onGo={onGo} />
     </SafeAreaView>
   );
 }
@@ -245,35 +242,6 @@ function Tick({ on }: { on: boolean }) {
         <Icon name="check" size={14} color="#FFFFFF" />
       </Animated.View>
     </Animated.View>
-  );
-}
-
-// Tabs never animate: they are tapped all day, and they are peers, not a hierarchy.
-function TabBar({ labels, onGo }: { labels: string[]; onGo: (to: Go) => void }) {
-  const tabs = [
-    { icon: 'home', to: null },
-    { icon: 'baby', to: 'baby' },
-    { icon: 'calendar', to: 'safar' },
-    { icon: 'chat', to: 'sawaal' },
-  ] as const;
-  return (
-    <SafeAreaView edges={['bottom']} style={s.tabBar} accessibilityRole="tablist">
-      {tabs.map((tab, i) => {
-        const on = tab.to === null;
-        return (
-          <Pressable
-            key={tab.icon}
-            onPress={() => tab.to && onGo(tab.to)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            style={s.tab}
-          >
-            <Icon name={tab.icon} size={24} color={on ? c.rose : c.muted} />
-            <Text style={[s.tabText, on && s.tabTextOn]}>{labels[i]}</Text>
-          </Pressable>
-        );
-      })}
-    </SafeAreaView>
   );
 }
 
@@ -339,12 +307,6 @@ const s = StyleSheet.create({
   source: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 40 },
   sourceText: { fontFamily: f.bold, fontSize: 14, color: c.tealInk },
 
-  tabBar: {
-    flexDirection: 'row', backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 8, paddingTop: 4,
-  },
-  tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tabText: { fontFamily: f.semi, fontSize: 13, color: c.muted },
-  tabTextOn: { fontFamily: f.bold, color: c.rose },
 });
 
 // Styles that carry Reanimated CSS transitions (RN's own StyleSheet types don't know them).

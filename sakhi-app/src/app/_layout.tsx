@@ -17,7 +17,15 @@ export default function Layout() {
   if (!loaded) return null; // splash stays up until Mukta is ready, so text never jumps fonts
 
   // Screen changes use the platform's own transition (animate-expo: never rebuilt in JS).
-  const app = <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }} />;
+  // Every screen is declared (Expo Router 58 hides undeclared ones once any is declared).
+  // The voice screen fades in: it is a mode the mother enters, not a page deeper in the app.
+  const app = (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="talk" options={{ animation: 'fade' }} />
+      <Stack.Screen name="madad" />
+    </Stack>
+  );
 
   // The web view is for judges and for us on a laptop: show the app as the phone it is.
   // A phone-sized browser (a judge scanning the QR) gets the app full screen; a wide one gets a phone frame.
