@@ -71,7 +71,7 @@ assert db.all_alerts()[0]["by"] == "mood check, question 10"
 # Nine answers of 2 = 18 -> likely, the ASHA is told; nine of 1 = 9 -> no alert. Both are kept.
 for each, alerted in ((2, True), (1, False)):
     # question 10 answered "never" (0); the other nine score `each`
-    main.brain.ask_json = lambda system, user, e=each: {"score": 0 if "harming yourself" in user else e}
+    main.brain.ask_json = lambda system, user, e=each: {"score": 0 if "hurting yourself" in user else e}
     before = len(db.all_alerts())
     s.update(mood=0, scores=[])
     for _ in range(10):

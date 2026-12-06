@@ -3,31 +3,32 @@
 The model only reads one spoken answer and says how distressed it is, 0-3.
 Adding up, the cut-offs, and who gets told are all here in code.
 Edinburgh Postnatal Depression Scale: Cox, Holden & Sagovsky, Br J Psychiatry 1987.
-The English questions are the EPDS's own items, asked as questions. The Hindi wording is ours and NOT a
-validated translation; a field version must use a validated Hindi EPDS.
+The English and Hindi wording is ours, in plain everyday words, and NOT the validated EPDS wording; a field
+version must use the validated English and Hindi EPDS.
 """
 
-# (spoken question, what 0 and 3 mean for the scorer). The English is the EPDS's own wording, asked as questions.
+# (spoken question, what 0 and 3 mean for the scorer). The English is the EPDS's ten items said in plain, everyday
+# words ("getting on top of you" -> "too much to handle"): each asks the same thing, but it is not the validated wording.
 QUESTIONS = [
-    ("In the past week, have you been able to laugh and see the funny side of things?",
+    ("In the past week, could you laugh and enjoy small things, like before?",
      "0 = laughs as much as ever, 3 = not at all"),
-    ("Have you looked forward with enjoyment to things?",
+    ("Have you felt happy looking forward to things, like before?",
      "0 = as much as ever, 3 = hardly at all"),
-    ("Have you blamed yourself unnecessarily when things went wrong?",
+    ("When something went wrong, have you blamed yourself even when it was not your fault?",
      "0 = never, 3 = yes, most of the time"),
-    ("Have you been anxious or worried for no good reason?",
+    ("Have you felt worried or tense without a clear reason?",
      "0 = not at all, 3 = yes, very often"),
-    ("Have you felt scared or panicky for no very good reason?",
+    ("Have you felt scared or nervous without a clear reason?",
      "0 = not at all, 3 = yes, quite a lot"),
-    ("Have things been getting on top of you?",
+    ("Have you felt that everything is too much to handle?",
      "0 = coping as well as ever, 3 = most of the time not coping at all"),
-    ("Have you been so unhappy that you have had difficulty sleeping, even when your baby sleeps?",
+    ("Have you been so unhappy that you could not sleep, even when your baby was asleep?",
      "0 = not at all, 3 = yes, most of the time"),
-    ("Have you felt sad or miserable?",
+    ("Have you felt sad or very unhappy?",
      "0 = not at all, 3 = yes, most of the time"),
-    ("Have you been so unhappy that you have been crying?",
+    ("Have you been so unhappy that you cried?",
      "0 = never, 3 = yes, most of the time"),
-    ("One last question, please answer honestly. Has the thought of harming yourself occurred to you?",
+    ("One last question, please answer honestly. Have you had thoughts of hurting yourself?",
      "0 = never, 1 = hardly ever, 2 = sometimes, 3 = yes, quite often"),
 ]
 

@@ -20,7 +20,7 @@ POST /api/call ──► Twilio dials her ──► she answers ──► WS /ph
    └─ new number?   "Namaste, main Sakhi hoon, aapki saheli. Aapka naam kya hai,
                      aur delivery ko kitne din hue?"
    ▼
-LISTEN ── she talks; turn ends after 0.8 s of quiet
+LISTEN ── she talks; turn ends after 1.5 s of quiet (2.5 s after a mood question)
    ▼
 "Hmm, achha…" (cached filler, instant) ──► Whisper ──► respond(sid, said)
    ▼

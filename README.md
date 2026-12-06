@@ -15,7 +15,7 @@ cp .env.example .env      # optional: add keys (see below)
 docker compose up --build
 ```
 
-Open http://localhost:8000 and tap **Baat karo** once. From then on it is hands-free: Sakhi speaks, listens, notices when you stop (0.8 s of quiet), answers aloud, and listens again, until you tap **Band karo**. Her hands are full with a newborn; she should never have to tap per question. The browser asks for the microphone; that works on `localhost` or `https`. "Naya demo" starts again as a new mother.
+Open http://localhost:8000 and tap **Baat karo** once. From then on it is hands-free: Sakhi speaks, listens, notices when you stop (1.5 s of quiet; 2.5 s after a mood question), answers aloud, and listens again, until you tap **Band karo**. Her hands are full with a newborn; she should never have to tap per question. The browser asks for the microphone; that works on `localhost` or `https`. "Naya demo" starts again as a new mother.
 
 **हिंदी or English, never Hinglish.** A switch on the Maa screen (and at login in the app) picks the screens' language, and the phone remembers it; `?lang=en` in the link opens in English, Hindi is the default. Sakhi's *voice* follows what the mother speaks: Whisper detects Hindi or English on every turn and she answers in that language. Every fixed line (the 14 cards, the ten mood questions, danger help, the greetings) exists in Devanagari Hindi and in English, and the model writes its two general sentences in the same language; the elders' note is always Hindi. Danger patterns (which still read romanised Hindi), the mood arithmetic and the alerts are the same code in both; the ASHA tab and alert reasons stay as they are.
 
@@ -46,7 +46,7 @@ Every turn, mood score and alert is kept. The **ASHA** tab is her dashboard: cou
 1. **She speaks.** Whisper transcribes her words and detects her language, Hindi or English; Sakhi answers in it.
 2. **Danger signs, in code, first.** `app/safety.py` checks for heavy bleeding, fever, infected stitches, fits, breathlessness, severe headache, baby not feeding or breathing badly, and thoughts of self-harm, in Hinglish, Devanagari and English. A match means no advice: she gets 108 / Tele-MANAS 14416 / ASHA buttons and the ASHA tab gets an alert. The model can add a danger flag the patterns missed; it can never remove one.
 3. **Myth cards, not model opinions.** The model only *routes* her words to one of 14 cards in `app/cards.json` (colostrum, ghutti and honey, papaya, cold foods, greens and gas, water, ghee, iron tablets, bathing, bed rest, kajal, less milk, crying and nazar, what to eat). Each card's spoken answer is pre-written and carries its source link.
-4. **Mood check by conversation.** "Mera haal poocho" starts the ten Edinburgh Postnatal Depression Scale (EPDS) questions, asked one at a time in Hindi or English (the English is the EPDS's own wording). The model maps each spoken answer to 0-3; **adding up, the cut-off (13 or more) and the alert are in code** (`app/mood.py`). Any "yes" to the self-harm question alerts at once.
+4. **Mood check by conversation.** "Mera haal poocho" starts the ten Edinburgh Postnatal Depression Scale (EPDS) questions, asked one at a time in plain Hindi or English. The model maps each spoken answer to 0-3; **adding up, the cut-off (13 or more) and the alert are in code** (`app/mood.py`). Any "yes" to the self-harm question alerts at once.
 5. **"Ye Maaji ko bata do."** Sakhi records a respectful voice note for the elders about the last answer, never saying they were wrong, to save or forward on WhatsApp.
 6. **ASHA tab.** Every alert, with what she said and who flagged it (code, model, or mood check).
 
@@ -101,7 +101,7 @@ Measured on 30 Nov 2026: five routing sentences, `qwen/qwen3.8-27b` 5/5 at 0.86 
 ## Limits, stated plainly
 
 - A prototype, not a medical device. Cards were written from public guidance and still need review by a clinician.
-- The English mood questions are the EPDS's own items; the Hindi wording is ours, **not a validated translation**, and a field version must use a validated Hindi EPDS. The English and Hindi card text are our translations of the same advice and need the same clinical review.
+- The mood questions are the EPDS's ten items in our own plain Hindi and English, **not the validated wording**; a field version must use the validated EPDS. The English and Hindi card text are our translations of the same advice and need the same clinical review.
 - Danger patterns over-trigger on purpose (no negation handling: "bukhaar nahi hai" still alerts).
 - One process and one SQLite file; alerts appear on the ASHA tab here. In the field they go to the ASHA's phone by SMS or WhatsApp.
 - Hands-free listening uses a simple loudness threshold learnt from the room in the first 0.4 s; she cannot interrupt Sakhi mid-answer yet.

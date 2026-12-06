@@ -32,14 +32,17 @@ const CHIPS = {
   hi: ['ख़ून बढ़ाने के लिए क्या खाऊँ?', 'पहला पीला दूध फेंक दूँ?', 'मेरा हाल पूछो'],
 };
 
-// Hands-free turn-taking, the same rules as the web page: learn the room's noise for 0.4 s, her speech counts after
-// 0.2 s above it, and 0.8 s of quiet ends her turn. Nothing said for 8 s: stop listening and wait for a tap.
+// Hands-free turn-taking: learn the room's noise for 0.4 s, her speech counts after 0.2 s above it, and 1.5 s of
+// quiet ends her turn (0.8 s cut mothers off mid-sentence when they paused to think). A mood question gets 2.5 s
+// and 15 s to start: those answers need thought. Nothing said in time: stop listening and wait for a tap.
 const TICK = 80;
 const LEARN_MS = 400;
 const SPEECH_MS = 200;
-const QUIET_MS = 800;
+const QUIET_MS = 1500;
+const QUIET_MOOD_MS = 2500;
 const GIVE_UP_MS = 8000;
-const MAX_TURN_MS = 20000;
+const GIVE_UP_MOOD_MS = 15000;
+const MAX_TURN_MS = 30000;
 
 const T = {
   en: {
@@ -106,6 +109,7 @@ export default function Talk() {
   // Refs the timers and audio listeners read, so they always see the current values.
   const modeRef = useRef<Mode>('thinking');
   const vad = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastKind = useRef<Reply['kind']>(undefined); // Sakhi's last line: a mood question gives her longer to answer
   const listenNext = useRef(() => {});
   const setModeBoth = (m: Mode) => {
     modeRef.current = m;
@@ -128,6 +132,7 @@ export default function Talk() {
     if (r.error) return note(r.error);
     if (r.kind === 'silence' || !r.say) return note(t.silence);
     if (r.heard) add({ who: 'maa', text: r.heard });
+    lastKind.current = r.kind;
     add({ who: 'sakhi', text: r.say, kind: r.kind, source: r.source, call: r.call, progress: r.progress });
     if (r.kind === 'danger') buzz('tick');
     const url = voiceUrl(r.audio);
@@ -174,6 +179,9 @@ export default function Talk() {
       setModeBoth('listening');
 
       let since = 0, floor = 0, samples = 0, speech = 0, quiet = 0, spoke = false;
+      const answering = lastKind.current === 'mood';
+      const quietMs = answering ? QUIET_MOOD_MS : QUIET_MS;
+      const giveUpMs = answering ? GIVE_UP_MOOD_MS : GIVE_UP_MS;
       stopVad();
       vad.current = setInterval(() => {
         since += TICK;
@@ -191,9 +199,9 @@ export default function Talk() {
           if (speech >= SPEECH_MS) spoke = true;
         } else if (spoke) {
           quiet += TICK;
-          if (quiet >= QUIET_MS) finishTurn();
+          if (quiet >= quietMs) finishTurn();
         }
-        if (!spoke && since > GIVE_UP_MS) giveUp();
+        if (!spoke && since > giveUpMs) giveUp();
         if (since > MAX_TURN_MS) finishTurn();
       }, TICK);
     } catch (e) {
