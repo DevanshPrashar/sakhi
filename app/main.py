@@ -79,7 +79,9 @@ She speaks Hindi, Hinglish or English. Myth cards (id: topic):
 
 Return JSON {{"danger": true|false,
 "intent": "card"|"mood"|"elders"|"greeting"|"thanks"|"about"|"other"|"off_topic", "card": "<id>"|null}}
-- danger: true if she describes a warning sign in herself or the baby: heavy bleeding, fever, foul discharge,
+If an earlier part of the conversation is given, use it only to understand what she means now ("aur kitna?",
+"uske baare mein", "aur kya?"); route what she says NOW.
+- danger: true if what she says NOW describes a warning sign in herself or the baby: heavy bleeding, fever, foul discharge,
   severe headache or blurred vision, fits, fainting, breathlessness, chest pain, a painful swollen leg, severe
   belly pain, infected stitches, thoughts of harming herself or the baby; baby not feeding, breathing badly,
   blue, very yellow, very sleepy or limp, fits, fever.
@@ -108,6 +110,7 @@ lists, no markdown. Give only general, widely accepted health information. Never
 and never diagnose; if it may need a doctor, say to ask her ASHA didi.
 Answer ONLY about her own health after childbirth or her baby's health and care. If the question is about anything
 else, do not answer it: return {{"in_scope": false, "say": null}}.
+If an earlier part of the conversation is given, use it to understand a follow-up, and answer only what she asks now.
 Otherwise JSON: {{"in_scope": true, "say": "..."}}"""
 
 # Said, in code, to anything outside her and her baby's health. No model writes an answer to those.
@@ -168,6 +171,20 @@ def L(s, hinglish, hindi):
 def mood_every(day):
     """Days between mood checks. They never stop: postpartum depression can start months after birth."""
     return 3 if day <= 42 else 7 if day < 91 else 14
+
+
+def mood_due(sid, day):
+    """A mood check is offered from day 3, then every mood_every(day) days. The greeting and Ghar both ask this."""
+    past = db.moods(sid)
+    if day < 3:
+        return False
+    if not past:
+        return True
+    return (db.today() - db.dt.date.fromisoformat(past[-1]["at"][:10])).days >= mood_every(day)
+
+
+# ASHA home visits after a delivery (the home-based newborn care schedule), by day since delivery.
+VISIT_DAYS = (3, 7, 14, 21, 28, 42)
 
 
 def session(sid):
@@ -275,11 +292,7 @@ def opener(sid):
                "ASHA didi ya 108 ko zaroor bulao.",
             f" पिछली बार आपने बताया था: {alert['said']}। अब कैसा है? अगर अभी भी वही हो रहा है, तो आशा दीदी या 108 "
             "को ज़रूर बुलाओ।")}
-    past = db.moods(sid)
-    last_mood_day = None
-    if past:
-        last_mood_day = (db.today() - db.dt.date.fromisoformat(past[-1]["at"][:10])).days
-    if m["day"] >= 3 and (last_mood_day is None or last_mood_day >= mood_every(m["day"])):
+    if mood_due(sid, m["day"]):
         s["offer"] = "mood"
         return {"kind": "hello", "say": day + L(s, " Kuch din ho gaye, kya main aapka haal poochhun? Bas das "
                                                    "chhote sawaal hain.",
@@ -317,10 +330,13 @@ def handle(sid, said):
         intent = {"intent": "elders"}
     else:
         cards = "\n".join(f"{c['id']}: {c['myth']}" for c in CARDS)
-        intent = brain.ask_json(ROUTER.format(cards=cards), said)
+        intent = brain.ask_json(ROUTER.format(cards=cards), with_context(sid, said))
         if intent.get("danger"):
             return danger(sid, "mother", said, "model")
     what = intent.get("intent")
+    # A follow-up on the card she was just given ("aur kitna?") gets an answer, not the same card again.
+    if what == "card" and intent.get("card") == just_answered_card(sid):
+        what = "other"
     if what == "card" and intent.get("card") in BY_ID:
         return card_reply(s, BY_ID[intent["card"]])
     if what == "mood":
@@ -346,12 +362,28 @@ def handle(sid, said):
         return off_topic(s)
     name, day = (m["name"], m["day"]) if m else ("the mother", "a few days")
     prompt = GENERAL.format(name=name, day=day, script=SCRIPT[s["lang"]])
-    got = brain.ask_json(prompt, said)
+    got = brain.ask_json(prompt, with_context(sid, said))
     if got.get("in_scope") is not True or not got.get("say"):   # the second check: when unsure, she declines
         return off_topic(s)
     return {"kind": "general", "say": got["say"],
             "source": {"name": L(s, "General guidance, please confirm with your ASHA didi",
                                  "सामान्य जानकारी, अपनी आशा दीदी से ज़रूर पूछें"), "url": ""}}
+
+
+def just_answered_card(sid):
+    """The card of Sakhi's last reply in this conversation, if her last reply was a card."""
+    last, latest = db.last_card_turn(sid), db.recent_turns(sid, n=1)
+    return last["card"] if last and latest and latest[0]["reply"] == last["reply"] else None
+
+
+def with_context(sid, said):
+    """Her words now, after the last few exchanges of this conversation, so a follow-up ("aur kitna?") is understood.
+    Only the router and the general answer see it. The danger check in code reads her words alone."""
+    rows = db.recent_turns(sid)
+    if not rows:
+        return said
+    earlier = "\n".join(f"Mother: {r['said']}\nSakhi: {r['reply']}" for r in rows)
+    return f"Earlier in this conversation:\n{earlier}\n\nNow she says: {said}"
 
 
 def off_topic(s):
@@ -474,9 +506,19 @@ def history(sid: str):
 
 @app.get("/api/me")
 def me(sid: str):
-    """The mother's journey card: name, day since delivery, mood scores."""
+    """Ghar: who she is today, her next ASHA visit, whether a mood check is due, and a tip of the day.
+    {} until she has told Sakhi her name and days."""
     m = db.mother(sid)
-    return {"name": m["name"], "day": m["day"], "moods": [r["score"] for r in db.moods(sid)]} if m else {}
+    if not m:
+        return {}
+    day = m["day"]
+    tip = CARDS[day % len(CARDS)]   # a different sourced card each day, never a model's words
+    return {
+        "name": m["name"], "day": day, "moods": [r["score"] for r in db.moods(sid)],
+        "next_visit": next((d for d in VISIT_DAYS if d >= day), None),
+        "mood_due": mood_due(sid, day),
+        "tip": {"id": tip["id"], "say": tip["say"], "say_hi": tip["say_hi"], "source": tip["source"], "url": tip["url"]},
+    }
 
 
 @app.get("/api/alerts")

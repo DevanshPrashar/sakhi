@@ -64,6 +64,14 @@ def last_card_turn(sid):
     return rows[0] if rows else None
 
 
+def recent_turns(sid, minutes=30, n=3):
+    """The last few exchanges of the conversation going on now, oldest first (for follow-ups like "aur kitna?")."""
+    since = (dt.datetime.now() - dt.timedelta(minutes=minutes)).isoformat(timespec="seconds")
+    rows = q("SELECT said, reply FROM turns WHERE sid=? AND at>=? AND reply != '' ORDER BY id DESC LIMIT ?",
+             (sid, since, n))
+    return rows[::-1]
+
+
 def answers(sid, limit=100):
     """Her questions that got an answer (a card or two general sentences), newest first."""
     return q("SELECT * FROM turns WHERE sid=? AND kind IN ('card', 'general') AND reply != '' "

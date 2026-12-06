@@ -154,16 +154,19 @@ assert "Kavita" in main.respond("new2", "Kavita, chaar din")["say"] and main.db.
 assert not main.respond("new2", "Who are you?")["say"].endswith(main.ASK_AGAIN)      # known: no re-ask
 
 # Mere sawaal: her answered questions, newest first, sourced, a card asked twice shown once; no greetings or intros.
-main.brain.ask_json = lambda system, user: {"danger": False, "intent": "card", "card": "papaya"}
+papaya = lambda system, user: {"danger": False, "intent": "card", "card": "papaya"}
+general = lambda system, user: ({"in_scope": True, "say": "Haan, teeka samay pe lagwao."}
+                                if "in_scope" in system else {"intent": "other"})
+main.brain.ask_json = papaya
 main.respond("new2", "papita kha sakti hoon?")
-main.respond("new2", "papita sahi hai na?")
-main.brain.ask_json = lambda system, user: ({"in_scope": True, "say": "Haan, teeka samay pe lagwao."}
-                                            if "in_scope" in system else {"intent": "other"})
+main.brain.ask_json = general
 main.respond("new2", "Teeka kab lagega?")
+main.brain.ask_json = papaya
+main.respond("new2", "papita sahi hai na?")                                        # papaya again, later
 items = main.history("new2")["items"]
-assert [i["kind"] for i in items] == ["general", "card"], items                   # newest first, papaya once
-assert items[1]["said"] == "papita sahi hai na?" and items[1]["source"]["url"].startswith("https://")
-assert items[1]["day"] == 4 and items[0]["source"] is None
+assert [i["kind"] for i in items] == ["card", "general"], items                   # newest first, papaya once
+assert items[0]["said"] == "papita sahi hai na?" and items[0]["source"]["url"].startswith("https://")
+assert items[0]["day"] == 4 and items[1]["source"] is None
 assert main.history("nobody")["items"] == []
 
 # SOS: one alert for the ASHA, not one per frightened tap; her next visit opens with a follow-up, not empty words.
@@ -172,6 +175,43 @@ assert r["sent"] and main.db.recent_alert("new2")["kind"] == "sos"
 assert not main.sos("new2", "108")["sent"]                                          # pressed again: no second alert
 assert sum(a["kind"] == "sos" for a in main.db.all_alerts() if a["sid"] == "new2") == 1
 assert "madad ka button" in main.opener("new2")["say"]
+
+# Ghar: real data from what Sakhi remembers. Day 4: next ASHA visit day 7, mood check due (from day 3, none yet).
+me = main.me("new2")
+assert me["name"] == "Kavita" and me["day"] == 4 and me["next_visit"] == 7 and me["mood_due"] is True
+assert me["tip"]["say"] and me["tip"]["say_hi"] and me["tip"]["url"].startswith("https://")
+assert main.me("nobody") == {}
+main.db.add_mood("new2", 5)
+assert main.me("new2")["mood_due"] is False and main.me("new2")["moods"] == [5]       # checked today
+main.db.add_mother("late", "Meena", 50)
+assert main.me("late")["next_visit"] is None                                          # past the six weeks of visits
+
+# Conversation memory: the router and the general answer see the last few exchanges, so "aur kitna?" is understood.
+seen = []
+def model(system, user):
+    seen.append(user)
+    if "in_scope" in system:
+        return {"in_scope": True, "say": "Thoda thoda, roz ek katori tak."}
+    return {"danger": False, "intent": "card", "card": "papaya"} if "papita" in user.split("Now she says:")[-1] \
+        else {"danger": False, "intent": "other"}
+main.brain.ask_json = model
+main.db.add_mother("ctx", "Rani", 12)
+main.respond("ctx", "papita kha sakti hoon?")
+assert seen[-1] == "papita kha sakti hoon?"                                         # a fresh conversation: her words only
+main.respond("ctx", "aur kitna?")
+router_saw = seen[-2]
+assert "Mother: papita kha sakti hoon?" in router_saw and router_saw.endswith("Now she says: aur kitna?")
+assert "Now she says: aur kitna?" in seen[-1]                                         # the general answer sees it too
+for i in range(4):
+    main.respond("ctx", f"aur {i}?")
+assert main.with_context("ctx", "x").count("Mother:") == 3                            # only the last three exchanges
+main.brain.ask_json = lambda system, user: ({"in_scope": True, "say": "Roz ek katori pakka papita kaafi hai."}
+                                            if "in_scope" in system else {"danger": False, "intent": "card", "card": "papaya"})
+main.db.add_mother("fu", "Asha", 9)
+assert main.respond("fu", "papita kha sakti hoon?")["kind"] == "card"
+assert main.respond("fu", "aur kitna?")["kind"] == "general"                          # same card twice: answer instead
+main.respond("dz", "mujhe bahut khoon aa raha hai")                                   # danger is caught in code on her
+assert main.respond("dz", "aur kya karun?")["kind"] != "danger"                       # words; an old danger doesn't repeat
 
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check})
