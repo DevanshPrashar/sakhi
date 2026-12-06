@@ -1,19 +1,14 @@
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { G, Path } from 'react-native-svg';
+import { logIn } from './api';
 import { c, f } from './theme';
+import { CSS_EASE_OUT, Icon, PressScale, setLang, useLang } from './ui';
 
-export type Lang = 'hinglish' | 'hi';
-export type LoginResult = { name: string; phone: string; lang: Lang };
+// Login (plan/03): name, +91 number, language. No OTP and no password: her number is her id, the same one a
+// phone call uses, so the app and the call share one memory. A number Sakhi knows goes straight to Ghar.
 
 const T = {
   hinglish: {
@@ -26,7 +21,7 @@ const T = {
     note: 'Isi number pe Sakhi call bhi karegi. App ho ya call, Sakhi ko sab yaad rahega.',
     next: 'Aage chalo',
     foot: 'Koi password nahi. Pehle se hain? Wahi number daalo.',
-    asha: 'ASHA didi ho? Yahan se',
+    offline: 'Sakhi ke server se jud nahi pa rahe. Internet dekh kar phir se dabaiye.',
   },
   hi: {
     brand: 'सखी',
@@ -38,55 +33,64 @@ const T = {
     note: 'इसी नंबर पर सखी कॉल भी करेगी। ऐप हो या कॉल, सखी को सब याद रहेगा।',
     next: 'आगे चलो',
     foot: 'कोई पासवर्ड नहीं। पहले से हैं? वही नंबर डालो।',
-    asha: 'आशा दीदी हो? यहाँ से',
+    offline: 'सखी के सर्वर से जुड़ नहीं पा रहे। इंटरनेट देखकर फिर से दबाइए।',
   },
 };
 
-const VALID = /^[6-9]\d{9}$/; // the same rule /api/login applies (plan/05)
+const VALID = /^[6-9]\d{9}$/; // the same rule /api/login applies
 
 // "9876543210" -> "98765 43210", the way people read a number aloud.
 const pretty = (d: string) => (d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d);
 
-export default function Login({
-  onNext,
-  onAsha,
-}: {
-  onNext: (r: LoginResult) => void;
-  onAsha: () => void;
-}) {
-  const [lang, setLang] = useState<Lang>('hinglish');
+export default function Login() {
+  const lang = useLang();
+  const t = T[lang];
+  const still = useReducedMotion();
   const [name, setName] = useState('');
   const [digits, setDigits] = useState('');
   const [phoneTouched, setPhoneTouched] = useState(false);
-  const t = T[lang];
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const phoneOk = VALID.test(digits);
-  const ready = name.trim().length > 0 && phoneOk;
+  const ready = name.trim().length > 0 && phoneOk && !busy;
   const showErr = phoneTouched && digits.length > 0 && !phoneOk;
+  const rise = (i: number) => (still ? null : [mo.rise, { animationDelay: `${i * 40}ms` as const }]);
+
+  const next = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await logIn(`+91${digits}`, name.trim(), lang); // the layout moves on to the first run or Ghar
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
 
   return (
     <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={s.fill} behavior="padding">
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+          {/* Language: not animated, it is a switch (CLAUDE.md) */}
           <View style={s.langRow} accessibilityRole="radiogroup" accessibilityLabel="Bhasha / भाषा">
             <View style={s.seg}>
               {(['hinglish', 'hi'] as const).map((l) => (
-                <Pressable
+                <PressScale
                   key={l}
                   onPress={() => setLang(l)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: lang === l }}
+                  label={l === 'hinglish' ? 'Hinglish' : 'हिंदी'}
+                  role="checkbox"
+                  checked={lang === l}
                   style={[s.segBtn, lang === l && s.segOn]}
                 >
-                  <Text style={[s.segText, lang === l && s.segTextOn]}>
-                    {l === 'hinglish' ? 'Hinglish' : 'हिंदी'}
-                  </Text>
-                </Pressable>
+                  <Text style={[s.segText, lang === l && s.segTextOn]}>{l === 'hinglish' ? 'Hinglish' : 'हिंदी'}</Text>
+                </PressScale>
               ))}
             </View>
           </View>
 
-          <View style={s.brand}>
+          <Animated.View style={[s.brand, rise(0)]}>
             <View style={s.logoWrap}>
               <Lotus size={76} />
             </View>
@@ -94,9 +98,9 @@ export default function Login({
               {t.brand}
             </Text>
             <Text style={s.tag}>{t.tag}</Text>
-          </View>
+          </Animated.View>
 
-          <View style={s.card}>
+          <Animated.View style={[s.card, rise(1)]}>
             <View style={s.field}>
               <Text style={s.label}>{t.name}</Text>
               <TextInput
@@ -108,6 +112,7 @@ export default function Login({
                 autoCapitalize="words"
                 autoComplete="name"
                 returnKeyType="next"
+                maxLength={40}
                 selectionColor={c.pink3}
                 cursorColor={c.rose}
                 style={[s.input, s.box, !name && s.ph]}
@@ -122,6 +127,7 @@ export default function Login({
                   value={pretty(digits)}
                   onChangeText={(v) => setDigits(v.replace(/\D/g, '').slice(0, 10))}
                   onBlur={() => setPhoneTouched(true)}
+                  onSubmitEditing={() => ready && next()}
                   placeholder="98765 43210"
                   placeholderTextColor={c.muted}
                   accessibilityLabel={t.phone}
@@ -141,39 +147,37 @@ export default function Login({
             </View>
 
             <View style={s.note}>
-              <PhoneIcon />
+              <View style={s.noteIcon}>
+                <Icon name="phone" size={18} color={c.teal} />
+              </View>
               <Text style={s.noteText}>{t.note}</Text>
             </View>
-          </View>
+          </Animated.View>
 
           <Text style={s.foot}>{t.foot}</Text>
-          <Pressable onPress={onAsha} accessibilityRole="link" style={s.ashaLink} hitSlop={8}>
-            <Text style={s.ashaText}>{t.asha}</Text>
-          </Pressable>
         </ScrollView>
 
-        {/* Pinned, so the main action is on screen on a 640 dp phone and rides above the keyboard. */}
+        {/* Pinned, so the main action is on screen on a small phone and rides above the keyboard. */}
         <View style={s.footer}>
-          <Pressable
-            onPress={() => onNext({ name: name.trim(), phone: `+91${digits}`, lang })}
-            disabled={!ready}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !ready }}
-            android_ripple={{ color: 'rgba(255,255,255,0.22)' }}
-            style={({ pressed }) => [
-              s.cta,
-              !ready && s.ctaOff,
-              pressed && ready && { backgroundColor: c.roseD, transform: [{ scale: 0.985 }] },
-            ]}
-          >
-            <Text style={[s.ctaText, !ready && s.ctaTextOff]}>{t.next}</Text>
-          </Pressable>
+          {failed && (
+            <Text style={s.offline} accessibilityLiveRegion="polite">
+              {t.offline}
+            </Text>
+          )}
+          <PressScale onPress={next} disabled={!ready} label={t.next} style={[s.cta, !ready && s.ctaOff]}>
+            {busy ? (
+              <ActivityIndicator color={c.roseD} />
+            ) : (
+              <Text style={[s.ctaText, !ready && s.ctaTextOff]}>{t.next}</Text>
+            )}
+          </PressScale>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
+// The brand mark (not an icon: the Icon set stays line-only).
 function Lotus({ size }: { size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 48 48" aria-hidden>
@@ -183,16 +187,6 @@ function Lotus({ size }: { size: number }) {
         <Path d="M37 18c-6 0-10 4-12 9 6 1 11-3 12-9z" opacity={0.75} />
       </G>
       <Path d="M12 31c4 5 20 5 24 0" stroke={c.pink3} strokeWidth={2.6} fill="none" strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function PhoneIcon() {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={c.teal} strokeWidth={2.2}
-      strokeLinecap="round" strokeLinejoin="round" style={{ marginTop: 3 }}
-      aria-hidden>
-      <Path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
     </Svg>
   );
 }
@@ -239,17 +233,23 @@ const s = StyleSheet.create({
   ph: { fontFamily: f.regular }, // a hint must not look like an answer
   err: { fontFamily: f.medium, fontSize: 14, color: c.redInk },
   note: { flexDirection: 'row', gap: 10, backgroundColor: c.tealL, borderRadius: 12, padding: 12 },
+  noteIcon: { marginTop: 2 },
   noteText: { flex: 1, fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.tealInk },
 
-  footer: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 12, backgroundColor: c.bg },
-  cta: {
-    minHeight: 60, borderRadius: 18, backgroundColor: c.rose,
-    alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-  },
+  footer: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 12, backgroundColor: c.bg, gap: 8 },
+  offline: { fontFamily: f.medium, fontSize: 15, lineHeight: 21, color: c.ink, textAlign: 'center' },
+  cta: { minHeight: 60, borderRadius: 18, backgroundColor: c.rose, alignItems: 'center', justifyContent: 'center' },
   ctaOff: { backgroundColor: c.pink2 },
   ctaText: { fontFamily: f.bold, fontSize: 19, color: '#FFFFFF' },
   ctaTextOff: { color: c.roseD },
   foot: { fontFamily: f.regular, fontSize: 14, color: c.muted, textAlign: 'center', marginTop: 18 },
-  ashaLink: { alignSelf: 'center', minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
-  ashaText: { fontFamily: f.semi, fontSize: 15, color: c.rose, textDecorationLine: 'underline' },
+});
+
+const mo = css.create({
+  rise: {
+    animationName: { from: { opacity: 0, transform: [{ translateY: 12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
+    animationDuration: '240ms',
+    animationTimingFunction: CSS_EASE_OUT,
+    animationFillMode: 'backwards',
+  },
 });

@@ -19,6 +19,49 @@ export const useLang = () =>
     () => lang,
   );
 
+// ---- Today's counts: Ghar and Baby show the same feeds and wet nappies ----
+// ponytail: in memory until POST /api/log (plan/05, T2) keeps them on the server.
+export type Today = { feeds: number; nappies: number };
+let today: Today = { feeds: 0, nappies: 0 };
+const todaySubs = new Set<() => void>();
+export const addToday = (k: keyof Today) => {
+  today = { ...today, [k]: today[k] + 1 };
+  todaySubs.forEach((f) => f());
+};
+export const useToday = () =>
+  useSyncExternalStore(
+    (f) => (todaySubs.add(f), () => todaySubs.delete(f)),
+    () => today,
+  );
+
+// ---- Time words: the same steps as the server's since() (days to 6 weeks, then weeks, months, years) ----
+// Postpartum does not end at day 42: recovery runs for months, so the app keeps counting.
+export function age(day: number, l: Lang) {
+  const [n, hl, hi] =
+    day <= 42 ? [day, 'din', 'दिन'] : day < 91 ? [Math.floor(day / 7), 'hafte', 'हफ़्ते']
+    : day < 730 ? [Math.floor(day / 30), 'mahine', 'महीने'] : [Math.floor(day / 365), 'saal', 'साल'];
+  return { n, unit: l === 'hi' ? hi : hl };
+}
+
+// The baby's month of life, in 30-day blocks with no last one: days 1-30 are month 1, 31-60 month 2, and on.
+// Ghar's ring and Safar's calendar both show this month, so neither has an end point.
+export function monthOfLife(day: number, l: Lang) {
+  const i = day <= 0 ? 0 : Math.floor((day - 1) / 30);
+  const n = i + 1;
+  const words = l === 'hi'
+    ? ['पहला', 'दूसरा', 'तीसरा', 'चौथा'][i] ?? `${n}वाँ`
+    : ['Pehla', 'Doosra', 'Teesra', 'Chautha'][i] ?? `${n}va`;
+  return { first: i * 30 + 1, last: i * 30 + 30, name: `${words} ${l === 'hi' ? 'महीना' : 'mahina'}` };
+}
+
+// "In 32 days" up to two months away, then "in about N months".
+export function later(days: number, l: Lang) {
+  if (days <= 0) return l === 'hi' ? 'आज' : 'aaj';
+  if (days < 60) return l === 'hi' ? `${days} दिन बाद` : `${days} din baad`;
+  const m = Math.round(days / 30);
+  return l === 'hi' ? `${m} महीने बाद` : `${m} mahine baad`;
+}
+
 // ---- Motion (animate-expo): one curve everywhere ----
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 export const CSS_EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
@@ -38,7 +81,7 @@ export function PressScale({
   style?: StyleProp<ViewStyle>;
   outer?: StyleProp<ViewStyle>;
   label?: string;
-  role?: 'button' | 'checkbox' | 'link';
+  role?: 'button' | 'checkbox' | 'switch' | 'link';
   checked?: boolean;
   disabled?: boolean;
 }) {
@@ -51,7 +94,7 @@ export function PressScale({
       disabled={disabled}
       accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={role === 'checkbox' ? { checked } : { disabled }}
+      accessibilityState={role === 'checkbox' || role === 'switch' ? { checked, disabled } : { disabled }}
       pressRetentionOffset={16}
       hitSlop={6}
       style={outer}
@@ -82,6 +125,7 @@ const PATHS = {
   phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',
   check: 'M20 6 9 17l-5-5',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   chevron: 'm9 18 6-6-6-6',
   back: 'M15 18l-6-6 6-6',
   shield: 'M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6zM8.5 12l2.5 2.5 4.5-5',
@@ -90,6 +134,7 @@ const PATHS = {
   baby: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0',
   calendar: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18',
   chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  heart: 'M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z',
 };
 export type IconName = keyof typeof PATHS;
 

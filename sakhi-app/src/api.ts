@@ -1,7 +1,9 @@
 // The Sakhi server (FastAPI, port 8020). The same server the web page and the phone call use.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
+import { setLang, type Lang } from './ui';
 
 // Expo Go on the phone reaches the laptop by the address it loaded the app from; the web view uses localhost.
 const lanHost = Constants.expoConfig?.hostUri?.split(':')[0];
@@ -9,18 +11,93 @@ export const BASE =
   process.env.EXPO_PUBLIC_API_URL ??
   (Platform.OS === 'web' ? 'http://localhost:8020' : `http://${lanHost ?? 'localhost'}:8020`);
 
-// Each phone is its own mother: an id made on first open and kept on the phone (the browser keeps its own too).
-// ponytail: login (plan/05) replaces it with her number, tel:+91…; the server needs nothing else to change.
-const SID_KEY = 'sakhi.sid';
-let sidCache: Promise<string> | null = null;
-export function sid(): Promise<string> {
-  sidCache ??= AsyncStorage.getItem(SID_KEY).then(async (saved) => {
-    if (saved) return saved;
-    const made = `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    await AsyncStorage.setItem(SID_KEY, made);
-    return made;
+// ---- Who is signed in on this phone (plan/03): her number is her id, tel:+91…, the same one a phone call uses ----
+// Kept on the phone, so the app opens straight to Ghar next time, offline too.
+// out: Login. firstrun: logged in, the seven questions not done yet. in: the app.
+export type Phase = 'loading' | 'out' | 'firstrun' | 'in';
+export type Login = { sid: string; name: string; day: number | null; lang: Lang; ready: boolean };
+const LOGIN_KEY = 'sakhi.login'; // the old random per-phone id ('sakhi.sid') is left behind: those phones log in once
+
+let login_: Login | null = null;
+let phase: Phase = 'loading';
+const phaseSubs = new Set<() => void>();
+function setLogin(l: Login | null) {
+  login_ = l;
+  phase = !l ? 'out' : l.ready ? 'in' : 'firstrun';
+  if (l) setLang(l.lang);
+  phaseSubs.forEach((f) => f());
+  return l ? AsyncStorage.setItem(LOGIN_KEY, JSON.stringify(l)) : AsyncStorage.removeItem(LOGIN_KEY);
+}
+export const usePhase = () =>
+  useSyncExternalStore(
+    (f) => (phaseSubs.add(f), () => phaseSubs.delete(f)),
+    () => phase,
+  );
+export const currentLogin = () => login_;
+
+// On app start: whoever was signed in on this phone. No network needed.
+export async function restore() {
+  const saved = await AsyncStorage.getItem(LOGIN_KEY).catch(() => null);
+  let l: Login | null = null;
+  try {
+    l = saved ? JSON.parse(saved) : null;
+  } catch {}
+  login_ = l;
+  phase = !l ? 'out' : l.ready ? 'in' : 'firstrun';
+  if (l) setLang(l.lang);
+  phaseSubs.forEach((f) => f());
+}
+
+export async function sid(): Promise<string> {
+  if (!login_) throw new Error('not logged in');
+  return login_.sid;
+}
+
+// Login: +91 number, name, language. No OTP (plan/01). A number that finished the first run goes straight in.
+export async function logIn(phone: string, name: string, lang: Lang) {
+  const f = new FormData();
+  f.append('phone', phone);
+  f.append('name', name);
+  f.append('lang', lang);
+  const r = await fetch(`${BASE}/api/login`, { method: 'POST', body: f });
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error ?? `/api/login ${r.status}`);
+  // A known mother keeps the name Sakhi has for her; a new one, the name she typed.
+  await setLogin({ sid: j.sid, name: j.name ?? name, day: j.day, lang: j.lang, ready: j.known });
+}
+
+// Back from the first question to Login (a wrong number): nothing was saved on the server yet.
+export const logOut = () => setLogin(null);
+
+// The first run's answers (plan/05 /api/profile). Skipped questions (*) go as null.
+export type FirstRun = {
+  days: number;
+  birth: 'normal' | 'operation';
+  first_baby: boolean;
+  problems: ('bp' | 'low_blood' | 'sugar')[] | null;
+  baby_sex: 'girl' | 'boy' | null;
+  baby_name: string | null;
+  birth_kg: number | null;
+  feeding: 'breast_only' | 'formula_too';
+  pincode: string | null; // where she lives: her nearest government centres (UP for now)
+  village: string | null;
+  asha: 'yes' | 'no' | 'unknown'; // does an ASHA visit her? Sakhi never promises to tell one she doesn't have
+  asha_name: string | null;
+  asha_phone: string | null; // +91…
+  consent: { remember: boolean; danger_to_asha: boolean; mood_to_asha: boolean };
+};
+
+export async function saveFirstRun(a: FirstRun, lang: Lang) {
+  const l = login_;
+  if (!l) throw new Error('not logged in');
+  const r = await fetch(`${BASE}/api/profile`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...a, sid: l.sid, name: l.name, lang }),
   });
-  return sidCache;
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error ?? `/api/profile ${r.status}`);
+  await setLogin({ ...l, lang, day: a.days, ready: true });
 }
 
 export type Reply = {
@@ -58,8 +135,35 @@ export type Me = {
   moods?: number[];
   next_visit?: number | null;
   mood_due?: boolean;
+  ready?: boolean;
+  baby?: { name: string | null; sex: 'girl' | 'boy' | null; born: string; birth_kg: number | null } | null;
   tip?: { id: string; say: string; say_hi: string; source: string; url: string };
+  asha?: { has: 'yes' | 'no' | 'unknown'; name: string | null; phone: string | null } | null;
+  near?: Near | null;
 };
+
+// Her nearest sub-centre, PHC and CHC or government hospital (GET /api/nearby). places: null outside UP.
+// The list is OpenStreetMap's: every screen that shows it shows `credit`.
+export type Place = {
+  group: 'sub' | 'phc' | 'hospital';
+  kind: 'sub' | 'phc' | 'chc' | 'hospital';
+  name: string;
+  district: string | null;
+  km: number;
+  lat: number;
+  lon: number;
+};
+export type Near = { pincode: string; approx: boolean; places: Place[]; credit: string };
+
+export async function nearby(pincode: string): Promise<Near | null> {
+  const r = await fetch(`${BASE}/api/nearby?pincode=${encodeURIComponent(pincode)}`);
+  if (!r.ok) throw new Error(`/api/nearby ${r.status}`);
+  const j = await r.json();
+  return j.places ? j : null;
+}
+
+// Directions to a centre in the phone's maps app (the centre's position only, nothing about her).
+export const mapsUrl = (p: Place) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
 
 export async function me(): Promise<Me> {
   const r = await fetch(`${BASE}/api/me?sid=${encodeURIComponent(await sid())}`);
@@ -99,10 +203,11 @@ export async function hello(): Promise<Reply> {
   return post<Reply>('/api/hello', f);
 }
 
-export async function say(text: string): Promise<Reply> {
+export async function say(text: string, lang?: 'hinglish' | 'hi'): Promise<Reply> {
   const f = new FormData();
   f.append('sid', await sid());
   f.append('text', text);
+  if (lang) f.append('lang', lang); // the Baby screen's danger signs answer in the language she is reading
   return post<Reply>('/api/say', f);
 }
 
@@ -117,4 +222,57 @@ export async function turn(uri: string) {
     f.append('audio', { uri, name: 'speech.m4a', type: 'audio/m4a' } as unknown as Blob);
   }
   return post<Reply>('/api/turn', f);
+}
+
+// ---- Baby: vaccine visits (plan/05 /api/baby). She marks a visit, never a single vaccine. ----
+export type VaccineStatus = 'given' | 'check' | null; // check = some missed or not sure: the ASHA reads the card
+export type Visit = {
+  day: number;
+  when: string;
+  when_hi: string;
+  names: string;
+  looks: string;
+  looks_hi: string;
+  source: string;
+  url: string;
+  status: VaccineStatus;
+};
+export type BabyInfo = { day: number | null; visits: Visit[] };
+
+export async function getBaby(): Promise<BabyInfo> {
+  const r = await fetch(`${BASE}/api/baby?sid=${encodeURIComponent(await sid())}`);
+  if (!r.ok) throw new Error(`/api/baby ${r.status}`);
+  return r.json();
+}
+
+export async function markVaccine(stop: number, status: VaccineStatus): Promise<BabyInfo> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('stop', String(stop));
+  f.append('status', status ?? '');
+  const r = await fetch(`${BASE}/api/baby/vaccine`, { method: 'POST', body: f });
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error ?? `/api/baby/vaccine ${r.status}`);
+  return j;
+}
+
+// ---- Safar: her 42 days and what has happened so far (GET /api/timeline), newest first ----
+export type TimelineItem = { at: string; day: number | null } & (
+  | { kind: 'question'; topic: string | null; topic_hi: string | null }
+  | { kind: 'mood'; level: 'ok' | 'mid' | 'high' }
+  | { kind: 'alert'; alert: 'mother' | 'baby' | 'sos'; done: boolean }
+  | { kind: 'vaccine'; status: 'given' | 'check'; when: string; when_hi: string }
+);
+export type Timeline = {
+  day: number | null;
+  visit_days: number[];
+  items: TimelineItem[];
+  vaccines: { day: number; when: string; when_hi: string; status: VaccineStatus }[];
+  mood_due_in: number | null; // days until her next mood check; null until she has told Sakhi her days
+};
+
+export async function timeline(): Promise<Timeline> {
+  const r = await fetch(`${BASE}/api/timeline?sid=${encodeURIComponent(await sid())}`);
+  if (!r.ok) throw new Error(`/api/timeline ${r.status}`);
+  return r.json();
 }

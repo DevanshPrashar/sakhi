@@ -8,22 +8,39 @@ import {
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { restore, usePhase } from '../api';
 import { c } from '../theme';
 
 export default function Layout() {
   const [loaded] = useFonts({ Mukta_400Regular, Mukta_500Medium, Mukta_600SemiBold, Mukta_700Bold });
   const { width, height } = useWindowDimensions();
-  if (!loaded) return null; // splash stays up until Mukta is ready, so text never jumps fonts
+  const phase = usePhase();
+  useEffect(() => {
+    restore();
+  }, []);
+  // The splash stays up until Mukta is ready (so text never jumps fonts) and we know who is signed in.
+  if (!loaded || phase === 'loading') return null;
 
   // Screen changes use the platform's own transition (animate-expo: never rebuilt in JS).
   // Every screen is declared (Expo Router 58 hides undeclared ones once any is declared).
+  // The guards show each phase only its own screens: Login, then the first run, then the app. When the phase
+  // changes (she logs in, finishes the first run) the router moves to the first screen she may see.
   // The voice screen fades in: it is a mode the mother enters, not a page deeper in the app.
   const app = (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="talk" options={{ animation: 'fade' }} />
-      <Stack.Screen name="madad" />
+      <Stack.Protected guard={phase === 'in'}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="talk" options={{ animation: 'fade' }} />
+        <Stack.Screen name="madad" />
+      </Stack.Protected>
+      <Stack.Protected guard={phase === 'out'}>
+        <Stack.Screen name="login" />
+      </Stack.Protected>
+      <Stack.Protected guard={phase === 'firstrun'}>
+        <Stack.Screen name="first-run" />
+      </Stack.Protected>
     </Stack>
   );
 

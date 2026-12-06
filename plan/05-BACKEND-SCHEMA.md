@@ -44,6 +44,7 @@ Added with `CREATE TABLE IF NOT EXISTS`, the same as today.
 | Table | Columns | For |
 |---|---|---|
 | `babies` (**T1**, see above) | `sid PK` (the mother's sid), `name`, `sex`, `born` (ISO date), `birth_kg` | Onboarding, Baby screen |
+| `vaccines` (built) | `sid`, `stop` (the visit's day: 0, 42, 70, 98), `status` (`given` / `check`), `at`; PK (`sid`, `stop`) | Baby screen marks; `check` → "Teeka card dekhein" on the ASHA's mother row. The schedule and plain-words text are in `app/vaccines.json` |
 | `logs` | `id PK`, `sid`, `at`, `kind` (`feed` / `nappy` / `ifa`), `n` | Feed and nappy counters, "Aaj ke kaam" |
 | `visits` | `id PK`, `sid`, `at`, `day`, `checks` (JSON text), `baby_kg`, `note` | ASHA visit checklist; `note` feeds the next call's opener |
 | `family` | `id PK`, `sid`, `name`, `relation`, `phone`, `on_danger` (0/1), `sakhi_may_call` (0/1) | Madad · parivaar (T2), danger and saas calls (T3) |
@@ -107,9 +108,10 @@ The raw `sid` stays (it's what "Call karo" sends). Screens show only the masked 
 | T1 | POST | `/api/profile` | `{sid, answers, consent}` → saves `mothers.profile` + `babies`; also sets `delivered` from the delivery date |
 | T1 | GET | `/api/me` (extend) | + `next_visit`, `visit_days`, `mood_due`, `tip` (a card id) |
 | T1 | GET | `/api/history?sid=` | Saved answers: `[{at, day, said, card, say, source}]` |
-| T1 | GET | `/api/timeline?sid=` | One list of turns, moods, alerts (+ visits) for the mother or the ASHA |
+| T1 | GET | `/api/timeline?sid=` | **Built (mother side):** `{day, visit_days, items: [{at, day, kind: question / mood / alert / vaccine, …}]}`, newest first, 30 at most; leaves out `mind` alerts and `mood` alerts (the mood item says it). Also `vaccines` (every visit with her mark: the app picks the next by her day) and `mood_due_in` (days to her next mood check, the same rule as the opener's offer; null until she has told Sakhi her days). The ASHA's Maa ki kahani still to come |
 | T1 | GET | `/api/asha` (extend) | + `today: [{sid, name, day, why}]` visits due, + `week` counts |
-| T2 | GET / POST | `/api/baby` | Baby profile + vaccine timeline worked out from `born` |
+| T2 | GET | `/api/baby?sid=` | **Built:** `{day, visits: [{day, when, when_hi, names, looks, looks_hi, source, url, status}]}`. Baby profile still to come |
+| T2 | POST | `/api/baby/vaccine` | **Built:** `{sid, stop, status}`, status `given` / `check` / empty (undo) → the same shape as GET |
 | T2 | POST | `/api/log` | `{sid, kind, n}` feed / nappy / ifa |
 | T2 | POST | `/api/visits` | `{sid, day, checks, baby_kg, note}`; also closes that mother's open alerts |
 | T2 | GET / POST | `/api/family` | Family contacts and their switches |

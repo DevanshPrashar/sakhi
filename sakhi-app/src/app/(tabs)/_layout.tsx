@@ -19,7 +19,7 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
     <SafeAreaView edges={['bottom']} style={s.bar} accessibilityRole="tablist">
       {TABS.map((tab) => {
         const on = tab.name === current;
-        const route = state.routes.find((r) => r.name === tab.name); // ponytail: Baby and Safar are not built yet
+        const route = state.routes.find((r) => r.name === tab.name);
         const exists = !!route;
         return (
           <Pressable
@@ -40,12 +40,14 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 
 export default function TabsLayout() {
   return (
-    // Expo Router 58 shows only declared screens. Add Baby and Safar here when their files exist.
+    // Expo Router 58 shows only the screens declared here.
     <Tabs
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}
     >
       <Tabs.Screen name="index" />
+      <Tabs.Screen name="baby" />
+      <Tabs.Screen name="safar" />
       <Tabs.Screen name="sawaal" />
     </Tabs>
   );

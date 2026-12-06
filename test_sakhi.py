@@ -9,6 +9,8 @@ os.environ["CARTESIA_API_KEY"] = ""
 os.environ["SAKHI_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ["DEMO_SEED"] = "0"
 
+from pydantic import ValidationError  # noqa: E402
+
 from app import db, main, mood, safety  # noqa: E402
 
 # Routing words that must not be mistaken for each other.
@@ -153,6 +155,31 @@ main.brain.ask_json = lambda system, user: {"name": "kavita", "days": 4}
 assert "Kavita" in main.respond("new2", "Kavita, chaar din")["say"] and main.db.mother("new2")
 assert not main.respond("new2", "Who are you?")["say"].endswith(main.ASK_AGAIN)      # known: no re-ask
 
+# Her name once is enough: Sakhi asks only for what's missing, reads a bare "Bees." as the days she just asked for,
+# and never takes her own name, misheard ("Saki?"), as the mother's. (A real conversation that went wrong.)
+def intake(system, user):
+    if "asked a new mother" not in system:
+        return {"in_scope": True, "say": "Haan, gungune paani se naha sakti ho."} if "in_scope" in system \
+            else {"danger": False, "intent": "other"}
+    said = user.split("She said: ")[-1]
+    if said == "Saki?":
+        return {"name": "saki", "days": None}                                           # the model's mistake
+    if said.startswith("Mera naam"):
+        return {"name": "lakshmi", "days": None}
+    if said == "Bees." and 'Sakhi asked: "How many days' in user:
+        return {"name": None, "days": 20}
+    return {"name": None, "days": None}
+main.brain.ask_json = intake
+assert main.opener("lr")["say"] == main.ASK_ABOUT_HER
+assert main.respond("lr", "Saki?")["say"].endswith(main.ASK_AGAIN) and not main.session("lr").get("name")
+assert main.respond("lr", "Mera naam hai Lakshmi Rani.")["say"] == "Shukriya Lakshmi. Delivery ko kitne din hue?"
+r = main.respond("lr", "Kya main naha sakti hoon?")
+assert r["kind"] == "general" and r["say"].endswith("Lakshmi, delivery ko kitne din hue?") and "naam" not in r["say"]
+assert main.opener("lr")["say"] == "Namaste Lakshmi, delivery ko kitne din hue?"          # she reopens the talk screen
+assert "Lakshmi" in main.respond("lr", "Bees.")["say"]
+assert db.mother("lr")["name"] == "Lakshmi" and db.mother("lr")["day"] == 20
+main.forget("lr")
+
 # Mere sawaal: her answered questions, newest first, sourced, a card asked twice shown once; no greetings or intros.
 papaya = lambda system, user: {"danger": False, "intent": "card", "card": "papaya"}
 general = lambda system, user: ({"in_scope": True, "say": "Haan, teeka samay pe lagwao."}
@@ -212,6 +239,160 @@ assert main.respond("fu", "papita kha sakti hoon?")["kind"] == "card"
 assert main.respond("fu", "aur kitna?")["kind"] == "general"                          # same card twice: answer instead
 main.respond("dz", "mujhe bahut khoon aa raha hai")                                   # danger is caught in code on her
 assert main.respond("dz", "aur kya karun?")["kind"] != "danger"                       # words; an old danger doesn't repeat
+
+# Vaccines: every visit is told in plain words in both languages and sourced; she marks a visit, not a vaccine.
+assert [v["day"] for v in main.VACCINES] == sorted(v["day"] for v in main.VACCINES)
+assert all(v["when"] and v["when_hi"] and v["names"] and v["looks"] and v["looks_hi"] and v["url"].startswith("https://")
+           for v in main.VACCINES)
+assert all(v["status"] is None for v in main.get_baby("vac")["visits"])
+assert main.mark_vaccine("vac", 0, "given")["visits"][0]["status"] == "given"
+assert main.mark_vaccine("vac", 42, "maybe") == {"error": "unknown visit or status"}
+assert main.mark_vaccine("vac", 5, "given") == {"error": "unknown visit or status"}       # not a visit day
+assert main.mark_vaccine("vac", 0, "")["visits"][0]["status"] is None                    # undo a mistaken tap
+# "Kuch reh gaya / pata nahi" reaches the ASHA as a card to check, on that mother's row (not as an alarm).
+main.brain.ask_json = lambda system, user: {"name": "sita", "days": 45}
+main.handle("vac", "Sita, 45 din")
+main.mark_vaccine("vac", 42, "check")
+row = next(m for m in main.asha()["mothers"] if m["sid"] == "vac")
+assert row["teeka_check"] == ["6 hafte"] and row["open"] == 0 and main.get_baby("vac")["day"] == 45
+main.forget("vac")
+assert db.vaccines("vac") == {}
+
+# Safar's timeline: newest first, a topic asked twice once, mood as a level, her day on each item;
+# thoughts of self-harm never appear on it (a shared phone), and a mood alert is not shown twice.
+db.add_mother("saf", "Gita", 12)
+db.add_turn("saf", "papita?", "card", "papaya", "Pakka papita theek hai.")
+db.add_turn("saf", "papita sahi?", "card", "papaya", "Pakka papita theek hai.")
+db.add_turn("saf", "hello", "hello", None, "Namaste")                                 # not a question
+db.add_mood("saf", 6)
+db.add_mood("saf", 14)
+db.add_alert("saf", "mood", "", "Mood check score 14", "mood check")
+db.add_alert("saf", "mind", "jeena nahi chahti", "Thoughts of self-harm", "code")
+db.add_alert("saf", "baby", "baby sust hai", "Danger sign (baby)", "code")
+main.mark_vaccine("saf", 0, "given")
+tl = main.timeline("saf")
+kinds = [i["kind"] for i in tl["items"]]
+assert tl["day"] == 12 and tl["visit_days"] == [3, 7, 14, 21, 28, 42]
+assert kinds.count("question") == 1 and kinds.count("mood") == 2 and kinds.count("vaccine") == 1, kinds
+assert [i["alert"] for i in tl["items"] if i["kind"] == "alert"] == ["baby"]          # no "mind", no "mood" alert
+assert sorted(i["level"] for i in tl["items"] if i["kind"] == "mood") == ["high", "ok"]
+assert [i["at"] for i in tl["items"]] == sorted((i["at"] for i in tl["items"]), reverse=True)
+assert all(i["day"] == 12 for i in tl["items"])                                    # all happened today, her day 12
+assert [v["day"] for v in tl["vaccines"]] == [0, 42, 70, 98, 270, 480] and tl["vaccines"][0]["status"] == "given"
+assert tl["mood_due_in"] == 3                                                         # checked today, day 12: every 3 days
+nobody = main.timeline("nobody")
+assert nobody["day"] is None and nobody["items"] == [] and nobody["mood_due_in"] is None
+
+# The mood check comes on day 3, every 3 days to day 42, weekly to ~3 months, then every 2 weeks: it never stops.
+for days, scores, due in ((1, [], 2), (10, [], 0), (60, [], 0), (10, [5], 3), (60, [5], 7), (120, [5], 14)):
+    db.forget("due")
+    db.add_mother("due", "Usha", days)
+    for sc in scores:
+        db.add_mood("due", sc)
+    assert main.mood_due_in(db.mother("due"), "due") == due, (days, scores)
+    assert main.mood_due("due", days) == (due == 0), (days, scores)                   # Ghar and Safar agree
+db.forget("due")
+main.forget("saf")
+
+# Login: her number is her id (the one a phone call uses). No OTP; only +91 mobile numbers.
+assert main.login("98765 43210", "Priya").status_code == 400                       # no +91
+assert main.login("+915876543210", "Priya").status_code == 400                     # mobiles start 6-9
+new = main.login("+91 98765-43210", "Priya", "hi")
+assert new == {"sid": "tel:+919876543210", "known": False, "name": "Priya", "day": None, "lang": "hi"}
+db.add_mother("tel:+919811111111", "Sunita", 12)                                    # known only from a phone call
+assert main.login("+919811111111", "Someone")["name"] == "Sunita" and not main.login("+919811111111")["known"]
+
+# The first run saves her name, delivery date, profile and baby; remembering and danger-to-ASHA are required.
+def first_run(**kw):
+    a = dict(sid="tel:+919876543210", name="Priya", lang="hinglish", days=10, birth="operation", first_baby=True,
+             problems=["low_blood"], baby_sex="girl", baby_name="Pari", birth_kg=2.4, feeding="breast_only",
+             consent={"remember": True, "danger_to_asha": True, "mood_to_asha": False})
+    a.update(kw)
+    return main.save_profile(main.FirstRun(**a))
+assert first_run(consent={"remember": True, "danger_to_asha": False, "mood_to_asha": True}).status_code == 400
+assert db.mother("tel:+919876543210") is None                                       # nothing saved on a refusal
+saved = first_run()
+assert saved["ok"] and saved["ready"] and saved["name"] == "Priya" and saved["day"] == 10
+assert saved["baby"] == {"name": "Pari", "sex": "girl", "born": db.mother("tel:+919876543210")["delivered"], "birth_kg": 2.4}
+assert main.login("+919876543210", "anyone")["known"] is True
+assert db.profile("tel:+919876543210")["consent"]["at"]
+first_run(sid="tel:+919822222222", name="प्रिया", problems=None, baby_sex=None, baby_name=None, birth_kg=None)
+assert db.mother("tel:+919822222222")["name"] == "प्रिया" and db.profile("tel:+919822222222")["problems"] is None
+
+# What she told the first run reaches the prompts that write words, and only them.
+story = main.her_story("tel:+919876543210")
+for bit in ("operation", "first baby", "low blood", "only her own milk", "a girl named Pari", "2.4 kg"):
+    assert bit in story, bit
+assert main.her_story("nobody") == "" and "About her" not in main.GENERAL.format(name="x", day=1, script="", about="", ask="")
+seen = []
+main.brain.ask_json = lambda system, user: (seen.append(system) or {"in_scope": True, "say": "Aaram karo."}) \
+    if "in_scope" in system else {"danger": False, "intent": "other"}
+assert main.handle("tel:+919876543210", "Kab naha sakti hoon?")["kind"] == "general"
+assert "operation" in seen[-1] and "Pari" in seen[-1]
+r = main.respond("tel:+919876543210", "Kab naha sakti hoon?")                      # after the first run: no re-ask
+assert not r["say"].endswith(main.ASK_AGAIN) and main.opener("tel:+919876543210")["say"].startswith("Namaste Priya")
+# A danger sign is still caught on her words, whatever her profile says.
+assert main.handle("tel:+919876543210", "mujhe bahut khoon aa raha hai")["kind"] == "danger"
+
+# Mood sharing off: a high score is saved but alerts no one. Danger and self-harm alerts go regardless.
+main.brain.ask_json = lambda system, user: {"score": 0 if mood.QUESTIONS[mood.SELF_HARM][0] in user else 3}
+s = main.session("tel:+919876543210")
+main.start_mood(s)
+alerts_before = len(db.alerts_for("tel:+919876543210"))
+for _ in mood.QUESTIONS:
+    r = main.mood_step("tel:+919876543210", s, "haan")
+assert r["score"] >= 13 and db.moods("tel:+919876543210")[-1]["score"] == r["score"]
+assert [a["kind"] for a in db.alerts_for("tel:+919876543210")[alerts_before:]] == []       # mood not shared
+assert main.mood_shared("tel:+919822222222") is False and main.mood_shared("nobody") is True  # callers: as before
+
+# A phone call that asks her days again keeps her profile; "Sab mita do" deletes the profile and the baby too.
+db.add_mother("tel:+919876543210", "Priya", 11)
+assert db.profile("tel:+919876543210")["birth"] == "operation" and db.mother("tel:+919876543210")["day"] == 11
+for sid in ("tel:+919876543210", "tel:+919822222222", "tel:+919811111111"):
+    main.forget(sid)
+assert db.baby("tel:+919876543210") is None and db.profile("tel:+919876543210") is None
+
+# Her nearest government centres from her pincode (UP only): a sub-centre, a PHC, and a CHC or hospital.
+near = main.places.near("261001")                                                      # Sitapur
+assert [p["group"] for p in near["places"]] == ["sub", "phc", "hospital"] and not near["approx"]
+assert all(p["name"] and p["km"] >= 1 for p in near["places"]) and near["credit"].startswith("©")
+assert main.places.near("261999")["approx"]                                             # unlisted: its postal district
+for outside in ("110001", "400001", "248001", "abc", ""):                               # Delhi, Mumbai, Dehradun
+    assert main.places.near(outside) is None, outside
+assert main.nearby("110001") == {"pincode": "110001", "places": None}
+assert not any(f["name"] in ("CHC", "PHC") for f in main.places.FACILITIES)              # a bare "CHC" says nothing
+hospital = lambda pin: main.places.near(pin)["places"][2]["name"]                        # noqa: E731
+assert "Male" not in hospital("261001")                       # Sitapur: not the men's district hospital 1 km away
+assert hospital("271801") == "District Women Hospital Bahraich"                          # the women's one, when known
+assert hospital("209601").startswith("District Hospital,( Dr Ram Manohar Lohiya Female")  # "Female" is not "Male"
+assert hospital("282001") == "District Male Hospital"         # Agra: no women's hospital in the data; 1 km beats 16
+
+# Her place and her ASHA from the first run. Sakhi never promises to tell an ASHA she doesn't have.
+try:
+    first_run(sid="tel:+919833333333", pincode="12345")
+    raise AssertionError("a bad pincode was saved")
+except ValidationError:
+    pass
+first_run(sid="tel:+919833333333", pincode="261001", village="Lauli", asha="no", asha_name="ignored")
+p = db.profile("tel:+919833333333")
+assert p["place"] == {"pincode": "261001", "village": "Lauli"} and p["asha"] == {"has": "no", "name": None, "phone": None}
+assert main.me("tel:+919833333333")["near"]["places"][2]["group"] == "hospital"
+r = main.handle("tel:+919833333333", "mujhe bahut khoon aa raha hai")
+assert r["kind"] == "danger" and "ASHA" not in r["say"] and "Sabse paas sarkari aspataal" in r["say"]
+assert ["asha", "ASHA didi"] not in r["call"] and r["near"]["group"] == "hospital"
+r = main.handle("tel:+919833333333", "baby doodh nahi pee raha")
+assert r["kind"] == "danger" and "ASHA" not in r["say"]
+assert "ASHA" not in main.handle("tel:+919833333333", "jeena nahi chahti")["say"]           # self-harm help too
+assert "ASHA" not in main.opener("tel:+919833333333")["say"]                                # "...108 ko zaroor bulao"
+assert "ASHA" not in main.mood.result(20, tell_asha=False)[0] and main.mood.result(20, tell_asha=False)[1]
+assert "आशा" not in main.mood.result(20, hi=True, tell_asha=False)[0]
+first_run(sid="tel:+919844444444", pincode="261001", asha="yes", asha_name="Sunita", asha_phone="+919812345678")
+assert db.profile("tel:+919844444444")["asha"] == {"has": "yes", "name": "Sunita", "phone": "+919812345678"}
+r = main.handle("tel:+919844444444", "mujhe bahut khoon aa raha hai")
+assert "ASHA didi" in r["say"] and ["asha", "ASHA didi"] in r["call"]
+assert main.has_asha("never-did-first-run")                                                 # phone callers: as before
+for sid in ("tel:+919833333333", "tel:+919844444444"):
+    main.forget(sid)
 
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check})

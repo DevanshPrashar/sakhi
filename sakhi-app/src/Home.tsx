@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   css,
   ReduceMotion,
@@ -10,9 +10,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
-import { me as loadMe, type Me } from './api';
+import { logOut, me as loadMe, type Me } from './api';
 import { c, f } from './theme';
-import { buzz, CSS_EASE_OUT, EASE_OUT, Icon, PressScale, setLang, useLang } from './ui';
+import { addToday, age, buzz, CSS_EASE_OUT, EASE_OUT, Icon, monthOfLife, PressScale, setLang, useLang, useToday, type Lang } from './ui';
 
 // Everything about her comes from the server (/api/me): her name and day, the next ASHA visit, whether a mood check
 // is due, and the tip (a sourced card). Iron and feeds are ticked on the phone only, until Tier 2 stores them.
@@ -21,13 +21,13 @@ const T = {
   hinglish: {
     hello: (n?: string) => (n ? `Namaste ${n}` : 'Namaste'),
     sub: 'Sakhi aapke saath hai',
-    days: '/ 42 din',
-    weeks: 'hafte',
     welcome: 'Sakhi ko apna naam aur din batao',
     welcomeSub: 'Ek baar batao, phir Sakhi har baar yaad rakhegi.',
     offline: 'Sakhi ke server se jud nahi pa rahe.',
     retry: 'Phir se',
     visit: 'Agli ASHA visit',
+    hospital: 'Sabse paas sarkari aspataal',
+    km: (n: number) => `lagbhag ${n} km`,
     visitWhen: (d: number, inN: number) => (inN === 0 ? `Aaj · din ${d}` : `Din ${d} · ${inN} din baad`),
     mood: 'Haal-check',
     moodDue: 'Aaj · 10 sawaal',
@@ -45,17 +45,21 @@ const T = {
     lang: 'हिं',
     langLabel: 'Hindi mein dekho',
     sos: 'Madad, emergency',
+    out: 'Log out karo',
+    outQ: 'Is phone se log out karein? Aapki baatein Sakhi ke paas rahengi, number daal kar wapas aa sakti ho.',
+    outYes: 'Haan, log out',
+    outNo: 'Nahi',
   },
   hi: {
     hello: (n?: string) => (n ? `नमस्ते ${n}` : 'नमस्ते'),
     sub: 'सखी आपके साथ है',
-    days: '/ 42 दिन',
-    weeks: 'हफ़्ते',
     welcome: 'सखी को अपना नाम और दिन बताओ',
     welcomeSub: 'एक बार बताओ, फिर सखी हर बार याद रखेगी।',
     offline: 'सखी के सर्वर से जुड़ नहीं पा रहे।',
     retry: 'फिर से',
     visit: 'अगली आशा विज़िट',
+    hospital: 'सबसे पास सरकारी अस्पताल',
+    km: (n: number) => `लगभग ${n} किमी`,
     visitWhen: (d: number, inN: number) => (inN === 0 ? `आज · दिन ${d}` : `दिन ${d} · ${inN} दिन बाद`),
     mood: 'हाल-चेक',
     moodDue: 'आज · 10 सवाल',
@@ -73,8 +77,25 @@ const T = {
     lang: 'Hi',
     langLabel: 'Hinglish mein dekho',
     sos: 'मदद, इमरजेंसी',
+    out: 'लॉग आउट करो',
+    outQ: 'इस फ़ोन से लॉग आउट करें? आपकी बातें सखी के पास रहेंगी, नंबर डाल कर वापस आ सकती हो।',
+    outYes: 'हाँ, लॉग आउट',
+    outNo: 'नहीं',
   },
 };
+
+// Her initial on Ghar logs this phone out, after asking (a stray tap must not). Nothing on the server is deleted:
+// her number brings her straight back. React Native's Alert does nothing on the web, so the browser's own confirm.
+function askLogOut(t: (typeof T)['hi']) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(t.outQ)) logOut();
+    return;
+  }
+  Alert.alert(t.out, t.outQ, [
+    { text: t.outNo, style: 'cancel' },
+    { text: t.outYes, style: 'destructive', onPress: () => logOut() },
+  ]);
+}
 
 // ---- Motion (animate-expo): short durations, reduced motion respected everywhere ----
 
@@ -86,7 +107,7 @@ export type Go = 'talk' | 'call' | 'sos' | 'mood' | 'baby' | 'safar' | 'sawaal';
 export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   const lang = useLang();
   const [iron, setIron] = useState(false);
-  const [feeds, setFeeds] = useState(0);
+  const { feeds } = useToday(); // shared with Baby's counter
   const t = T[lang];
   const hi = lang === 'hi';
   const [m, setMe] = useState<Me | null>(null); // null: loading; {} (no name): she hasn't told Sakhi yet
@@ -104,6 +125,8 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   useFocusEffect(load);
 
   const known = !!m?.name;
+  const noAsha = !!m?.asha && m.asha.has !== 'yes'; // she told the first run no ASHA visits her (or doesn't know)
+  const hospital = m?.near?.places.find((p) => p.group === 'hospital');
   const doneCount = Number(iron) + Number(feeds >= 8) + Number(known && !m?.mood_due);
 
   const toggleIron = () => {
@@ -112,7 +135,7 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   };
   const addFeed = () => {
     buzz(feeds + 1 === 8 ? 'tick' : 'step'); // the feed that completes the task feels like a tick
-    setFeeds(feeds + 1);
+    addToday('feeds');
   };
 
   return (
@@ -120,9 +143,9 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
       <ScrollView contentContainerStyle={s.scroll}>
         {/* Header */}
         <Animated.View style={[s.header, mo.rise, delay(0)]}>
-          <View style={s.avatar}>
+          <PressScale onPress={() => askLogOut(t)} label={t.out} style={s.avatar}>
             {known ? <Text style={s.avatarText}>{m!.name!.slice(0, 1)}</Text> : <Icon name="baby" size={24} color={c.roseD} />}
-          </View>
+          </PressScale>
           <View style={s.fill}>
             <Text style={s.hello} accessibilityRole="header">{t.hello(m?.name)}</Text>
             <Text style={s.sub}>{t.sub}</Text>
@@ -147,9 +170,18 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
         {/* Where she is: day ring, next ASHA visit, mood check. Until she has told Sakhi: a welcome. */}
         {known ? (
           <Animated.View style={[s.card, s.hero, mo.rise, delay(1)]}>
-            <DayRing day={m!.day!} label={m!.day! > 42 ? t.weeks : t.days} />
+            <DayRing day={m!.day!} lang={lang} />
             <View style={[s.fill, { gap: 10 }]}>
-              {m!.next_visit != null && (
+              {/* ASHA visits only if an ASHA visits her; otherwise where her nearest government hospital is */}
+              {noAsha ? (
+                hospital && (
+                  <PressScale onPress={() => onGo('sos')} label={`${t.hospital}: ${hospital.name}`}>
+                    <Text style={s.metaLabel}>{t.hospital}</Text>
+                    <Text style={s.metaValue} numberOfLines={2}>{hospital.name}</Text>
+                    <Text style={s.metaLabel}>{t.km(hospital.km)}</Text>
+                  </PressScale>
+                )
+              ) : m!.next_visit != null && (
                 <View>
                   <Text style={s.metaLabel}>{t.visit}</Text>
                   <Text style={s.metaValue}>{t.visitWhen(m!.next_visit, m!.next_visit - m!.day!)}</Text>
@@ -240,13 +272,16 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   );
 }
 
-// The ring fills to her day once, when the screen opens: it says "you are this far".
+// The ring shows her age (days, then weeks, then months) and fills through this month of the baby's life, fresh
+// each month: no end point, because recovery goes on for months (no "/ 42"). It fills once, when Ghar opens.
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-function DayRing({ day, label }: { day: number; label: string }) {
+function DayRing({ day, lang }: { day: number; lang: Lang }) {
+  const a = age(day, lang);
+  const month = monthOfLife(day, lang);
   const r = 38;
   const len = 2 * Math.PI * r;
-  const target = (Math.min(day, 42) / 42) * len;
+  const target = ((day - month.first + 1) / 30) * len;
   const drawn = useSharedValue(0);
 
   useEffect(() => {
@@ -256,15 +291,15 @@ function DayRing({ day, label }: { day: number; label: string }) {
   const arc = useAnimatedProps(() => ({ strokeDashoffset: len - drawn.get() }));
 
   return (
-    <View style={s.ring} accessible accessibilityLabel={`${day > 42 ? Math.floor(day / 7) : day} ${label}`}>
+    <View style={s.ring} accessible accessibilityLabel={`${a.n} ${a.unit}, ${month.name}`}>
       <Svg width={92} height={92} viewBox="0 0 92 92">
         <Circle cx={46} cy={46} r={r} fill="none" stroke={c.blush} strokeWidth={10} />
         <AnimatedCircle cx={46} cy={46} r={r} fill="none" stroke={c.rose} strokeWidth={10} strokeLinecap="round"
           strokeDasharray={`${len} ${len}`} animatedProps={arc} transform="rotate(-90 46 46)" />
       </Svg>
       <View style={s.ringCenter}>
-        <Text style={s.ringNum}>{day > 42 ? Math.floor(day / 7) : day}</Text>
-        <Text style={s.ringLabel}>{label}</Text>
+        <Text style={s.ringNum}>{a.n}</Text>
+        <Text style={s.ringLabel}>{a.unit}</Text>
       </View>
     </View>
   );

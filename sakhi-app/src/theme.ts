@@ -8,11 +8,14 @@ export const c = {
   pink2: '#F8D0DE',
   pink3: '#E58AAE',
   border: '#F3D3DF',
+  switchOff: '#E8D3DB', // a switch's track when off (plan/04)
   line: '#F3DDE5',
   ink: '#2A1A20',
   muted: '#6B5560',
   red: '#C62828',
   redInk: '#8E1B1B',
+  redL: '#FDE4E2', // danger-sign chips
+  redLine: '#F5C6C6', // the danger-sign card's border
   teal: '#1F7A6D',
   tealL: '#E3F2EF',
   tealInk: '#155A50',

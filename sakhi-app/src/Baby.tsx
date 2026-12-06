@@ -1,0 +1,443 @@
+import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import Animated, { css, useReducedMotion } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { getBaby, markVaccine, say, voiceUrl, type BabyInfo, type Reply, type VaccineStatus, type Visit } from './api';
+import { c, f } from './theme';
+import { addToday, age, buzz, CSS_EASE_OUT, Icon, later, PressScale, useLang, useToday } from './ui';
+
+// ponytail: the baby's name, sex and birth weight come with onboarding (plan/05 `babies`); until then she is "Baby".
+// The baby was born on the mother's day 0, so her age is the mother's day since delivery.
+
+// One tap sends her words to the server as if she had said them: safety.py decides, raises the ASHA alert
+// and sends back the help text. This screen writes no advice of its own (CLAUDE.md).
+const SIGNS = [
+  { label: ['Doodh nahi pee raha', 'दूध नहीं पी रहा'], said: 'baby doodh nahi pee raha' },
+  { label: ['Saans tez', 'साँस तेज़'], said: 'baby ki saans tez chal rahi hai' },
+  { label: ['Bahut peela', 'बहुत पीला'], said: 'baby bahut peela ho gaya hai' },
+  { label: ['Bukhaar ya thanda', 'बुखार या ठंडा'], said: 'baby ko tez bukhaar hai ya thanda pad gaya' },
+  { label: ['Sust, hil nahi raha', 'सुस्त, हिल नहीं रहा'], said: 'baby sust hai, hil nahi raha' },
+];
+
+const T = {
+  hinglish: {
+    title: 'Baby',
+    sub: (day: number) => `Umar: ${age(day, 'hinglish').n} ${age(day, 'hinglish').unit}`,
+    noDay: 'Sakhi ko batao delivery ko kitne din hue, phir teeke ki taarikh yahan dikhegi.',
+    tell: 'Sakhi ko batao',
+    feeds: 'Aaj doodh',
+    feedGoal: '/ 8–12 baar',
+    feedAdd: 'Abhi pilaya',
+    nappies: 'Geele nappy',
+    nappyGoal: '/ 6+',
+    nappyAdd: 'Ek aur',
+    vaccines: 'Teeke',
+    card: 'Sarkari teeka card ke hisaab se',
+    done: 'lag gaye',
+    today: 'aaj',
+    inDays: (n: number) => later(n, 'hinglish'),
+    asked: 'Kya baby ko ye sab laga?',
+    allGiven: 'Haan, sab lag gaye',
+    someLeft: 'Kuch reh gaya / pata nahi',
+    ashaWill: 'ASHA didi card dekhengi',
+    showCard: 'Apna teeka card ASHA didi ko dikhao. Wo dekh kar batayengi kaunsa baaki hai.',
+    change: 'Badlo',
+    loadFail: 'Teeke abhi nahi dikh rahe. Server se jud nahi pa rahe.',
+    retry: 'Phir se try karo',
+    saveFail: 'Save nahi hua, phir se dabao.',
+    signs: 'Baby mein inme se kuch hai?',
+    signsSub: 'Kuch bhi ho toh dabao, Sakhi turant madad bulayegi',
+    asking: 'Sakhi madad bula rahi hai…',
+    offline: 'Sakhi se jud nahi pa rahe. Abhi 108 pe call karo.',
+    call: 'Call karo',
+    ok: 'Baby theek hai, band karo',
+  },
+  hi: {
+    title: 'बच्चा',
+    sub: (day: number) => `उम्र: ${age(day, 'hi').n} ${age(day, 'hi').unit}`,
+    noDay: 'सखी को बताओ डिलीवरी को कितने दिन हुए, फिर टीके की तारीख़ यहाँ दिखेगी।',
+    tell: 'सखी को बताओ',
+    feeds: 'आज दूध',
+    feedGoal: '/ 8–12 बार',
+    feedAdd: 'अभी पिलाया',
+    nappies: 'गीले नैपी',
+    nappyGoal: '/ 6+',
+    nappyAdd: 'एक और',
+    vaccines: 'टीके',
+    card: 'सरकारी टीका कार्ड के हिसाब से',
+    done: 'लग गए',
+    today: 'आज',
+    inDays: (n: number) => later(n, 'hi'),
+    asked: 'क्या बच्चे को ये सब लगा?',
+    allGiven: 'हाँ, सब लग गए',
+    someLeft: 'कुछ रह गया / पता नहीं',
+    ashaWill: 'आशा दीदी कार्ड देखेंगी',
+    showCard: 'अपना टीका कार्ड आशा दीदी को दिखाओ। वो देख कर बताएँगी कौन सा बाकी है।',
+    change: 'बदलो',
+    loadFail: 'टीके अभी नहीं दिख रहे। सर्वर से जुड़ नहीं पा रहे।',
+    retry: 'फिर से कोशिश करो',
+    saveFail: 'सेव नहीं हुआ, फिर से दबाओ।',
+    signs: 'बच्चे में इनमें से कुछ है?',
+    signsSub: 'कुछ भी हो तो दबाओ, सखी तुरंत मदद बुलाएगी',
+    asking: 'सखी मदद बुला रही है…',
+    offline: 'सखी से जुड़ नहीं पा रहे। अभी 108 पे कॉल करो।',
+    call: 'कॉल करो',
+    ok: 'बच्चा ठीक है, बंद करो',
+  },
+};
+
+// Only numbers the phone can dial; "asha" has no number in the demo (Talk does the same).
+const telFor: Record<string, string> = { '108': '108', '14416': '14416', '112': '112' };
+const OFFLINE_CALLS: Record<'hinglish' | 'hi', [string, string][]> = {
+  hinglish: [['108', 'Ambulance 108']],
+  hi: [['108', 'एम्बुलेंस 108']],
+};
+
+type Help = null | { asking: true } | { reply: Reply } | { offline: true };
+
+export default function Baby() {
+  const lang = useLang();
+  const t = T[lang];
+  const hi = lang === 'hi';
+  const L = hi ? 1 : 0;
+  const { feeds, nappies } = useToday();
+  const [help, setHelp] = useState<Help>(null);
+  const player = useAudioPlayer();
+  const still = useReducedMotion();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const rise = (i: number) => (still ? null : [mo.rise, { animationDelay: `${i * 40}ms` as const }]);
+
+  // Her vaccine visits and what she marked, from the server (the ASHA sees the same marks).
+  const [baby, setBaby] = useState<BabyInfo | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const fetchBaby = () => getBaby().then(setBaby).catch(() => setLoadFailed(true));
+  useEffect(() => {
+    fetchBaby();
+  }, []);
+  const retry = () => {
+    setLoadFailed(false);
+    fetchBaby();
+  };
+
+  // null until she has told Sakhi her days: then nothing is "due" and no date is guessed.
+  const day = baby?.day ?? null;
+
+  // Shown at once; the server's answer replaces it, and a failed save puts the old mark back.
+  const mark = (stop: number, status: VaccineStatus) => {
+    if (!baby) return;
+    const before = baby;
+    if (status === 'given') buzz('tick');
+    setSaveFailed(false);
+    setBaby({ ...baby, visits: baby.visits.map((v) => (v.day === stop ? { ...v, status } : v)) });
+    markVaccine(stop, status).then(setBaby).catch(() => {
+      setBaby(before);
+      setSaveFailed(true);
+    });
+  };
+
+  const add = (k: 'feeds' | 'nappies', goal: number) => {
+    const n = k === 'feeds' ? feeds : nappies;
+    buzz(n + 1 === goal ? 'tick' : 'step'); // the one that reaches the goal feels like a tick
+    addToday(k);
+  };
+
+  const ask = async (said: string) => {
+    setHelp({ asking: true });
+    buzz('tick');
+    try {
+      const r = await say(said, lang);
+      if (r.error || !r.say) throw new Error(r.error ?? 'empty reply');
+      setHelp({ reply: r });
+      const url = voiceUrl(r.audio);
+      if (url) {
+        await setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+        player.replace({ uri: url });
+        player.play();
+      }
+    } catch {
+      setHelp({ offline: true });
+    }
+  };
+
+  const close = () => {
+    player.pause();
+    setHelp(null);
+  };
+
+  const showHelp = !!help && !('asking' in help);
+  const helpText = help && 'reply' in help ? help.reply.say : t.offline;
+  const calls = help && 'reply' in help && help.reply.call?.length ? help.reply.call : OFFLINE_CALLS[lang];
+
+  return (
+    <SafeAreaView style={s.safe} edges={['top']}>
+      <ScrollView
+        ref={scroll}
+        contentContainerStyle={s.scroll}
+        // When help opens, bring the whole card into view, call buttons included.
+        onContentSizeChange={() => showHelp && scroll.current?.scrollToEnd({ animated: !still })}
+      >
+        {/* Who she is */}
+        <Animated.View style={[s.header, rise(0)]}>
+          <View style={s.avatar}>
+            <Icon name="baby" size={28} color={c.rose} />
+          </View>
+          <View style={s.fill}>
+            <Text style={s.h1} accessibilityRole="header">{t.title}</Text>
+            {day !== null && <Text style={s.sub}>{t.sub(day)}</Text>}
+          </View>
+        </Animated.View>
+
+        {/* Feeds and wet nappies today: the same counts as on Ghar */}
+        <Animated.View style={[s.counters, rise(1)]}>
+          <Counter label={t.feeds} n={feeds} goal={t.feedGoal} action={t.feedAdd} main onAdd={() => add('feeds', 8)} />
+          <Counter label={t.nappies} n={nappies} goal={t.nappyGoal} action={t.nappyAdd} onAdd={() => add('nappies', 6)} />
+        </Animated.View>
+
+        {/* Vaccines: she marks each visit in plain words; anything unsure goes to the ASHA, who reads the card */}
+        <Animated.View style={[s.card, s.gap10, rise(2)]}>
+          <View style={s.rowBetween}>
+            <Text style={s.h2}>{t.vaccines}</Text>
+            <Text style={s.hint}>{t.card}</Text>
+          </View>
+          {baby ? (
+            <>
+              {day === null && (
+                <View style={s.noDay}>
+                  <Text style={s.cardNote}>{t.noDay}</Text>
+                  <PressScale onPress={() => router.push('/talk')} style={[s.answer, s.answerMain]}>
+                    <Icon name="mic" size={18} color="#FFFFFF" />
+                    <Text style={s.answerText}>{t.tell}</Text>
+                  </PressScale>
+                </View>
+              )}
+              {baby.visits.map((v, i) => (
+                <VisitRow key={v.day} v={v} day={day} hi={hi} t={t} last={i === baby.visits.length - 1}
+                  next={day !== null && v === baby.visits.find((x) => x.day > day)} onMark={mark} />
+              ))}
+              {saveFailed && <Text style={s.fail}>{t.saveFail}</Text>}
+              <PressScale onPress={() => Linking.openURL(baby.visits[0].url)} role="link" style={s.source}>
+                <Icon name="shield" size={16} color={c.teal} />
+                <Text style={s.sourceText}>{baby.visits[0].source}</Text>
+              </PressScale>
+            </>
+          ) : loadFailed ? (
+            <View style={s.gap10}>
+              <Text style={s.fail}>{t.loadFail}</Text>
+              <PressScale onPress={retry} style={[s.answer, s.answerSoft]}>
+                <Text style={[s.answerText, { color: c.roseD }]}>{t.retry}</Text>
+              </PressScale>
+            </View>
+          ) : null}
+        </Animated.View>
+
+        {/* Baby danger signs: one tap, and Sakhi calls for help */}
+        {showHelp ? (
+          <Animated.View style={[s.danger, still ? null : mo.rise]} accessibilityLiveRegion="assertive">
+            <Text style={s.dangerText}>{helpText}</Text>
+            <View style={s.calls}>
+              {calls.filter(([k]) => telFor[k]).map(([k, label]) => (
+                <PressScale key={k} onPress={() => Linking.openURL(`tel:${telFor[k]}`)} label={`${t.call} ${label}`} style={s.callPill}>
+                  <Icon name="phone" size={16} color="#FFFFFF" />
+                  <Text style={s.callText}>{label}</Text>
+                </PressScale>
+              ))}
+            </View>
+            <PressScale onPress={close} style={s.okBtn}>
+              <Text style={s.okText}>{t.ok}</Text>
+            </PressScale>
+          </Animated.View>
+        ) : (
+          <Animated.View style={[s.signs, rise(3)]}>
+            <View>
+              <Text style={[s.h2, { color: c.redInk }]}>{t.signs}</Text>
+              <Text style={s.hint}>{help ? t.asking : t.signsSub}</Text>
+            </View>
+            <View style={s.chips}>
+              {SIGNS.map((g) => (
+                <PressScale key={g.said} onPress={() => ask(g.said)} disabled={!!help} style={[s.chip, !!help && s.chipWait]}>
+                  <Text style={s.chipText}>{g.label[L]}</Text>
+                </PressScale>
+              ))}
+            </View>
+          </Animated.View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+type Words = (typeof T)['hinglish'];
+
+// One vaccine visit. Its date has come and nothing is marked: she is asked in plain words, not vaccine names.
+function VisitRow({ v, day, hi, t, last, next, onMark }: {
+  v: Visit; day: number | null; hi: boolean; t: Words; last: boolean; next: boolean;
+  onMark: (stop: number, status: VaccineStatus) => void;
+}) {
+  const when = hi ? v.when_hi : v.when;
+  const due = day !== null && v.day <= day;
+  const state = v.status ?? (due ? 'ask' : 'later');
+  const title =
+    state === 'given' ? `${when} · ${t.done}`
+    : state === 'check' ? `${when} · ${t.ashaWill}`
+    : state === 'ask' ? (v.day === day ? `${when} · ${t.today}` : when)
+    : day === null ? when : `${when} · ${t.inDays(v.day - day)}`;
+  return (
+    <View style={s.stop}>
+      <View style={s.rail}>
+        <View style={[s.dot, state === 'given' ? s.dotDone : state === 'later' && !next ? s.dotLater : s.dotNext]}>
+          {state === 'given' && <Icon name="check" size={12} color="#FFFFFF" />}
+        </View>
+        {!last && <View style={s.line} />}
+      </View>
+      <View style={[s.fill, s.gap6, !last && s.stopBody]}>
+        <Text style={[s.when, (state === 'ask' || state === 'check' || next) && s.whenNext, state === 'later' && !next && s.whenLater]}>
+          {title}
+        </Text>
+        {state === 'ask' && (
+          <View style={s.looks}>
+            <Text style={s.looksQ}>{t.asked}</Text>
+            <Text style={s.looksText}>{hi ? v.looks_hi : v.looks}</Text>
+          </View>
+        )}
+        <Text style={s.names}>{v.names}</Text>
+        {state === 'ask' && (
+          <View style={s.answers}>
+            <PressScale onPress={() => onMark(v.day, 'given')} style={[s.answer, s.answerMain]} outer={s.answerOuter}>
+              <Icon name="check" size={16} color="#FFFFFF" />
+              <Text style={s.answerText}>{t.allGiven}</Text>
+            </PressScale>
+            <PressScale onPress={() => onMark(v.day, 'check')} style={[s.answer, s.answerSoft]} outer={s.answerOuter}>
+              <Text style={[s.answerText, { color: c.roseD }]}>{t.someLeft}</Text>
+            </PressScale>
+          </View>
+        )}
+        {state === 'check' && <Text style={s.cardNote}>{t.showCard}</Text>}
+        {(state === 'given' || state === 'check') && (
+          <PressScale onPress={() => onMark(v.day, null)} label={`${t.change}: ${when}`} style={s.change}>
+            <Text style={s.changeText}>{t.change}</Text>
+          </PressScale>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function Counter({ label, n, goal, action, main, onAdd }: {
+  label: string; n: number; goal: string; action: string; main?: boolean; onAdd: () => void;
+}) {
+  return (
+    <View style={[s.card, s.counter]}>
+      <Text style={s.hint}>{label}</Text>
+      <View style={s.countRow}>
+        <Animated.View key={n} style={mo.countIn}>
+          <Text style={s.count}>{n}</Text>
+        </Animated.View>
+        <Text style={s.goal}>{goal}</Text>
+      </View>
+      <PressScale onPress={onAdd} label={`${action}, ${n}`} style={[s.addBtn, main ? s.addMain : s.addSoft]}>
+        <Icon name="plus" size={18} color={main ? '#FFFFFF' : c.roseD} />
+        <Text style={[s.addText, { color: main ? '#FFFFFF' : c.roseD }]}>{action}</Text>
+      </PressScale>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.bg },
+  fill: { flex: 1 },
+  scroll: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 24, gap: 14 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
+  gap10: { gap: 10 },
+
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: c.blush, alignItems: 'center', justifyContent: 'center' },
+  h1: { fontFamily: f.bold, fontSize: 24, lineHeight: 30, color: c.ink },
+  sub: { fontFamily: f.regular, fontSize: 15, color: c.muted },
+  h2: { fontFamily: f.bold, fontSize: 18, color: c.ink },
+  hint: { fontFamily: f.regular, fontSize: 14, color: c.muted },
+
+  card: {
+    backgroundColor: c.card, borderRadius: 16, padding: 16,
+    shadowColor: c.rose, shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 2,
+  },
+
+  counters: { flexDirection: 'row', gap: 10 },
+  counter: { flex: 1, gap: 6, padding: 14 },
+  countRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  count: { fontFamily: f.bold, fontSize: 28, lineHeight: 32, color: c.ink },
+  goal: { fontFamily: f.medium, fontSize: 15, color: c.muted },
+  addBtn: { minHeight: 48, borderRadius: 14, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center' },
+  addMain: { backgroundColor: c.rose },
+  addSoft: { backgroundColor: c.blush },
+  addText: { fontFamily: f.bold, fontSize: 16 },
+
+  stop: { flexDirection: 'row', gap: 12 },
+  rail: { alignItems: 'center', width: 24 },
+  dot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  dotDone: { backgroundColor: c.teal },
+  dotNext: { borderWidth: 3, borderColor: c.rose, backgroundColor: c.card },
+  dotLater: { borderWidth: 2, borderColor: c.border },
+  line: { width: 2, flex: 1, backgroundColor: c.line, marginTop: 2 },
+  stopBody: { paddingBottom: 12 },
+  when: { fontFamily: f.bold, fontSize: 16, color: c.ink },
+  whenNext: { color: c.rose },
+  whenLater: { fontFamily: f.semi, color: c.muted },
+  names: { fontFamily: f.regular, fontSize: 14, lineHeight: 20, color: c.muted },
+  gap6: { gap: 6 },
+  noDay: { backgroundColor: c.blush, borderRadius: 12, padding: 12, gap: 10 },
+  looks: { backgroundColor: c.blush, borderRadius: 12, padding: 12, gap: 2 },
+  looksQ: { fontFamily: f.bold, fontSize: 15, color: c.roseD },
+  looksText: { fontFamily: f.regular, fontSize: 16, lineHeight: 23, color: c.ink },
+  answers: { gap: 8, marginTop: 2 },
+  answerOuter: { alignSelf: 'stretch' },
+  answer: {
+    minHeight: 48, borderRadius: 14, paddingHorizontal: 14, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center',
+  },
+  answerMain: { backgroundColor: c.rose },
+  answerSoft: { backgroundColor: c.blush },
+  answerText: { fontFamily: f.bold, fontSize: 16, color: '#FFFFFF' },
+  cardNote: { fontFamily: f.regular, fontSize: 15, lineHeight: 22, color: c.ink },
+  change: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
+  changeText: { fontFamily: f.semi, fontSize: 15, color: c.roseD, textDecorationLine: 'underline' },
+  fail: { fontFamily: f.medium, fontSize: 15, color: c.redInk },
+  source: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 40 },
+  sourceText: { fontFamily: f.bold, fontSize: 14, color: c.tealInk },
+
+  // One kind of depth per card: the danger-sign card has a border, no shadow.
+  signs: { backgroundColor: c.card, borderRadius: 16, borderWidth: 2, borderColor: c.redLine, padding: 16, gap: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { minHeight: 48, borderRadius: 24, paddingHorizontal: 16, backgroundColor: c.redL, justifyContent: 'center' },
+  chipWait: { opacity: 0.5 },
+  chipText: { fontFamily: f.semi, fontSize: 16, color: c.redInk },
+
+  danger: { backgroundColor: c.red, borderRadius: 16, padding: 16, gap: 14 },
+  dangerText: { fontFamily: f.semi, fontSize: 18, lineHeight: 27, color: '#FFFFFF' },
+  calls: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  callPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 16, borderRadius: 999,
+    borderWidth: 2, borderColor: 'rgba(255,255,255,0.8)',
+  },
+  callText: { fontFamily: f.bold, fontSize: 16, color: '#FFFFFF' },
+  okBtn: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
+  okText: { fontFamily: f.semi, fontSize: 15, color: '#FFFFFF', textDecorationLine: 'underline' },
+});
+
+// Styles that carry Reanimated CSS animations (RN's own StyleSheet types don't know them).
+const mo = css.create({
+  // First open: each block rises 12 px and fades in, 40 ms apart. The tab stays mounted, so this plays once.
+  rise: {
+    animationName: { from: { opacity: 0, transform: [{ translateY: 12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
+    animationDuration: '260ms',
+    animationTimingFunction: CSS_EASE_OUT,
+    animationFillMode: 'backwards',
+  },
+  // A count rolls up 6 px when it changes: under 150 ms, it is tapped many times a day.
+  countIn: {
+    animationName: { from: { opacity: 0, transform: [{ translateY: 6 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
+    animationDuration: '140ms',
+    animationTimingFunction: CSS_EASE_OUT,
+  },
+});

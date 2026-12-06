@@ -1,0 +1,62 @@
+[
+  {
+    "day": 0,
+    "when": "Janm par",
+    "when_hi": "जन्म पर",
+    "names": "BCG, OPV-0, Hepatitis B",
+    "looks": "Baayein baanh mein ek chhota teeka, jaangh mein ek teeka, aur muh mein polio ki boondein",
+    "looks_hi": "बाईं बाँह में एक छोटा टीका, जाँघ में एक टीका, और मुँह में पोलियो की बूँदें",
+    "source": "MoHFW: National Immunization Schedule",
+    "url": "https://www.mohfw.gov.in/sites/default/files/National%20Immunization%20Schedule.pdf"
+  },
+  {
+    "day": 42,
+    "when": "6 hafte",
+    "when_hi": "6 हफ़्ते",
+    "names": "Penta-1, OPV-1, Rota-1, PCV-1, fIPV-1",
+    "looks": "Dono jaanghon mein ek-ek teeka, daayein baanh mein ek chhota teeka, aur muh mein do tarah ki boondein",
+    "looks_hi": "दोनों जाँघों में एक-एक टीका, दाईं बाँह में एक छोटा टीका, और मुँह में दो तरह की बूँदें",
+    "source": "MoHFW: National Immunization Schedule",
+    "url": "https://www.mohfw.gov.in/sites/default/files/National%20Immunization%20Schedule.pdf"
+  },
+  {
+    "day": 70,
+    "when": "10 hafte",
+    "when_hi": "10 हफ़्ते",
+    "names": "Penta-2, OPV-2, Rota-2",
+    "looks": "Baayein jaangh mein ek teeka, aur muh mein do tarah ki boondein",
+    "looks_hi": "बाईं जाँघ में एक टीका, और मुँह में दो तरह की बूँदें",
+    "source": "MoHFW: National Immunization Schedule",
+    "url": "https://www.mohfw.gov.in/sites/default/files/National%20Immunization%20Schedule.pdf"
+  },
+  {
+    "day": 98,
+    "when": "14 hafte",
+    "when_hi": "14 हफ़्ते",
+    "names": "Penta-3, OPV-3, Rota-3, PCV-2, fIPV-2",
+    "looks": "Dono jaanghon mein ek-ek teeka, daayein baanh mein ek chhota teeka, aur muh mein do tarah ki boondein",
+    "looks_hi": "दोनों जाँघों में एक-एक टीका, दाईं बाँह में एक छोटा टीका, और मुँह में दो तरह की बूँदें",
+    "source": "MoHFW: National Immunization Schedule",
+    "url": "https://www.mohfw.gov.in/sites/default/files/National%20Immunization%20Schedule.pdf"
+  },
+  {
+    "day": 270,
+    "when": "9 mahine",
+    "when_hi": "9 महीने",
+    "names": "MR-1, PCV booster, fIPV-3, Vitamin A (JE-1 kuch zilon mein)",
+    "looks": "Baanh mein teeke, ek jaangh mein teeka, aur chammach se Vitamin A ki dawai",
+    "looks_hi": "बाँह में टीके, एक जाँघ में टीका, और चम्मच से विटामिन A की दवाई",
+    "source": "MoHFW: National Immunization Schedule",
+    "url": "https://www.mohfw.gov.in/sites/default/files/National%20Immunization%20Schedule.pdf"
+  },
+  {
+    "day": 480,
+    "when": "16–24 mahine",
+    "when_hi": "16–24 महीने",
+    "names": "MR-2, DPT booster-1, OPV booster, Vitamin A (JE-2 kuch zilon mein)",
+    "looks": "Baanh mein teeka, jaangh mein ek teeka, muh mein polio ki boondein, aur chammach se Vitamin A",
+    "looks_hi": "बाँह में टीका, जाँघ में एक टीका, मुँह में पोलियो की बूँदें, और चम्मच से विटामिन A",
+    "source": "MoHFW: National Immunization Schedule",
+    "url": "https://www.mohfw.gov.in/sites/default/files/National%20Immunization%20Schedule.pdf"
+  }
+]

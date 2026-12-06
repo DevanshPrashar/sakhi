@@ -60,9 +60,17 @@ Use the anchors given. If the answer is unclear or off-topic, return "score": nu
 Return JSON: {"score": 0|1|2|3|null}"""
 
 
-def result(total, hi=False):
-    """(what Sakhi says, alert reason or None) at the end of the ten. The reason is for the ASHA, in English."""
+def result(total, hi=False, tell_asha=True):
+    """(what Sakhi says, alert reason or None) at the end of the ten. The reason is for the ASHA, in English.
+    tell_asha=False (no ASHA visits her, or she chose not to share her mood): Sakhi doesn't say she is telling one."""
     if total >= LIKELY:
+        if not tell_asha:
+            return ("आपने बहुत हिम्मत से सब बताया। जो आप महसूस कर रही हो, वो कमज़ोरी या नज़र नहीं है, ये इलाज से "
+                    "ठीक होने वाली चीज़ है। आप कभी भी टेली-मानस 14416 पे मुफ़्त बात कर सकती हो, या पास के सरकारी "
+                    "अस्पताल में दिखा सकती हो।" if hi else "Aapne bahut himmat se sab bataya. Jo aap mehsoos kar rahi ho, woh kamzori ya nazar "
+                    "nahi hai, ye ilaaj se theek hone wali cheez hai. Aap kabhi bhi Tele-MANAS 14416 pe muft baat kar "
+                    "sakti ho, ya paas ke sarkari aspataal mein dikha sakti ho.",
+                    f"Mood check score {total} of 30 (13 or more: likely postpartum depression). Please visit.")
         return ("आपने बहुत हिम्मत से सब बताया। जो आप महसूस कर रही हो, वो कमज़ोरी या नज़र नहीं है, ये इलाज से "
                 "ठीक होने वाली चीज़ है। मैं आपकी आशा दीदी को बता रही हूँ ताकि वो आपसे मिलने आएँ, और आप कभी भी "
                 "टेली-मानस 14416 पे बात कर सकती हो।" if hi else "Aapne bahut himmat se sab bataya. Jo aap mehsoos kar rahi ho, woh kamzori ya nazar nahi hai, "

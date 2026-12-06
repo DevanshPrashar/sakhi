@@ -58,6 +58,7 @@ Login (naam, +91 number, Hinglish | हिंदी)  ── "Aage chalo"
 - Each question shows "Kyun poochh rahi hoon" (why we ask) in one line.
 - Back works on every step, and answers are kept.
 - Answers can be changed later from Sab taiyaar.
+- **No end date, and no 42-day frame:** postpartum is traditionally 6–8 weeks, but recovery runs for months, so no screen counts toward 42 or treats it as an ending. Ghar's ring shows her age (days, then weeks, then months, the server's `since()` steps) and fills through the current month of the baby's life, fresh each month. Safar's calendar is always that month as 30 days ("Pehla mahina, din 1–30", "Doosra mahina, din 31–60", …), with ASHA visit days outlined and vaccine days dotted. The ASHA visit days 3–42 stay: they are the government schedule, shown as dates inside her months. Baby's vaccines run to 16–24 months.
 - **ASHA side:** the "ASHA didi ho?" link on Login → server URL + PIN + name → Aaj.
 
 | Screen | On it | Goes to |
@@ -68,8 +69,8 @@ Login (naam, +91 number, Hinglish | हिंदी)  ── "Aage chalo"
 | **Answer card** | "Ghar mein kehte hain" vs "Sakhi kehti hai", source, **Maaji ko sunao**, Phir se suno, Aur poochho | Baat |
 | **Danger** | Red header, what she said, **108**, **ASHA didi**, "Sunita didi ko bata diya", "Main theek hoon" | Calls; back |
 | **Mood check** | Question n / 10, progress, four tap answers **or** speak, "Baad mein" | Result line → Ghar; self-harm → Danger |
-| **Baby** (T2) | Baby profile, feed and nappy counters, vaccine timeline ("Sakhi ek din pehle call karegi" = T3), one-tap baby danger signs | Danger |
-| **Safar** (T1) | 42-day calendar (today, ASHA visit days, days gone), "Ab tak" timeline, "42 din ke baad bhi saath" | — |
+| **Baby** (T2) | Baby profile, feed and nappy counters, vaccine timeline ("Sakhi ek din pehle call karegi" = T3), one-tap baby danger signs. **Vaccines:** she marks a *visit*, never a vaccine name: when its date comes, the visit is told the way she saw it ("dono jaanghon mein ek-ek teeka…") with **Haan, sab lag gaye** / **Kuch reh gaya / pata nahi**; the second puts "Teeka card dekhein: 6 hafte" on her row for the ASHA, who reads the card. **Badlo** undoes a mark | Danger |
+| **Safar** (T1) | Month-of-life calendar (today, days gone, ASHA visit days, vaccine days; see "No end date" above), "Aage" (next ASHA visit, next vaccine visit or one to mark, next mood check), "Ab tak" timeline, "Sakhi har din saath hai". **Built:** "Ab tak" starts with the next ASHA visit, then her questions (a topic once), mood checks as a level ("mann theek / thoda bhaari / ASHA didi ko bataya"), danger and SOS alerts with "ASHA didi ne dekh liya" once the ASHA marks the visit, and vaccine marks. Thoughts of self-harm never appear on it: her phone is often the family's. Past visit days are not shown as "ASHA didi aayi": nothing records a visit yet (T2 `visits`) | Baat (empty state) |
 | **Mere sawaal** (T1) | Search (type or speak), topic filters, saved answers: play, source, "Maaji ko" | Answer card |
 | **Madad + parivaar** | SOS button, helplines 108 / ASHA / 14416 / 112 (T1); family contacts with switches "khatre mein batao" and "Sakhi call kare" (T2/T3) | Danger, phone dialler |
 

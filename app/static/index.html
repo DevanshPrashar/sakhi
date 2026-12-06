@@ -405,7 +405,7 @@ async function loadDash() {
     const last = m.moods.length ? m.moods[m.moods.length - 1] : null;
     const cls = last === null ? "" : last >= 13 ? "hi" : last >= 10 ? "mid" : "ok";
     const pts = m.moods.map((s, i) => `${(i / Math.max(m.moods.length - 1, 1)) * 50},${18 - (s / 30) * 18}`).join(" ");
-    return `<div class="mcard"><div><div class="n">${esc(m.name)}</div><div class="d">${m.day <= 42 ? "Din " + m.day : since(m.day).join(" ") + " · din " + m.day} · ${m.asked} sawaal${m.open ? ` · <b style="color:var(--red)">${m.open} alert</b>` : ""}</div></div>
+    return `<div class="mcard"><div><div class="n">${esc(m.name)}</div><div class="d">${m.day <= 42 ? "Din " + m.day : since(m.day).join(" ") + " · din " + m.day} · ${m.asked} sawaal${m.open ? ` · <b style="color:var(--red)">${m.open} alert</b>` : ""}${m.teeka_check.length ? `<br>Teeka card dekhein: <b>${esc(m.teeka_check.join(", "))}</b>` : ""}</div></div>
       <div class="spark">${m.moods.length > 1 ? `<svg width="52" height="20"><polyline points="${pts}" fill="none" stroke="#6a3093" stroke-width="2" stroke-linejoin="round"/></svg>` : ""}
         ${last === null ? `<span class="mscore" style="background:#f1ebe6;color:var(--soft)">check baaki</span>` : `<span class="mscore ${cls}">${last}/30</span>`}</div></div>`;
   }).join("") || `<p class="sub">Abhi koi maa registered nahi.</p>`;

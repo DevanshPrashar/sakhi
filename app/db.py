@@ -4,6 +4,7 @@
 """
 
 import datetime as dt
+import json
 import os
 import sqlite3
 import threading
@@ -18,11 +19,15 @@ CREATE TABLE IF NOT EXISTS mothers (sid TEXT PRIMARY KEY, name TEXT, delivered T
 CREATE TABLE IF NOT EXISTS turns (id INTEGER PRIMARY KEY, sid TEXT, at TEXT, said TEXT, kind TEXT, card TEXT, reply TEXT);
 CREATE TABLE IF NOT EXISTS moods (id INTEGER PRIMARY KEY, sid TEXT, at TEXT, score INTEGER);
 CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, sid TEXT, at TEXT, kind TEXT, said TEXT, reason TEXT, by TEXT);
+CREATE TABLE IF NOT EXISTS vaccines (sid TEXT, stop INTEGER, status TEXT, at TEXT, PRIMARY KEY (sid, stop));
+CREATE TABLE IF NOT EXISTS babies (sid TEXT PRIMARY KEY, name TEXT, sex TEXT, born TEXT, birth_kg REAL);
 """)
-try:
-    _conn.execute("ALTER TABLE alerts ADD COLUMN done TEXT")   # when the ASHA marked it visited
-except sqlite3.OperationalError:
-    pass
+for column in ("alerts ADD COLUMN done TEXT",       # when the ASHA marked it visited
+               "mothers ADD COLUMN profile TEXT"):  # her first-run answers and consent, JSON (plan/05)
+    try:
+        _conn.execute(f"ALTER TABLE {column}")
+    except sqlite3.OperationalError:
+        pass
 
 
 def today():
@@ -51,8 +56,28 @@ def mother(sid):
 
 
 def add_mother(sid, name, days_ago):
+    """Her name and delivery date. Keeps her profile: a phone call that asks her days again doesn't wipe it."""
     delivered = (today() - dt.timedelta(days=int(days_ago))).isoformat()
-    q("INSERT OR REPLACE INTO mothers VALUES (?,?,?,?)", (sid, name, delivered, now()))
+    q("INSERT INTO mothers (sid, name, delivered, created) VALUES (?,?,?,?) "
+      "ON CONFLICT(sid) DO UPDATE SET name=excluded.name, delivered=excluded.delivered", (sid, name, delivered, now()))
+
+
+def set_profile(sid, profile):
+    q("UPDATE mothers SET profile=? WHERE sid=?", (json.dumps(profile, ensure_ascii=False), sid))
+
+
+def profile(sid):
+    rows = q("SELECT profile FROM mothers WHERE sid=?", (sid,))
+    return json.loads(rows[0]["profile"]) if rows and rows[0]["profile"] else None
+
+
+def set_baby(sid, name, sex, born, birth_kg):
+    q("INSERT OR REPLACE INTO babies VALUES (?,?,?,?,?)", (sid, name, sex, born, birth_kg))
+
+
+def baby(sid):
+    rows = q("SELECT name, sex, born, birth_kg FROM babies WHERE sid=?", (sid,))
+    return rows[0] if rows else None
 
 
 def add_turn(sid, said, kind, card, reply):
@@ -105,6 +130,28 @@ def alert_done(alert_id):
     q("UPDATE alerts SET done=? WHERE id=?", (now(), alert_id))
 
 
+def vaccines(sid):
+    """{visit day: 'given' | 'check'} for one baby. 'check' = some were missed or she is not sure: the ASHA reads the card."""
+    return {r["stop"]: r["status"] for r in q("SELECT stop, status FROM vaccines WHERE sid=?", (sid,))}
+
+
+def vaccine_marks(sid):
+    """The same marks with when she made them, for her timeline."""
+    return q("SELECT stop, status, at FROM vaccines WHERE sid=? ORDER BY at", (sid,))
+
+
+def alerts_for(sid):
+    return q("SELECT * FROM alerts WHERE sid=? ORDER BY id", (sid,))
+
+
+def set_vaccine(sid, stop, status):
+    """Mark one vaccine visit; no status takes the mark away (she tapped by mistake)."""
+    if status:
+        q("INSERT OR REPLACE INTO vaccines VALUES (?,?,?,?)", (sid, int(stop), status, now()))
+    else:
+        q("DELETE FROM vaccines WHERE sid=? AND stop=?", (sid, int(stop)))
+
+
 def overview():
     """The ASHA's dashboard: every mother with her day, mood scores and open alerts, and the village's topics."""
     mothers = q("SELECT * FROM mothers ORDER BY delivered DESC")
@@ -113,6 +160,7 @@ def overview():
         m["moods"] = [r["score"] for r in moods(m["sid"])]
         m["open"] = q("SELECT COUNT(*) n FROM alerts WHERE sid=? AND done IS NULL", (m["sid"],))[0]["n"]
         m["asked"] = q("SELECT COUNT(*) n FROM turns WHERE sid=?", (m["sid"],))[0]["n"]
+        m["teeka_check"] = sorted(d for d, st in vaccines(m["sid"]).items() if st == "check")
     topics = q("SELECT card, COUNT(*) n FROM turns WHERE card IS NOT NULL GROUP BY card ORDER BY n DESC LIMIT 6")
     return mothers, topics
 
@@ -148,5 +196,5 @@ def seed_demo():
 
 
 def forget(sid):
-    for table in ("mothers", "turns", "moods", "alerts"):
+    for table in ("mothers", "turns", "moods", "alerts", "vaccines", "babies"):
         q(f"DELETE FROM {table} WHERE sid=?", (sid,))

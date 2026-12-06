@@ -23,6 +23,7 @@ import json
 import os
 import re
 from pathlib import Path
+from typing import Literal
 
 from dotenv import load_dotenv
 
@@ -31,13 +32,18 @@ load_dotenv()   # before the modules read their env
 import httpx  # noqa: E402
 from fastapi import FastAPI, File, Form, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import FileResponse, StreamingResponse  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse  # noqa: E402
+from pydantic import BaseModel, Field  # noqa: E402
 
-from . import brain, db, mood, safety, voice  # noqa: E402
+from . import brain, db, mood, places, safety, voice  # noqa: E402
 
 HERE = Path(__file__).parent
 CARDS = json.loads((HERE / "cards.json").read_text(encoding="utf-8"))
 BY_ID = {c["id"]: c for c in CARDS}
+# The national schedule, each visit also told the way a mother sees it (which thigh, the arm, drops by mouth):
+# she can answer "were all given?" without knowing a vaccine's name.
+VACCINES = json.loads((HERE / "vaccines.json").read_text(encoding="utf-8"))
+VACCINE_DAYS = {v["day"] for v in VACCINES}
 # How Sakhi names a topic when she brings it up again ("kal aapne ... poocha tha").
 TOPIC_HI = {"colostrum": "पहले पीले दूध", "ghutti": "घुट्टी और शहद", "less_milk": "दूध कम होने",
             "papaya": "पपीते", "cold_foods": "ठंडी चीज़ों", "greens_gas": "हरी सब्ज़ी और गैस",
@@ -98,16 +104,21 @@ If an earlier part of the conversation is given, use it only to understand what 
 - off_topic: anything outside that subject: other people's health, general knowledge, news, politics, money,
   jobs, studies, recipes, cricket, films, jokes, tech, or asking Sakhi to write or do something else."""
 
-ABOUT_HER = """A new mother answered "What is your name, and how many days since your delivery?".
+ABOUT_HER = """Sakhi, a helper app, asked a new mother about herself. You get Sakhi's question and her answer.
 She speaks Hindi, Hinglish or English; number words count ("nau din" = 9, "ek hafta" = 7, "kal" = 1, "aaj" = 0,
 "teen hafte" = 21, "do mahine" = 60, "dedh mahina" = 45, "chhe mahine" = 180; in Devanagari too: "नौ दिन" = 9,
 "दो महीने" = 60).
+If Sakhi asked only for the days, a bare number is the days ("bees" = 20, "das" = 10, "20" = 20, "बीस" = 20).
+"Sakhi" is the helper's own name: "Sakhi", "Saki" or "Sakhi?" on its own is her calling the helper, not her name.
 Return JSON {"name": "<her first name>"|null, "days": <integer>|null}. Never guess a value she did not say."""
 
+# Sakhi's own name, misheard or not, is never taken as hers ("Saki?" is her calling out to Sakhi).
+NOT_HER_NAME = {"sakhi", "saki", "sakhee", "sakki", "sakhi ji", "सखी"}
+
 GENERAL = """You are Sakhi, a gentle friend to {name}, a new mother in rural North India, on day {day} after giving
-birth. Reply in {script}, exactly two short spoken sentences, warm and simple, no
+birth.{about} Reply in {script}, exactly two short spoken sentences, warm and simple, no
 lists, no markdown. Give only general, widely accepted health information. Never give medicine names or doses
-and never diagnose; if it may need a doctor, say to ask her ASHA didi.
+and never diagnose; if it may need a doctor, say to ask {ask}.
 Answer ONLY about her own health after childbirth or her baby's health and care. If the question is about anything
 else, do not answer it: return {{"in_scope": false, "say": null}}.
 If an earlier part of the conversation is given, use it to understand a follow-up, and answer only what she asks now.
@@ -137,7 +148,7 @@ ASK_AGAIN_HI = "अब बताइए, आपका नाम क्या ह�
 ELDER_NOTE = """Write a short voice note from Sakhi to a new mother's elders. Write in {script},
 at most three sentences, very respectful (use "aap"), start with "{greet}" Thank them for caring for
 the mother and the baby. Explain the fact below simply, as what doctors and the government health programme
-advise today. Never say they are wrong or that the old way is bad. JSON: {{"say": "..."}}
+advise today. Never say they are wrong or that the old way is bad.{about} JSON: {{"say": "..."}}
 Fact: """
 SCRIPT = {"hinglish": "romanised Hinglish (Latin script only)",
           "hi": "simple everyday spoken Hindi in Devanagari script only (no Latin letters)"}
@@ -187,6 +198,17 @@ def mood_due(sid, day):
 VISIT_DAYS = (3, 7, 14, 21, 28, 42)
 
 
+def mood_due_in(m, sid):
+    """Days until her next mood check (0 = today, the day mood_due() says yes). Safar shows it as "Haal-check"."""
+    if m["day"] < 3:
+        return 3 - m["day"]
+    past = db.moods(sid)
+    if not past:
+        return 0
+    since_last = (db.today() - db.dt.date.fromisoformat(past[-1]["at"][:10])).days
+    return max(0, mood_every(m["day"]) - since_last)
+
+
 def session(sid):
     return sessions.setdefault(sid, {"mood": None, "scores": [], "offer": None, "asked": False, "lang": "hinglish"})
 
@@ -201,11 +223,32 @@ def raise_alert(sid, kind, said, reason, by):
     session(sid).update(mood=None, offer=None)
 
 
+def has_asha(sid):
+    """Does an ASHA visit her? From her first run. Mothers who never did one (phone callers) are treated as the demo
+    ASHA's, as before. "Pata nahi" counts as no: Sakhi never promises to tell an ASHA she can't name."""
+    a = (db.profile(sid) or {}).get("asha")
+    return a is None or a.get("has") == "yes"
+
+
+def nearest(sid):
+    """Her nearest sub-centre, PHC and hospital, from the pincode she gave (UP only). None if unknown."""
+    pin = ((db.profile(sid) or {}).get("place") or {}).get("pincode")
+    return places.near(pin) if pin else None
+
+
 def danger(sid, kind, said, by):
+    # The alert is raised whatever she said about her ASHA: the dashboard sees every danger sign.
     raise_alert(sid, kind, said, {"mother": "Danger sign (mother)", "baby": "Danger sign (baby)",
                                   "mind": "Thoughts of self-harm"}[kind], by)
-    help_, s = safety.HELP[kind], session(sid)
-    return {"kind": "danger", "say": L(s, help_["say"], help_["say_hi"]), "call": L(s, help_["call"], help_["call_hi"])}
+    help_, s = (safety.HELP if has_asha(sid) else safety.HELP_NO_ASHA)[kind], session(sid)
+    say = L(s, help_["say"], help_["say_hi"])
+    near = nearest(sid)
+    hospital = next((p for p in near["places"] if p["group"] == "hospital"), None) if near else None
+    if hospital and kind in ("mother", "baby"):   # where to go, named: a fact from the list, not advice
+        say += L(s, f" Sabse paas sarkari aspataal: {hospital['name']}, lagbhag {hospital['km']} km.",
+                 f" सबसे पास सरकारी अस्पताल: {hospital['name']}, लगभग {hospital['km']} किमी।")
+    return {"kind": "danger", "say": say, "call": L(s, help_["call"], help_["call_hi"]),
+            "near": hospital if kind in ("mother", "baby") else None}
 
 
 def question(s, i):
@@ -234,17 +277,79 @@ def mood_step(sid, s, said):
                 "progress": f"{i + 2} / {len(mood.QUESTIONS)}"}
     total = sum(s["scores"])
     db.add_mood(sid, total)
-    say, reason = mood.result(total, s["lang"] == "hi")
-    if reason:
+    say, reason = mood.result(total, s["lang"] == "hi", tell_asha=has_asha(sid) and mood_shared(sid))
+    if reason and mood_shared(sid):
         raise_alert(sid, "mood", said, reason, "mood check")
     s["mood"] = None
     return {"kind": "mood", "say": say, "score": total}
 
 
+PROBLEMS = {"bp": "high blood pressure", "low_blood": "low blood (anaemia)", "sugar": "high blood sugar (diabetes)"}
+
+
+def her_story(sid):
+    """Her first-run answers as a few short lines, for the prompts that write words (the general answer and the
+    elder note). Never read by safety.check or the mood score: a profile can't switch a danger sign off."""
+    p, b = db.profile(sid), db.baby(sid)
+    if not p:
+        return ""
+    lines = []
+    if p.get("birth") == "operation":
+        lines.append("Her delivery was by operation (caesarean): her stitches and rest come first.")
+    elif p.get("birth") == "normal":
+        lines.append("Her delivery was normal.")
+    if p.get("first_baby"):
+        lines.append("This is her first baby: explain feeding and baby care from the basics.")
+    if named := [PROBLEMS[x] for x in p.get("problems") or [] if x in PROBLEMS]:
+        lines.append(f"In her pregnancy or delivery she had {' and '.join(named)}.")
+    if p.get("feeding") == "breast_only":
+        lines.append("She feeds her baby only her own milk.")
+    elif p.get("feeding") == "formula_too":
+        lines.append("Her baby also gets formula or other milk.")
+    if b:
+        who = {"girl": "a girl", "boy": "a boy"}.get(b["sex"] or "")
+        if who and b["name"]:
+            lines.append(f"Her baby is {who} named {b['name']}.")
+        elif who:
+            lines.append(f"Her baby is {who}.")
+        elif b["name"]:
+            lines.append(f"Her baby is named {b['name']}.")
+        if b["birth_kg"]:
+            lines.append(f"The baby weighed {b['birth_kg']:g} kg at birth.")
+    return " About her, from her own answers: " + " ".join(lines) if lines else ""
+
+
+def mood_shared(sid):
+    """Her choice at first run: does a high mood-check score alert her ASHA? Yes until she says no (phone callers
+    never see the question). Danger signs and thoughts of self-harm always reach the ASHA, whatever this says."""
+    return ((db.profile(sid) or {}).get("consent") or {}).get("mood_to_asha", True)
+
+
+def asked_for(s):
+    """The question Sakhi last put to her about herself: only the part she hasn't told yet."""
+    if s.get("name") and s.get("days") is None:
+        return "How many days since your delivery?"
+    if s.get("days") is not None and not s.get("name"):
+        return "What is your name?"
+    return "What is your name, and how many days since your delivery?"
+
+
+def still_to_ask(s, again=False):
+    """Ask only what Sakhi doesn't know yet, so she is never asked her name twice."""
+    name, days = s.get("name"), s.get("days")
+    if name and days is None:
+        return L(s, f"{name}, delivery ko kitne din hue?", f"{name}, डिलीवरी को कितने दिन हुए?")
+    if days is not None and not name:
+        return L(s, "Aapka naam kya hai?", "आपका नाम क्या है?")
+    return L(s, ASK_AGAIN, ASK_AGAIN_HI) if again else L(s, ASK_ABOUT_HER, ASK_ABOUT_HER_HI)
+
+
 def about_her(sid, s, said):
     """First visit: her name and days since delivery, asked once, by voice."""
-    got = brain.ask_json(ABOUT_HER, said)
+    got = brain.ask_json(ABOUT_HER, f'Sakhi asked: "{asked_for(s)}"\nShe said: {said}')
     name, days = (got.get("name") or "").strip().title(), got.get("days")
+    if name.lower() in NOT_HER_NAME:
+        name = ""
     if not name and days is None:
         s["asked"] = False      # she asked something else first: answer that, ask about her later
         return None
@@ -271,26 +376,32 @@ def opener(sid):
     m = db.mother(sid)
     if not m:
         s["asked"] = True
-        return {"kind": "hello", "say": L(s, ASK_ABOUT_HER, ASK_ABOUT_HER_HI)}
+        say = still_to_ask(s)
+        if s.get("name"):   # she told her name earlier in this visit: greet her by it, ask only the days
+            say = L(s, "Namaste ", "नमस्ते ") + say
+        return {"kind": "hello", "say": say}
     day = L(s, f"Namaste {m['name']}, {since(m['day'])}.", f"नमस्ते {m['name']}, {since(m['day'], True)}।")
     alert = db.recent_alert(sid)
+    asha = has_asha(sid)
+    who, who_hi = ("ASHA didi ya 108", "आशा दीदी या 108") if asha else ("108", "108")
     if alert and alert["kind"] in ("mind", "mood"):   # never read her words about self-harm back to her
+        told = asha and (alert["kind"] == "mind" or mood_shared(sid))
         return {"kind": "hello", "say": day + L(
             s, " Pichhli baar aapka mann bahut bhaari tha. Ab kaisa lag raha hai? Tele-MANAS 14416 hamesha khula "
-               "hai, aur ASHA didi ko maine bata diya tha.",
-            " पिछली बार आपका मन बहुत भारी था। अब कैसा लग रहा है? टेली-मानस 14416 हमेशा खुला है, और आशा दीदी को "
-            "मैंने बता दिया था।")}
+               "hai" + (", aur ASHA didi ko maine bata diya tha." if told else "."),
+            " पिछली बार आपका मन बहुत भारी था। अब कैसा लग रहा है? टेली-मानस 14416 हमेशा खुला है" +
+            (", और आशा दीदी को मैंने बता दिया था।" if told else "।"))}
     if alert and alert["kind"] == "sos":   # she pressed SOS: there are no words of hers to read back
         return {"kind": "hello", "say": day + L(
             s, " Pichhli baar aapne madad ka button dabaya tha. Ab kaisa hai? Agar abhi bhi theek nahi lag raha, toh "
-               "ASHA didi ya 108 ko zaroor bulao.",
-            " पिछली बार आपने मदद का बटन दबाया था। अब कैसा है? अगर अभी भी ठीक नहीं लग रहा, तो आशा दीदी या 108 को "
+               f"{who} ko zaroor bulao.",
+            f" पिछली बार आपने मदद का बटन दबाया था। अब कैसा है? अगर अभी भी ठीक नहीं लग रहा, तो {who_hi} को "
             "ज़रूर बुलाओ।")}
     if alert:
         return {"kind": "hello", "say": day + L(
             s, f" Pichhli baar aapne bataya tha: {alert['said']}. Ab kaisa hai? Agar abhi bhi wahi ho raha hai, toh "
-               "ASHA didi ya 108 ko zaroor bulao.",
-            f" पिछली बार आपने बताया था: {alert['said']}। अब कैसा है? अगर अभी भी वही हो रहा है, तो आशा दीदी या 108 "
+               f"{who} ko zaroor bulao.",
+            f" पिछली बार आपने बताया था: {alert['said']}। अब कैसा है? अगर अभी भी वही हो रहा है, तो {who_hi} "
             "को ज़रूर बुलाओ।")}
     if mood_due(sid, m["day"]):
         s["offer"] = "mood"
@@ -348,7 +459,8 @@ def handle(sid, said):
                                                    "note bana dungi.",
                                                 "पहले मुझसे कोई सवाल पूछो, फिर मैं माँजी के लिए वॉइस नोट बना दूँगी।")}
         card = BY_ID[last["card"]]
-        prompt = ELDER_NOTE.format(script=SCRIPT[s["lang"]], greet=L(s, "Maaji, pranaam.", "माँजी, प्रणाम।"))
+        prompt = ELDER_NOTE.format(script=SCRIPT[s["lang"]], greet=L(s, "Maaji, pranaam.", "माँजी, प्रणाम।"),
+                                   about=her_story(sid))
         note = brain.ask_json(prompt, card["say"]).get("say", "")
         return {"kind": "elders", "say": note, "source": {"name": card["source"], "url": card["url"]}}
     if what == "greeting":
@@ -361,13 +473,17 @@ def handle(sid, said):
     if what != "other":      # off_topic, or anything the router did not name: never answered
         return off_topic(s)
     name, day = (m["name"], m["day"]) if m else ("the mother", "a few days")
-    prompt = GENERAL.format(name=name, day=day, script=SCRIPT[s["lang"]])
+    asha = has_asha(sid)
+    prompt = GENERAL.format(name=name, day=day, script=SCRIPT[s["lang"]], about=her_story(sid),
+                            ask="her ASHA didi" if asha else "a doctor at the nearest government health centre")
     got = brain.ask_json(prompt, with_context(sid, said))
     if got.get("in_scope") is not True or not got.get("say"):   # the second check: when unsure, she declines
         return off_topic(s)
     return {"kind": "general", "say": got["say"],
-            "source": {"name": L(s, "General guidance, please confirm with your ASHA didi",
-                                 "सामान्य जानकारी, अपनी आशा दीदी से ज़रूर पूछें"), "url": ""}}
+            "source": {"name": L(s, "General guidance, please confirm with your ASHA didi" if asha else
+                                 "General guidance, please confirm at your nearest government health centre",
+                                 "सामान्य जानकारी, अपनी आशा दीदी से ज़रूर पूछें" if asha else
+                                 "सामान्य जानकारी, पास के सरकारी स्वास्थ्य केंद्र में ज़रूर पूछें"), "url": ""}}
 
 
 def just_answered_card(sid):
@@ -404,7 +520,7 @@ def respond(sid, said):
     if reply["kind"] in ("about", "general", "off_topic", "card", "elders") and not db.mother(sid):
         s = session(sid)
         s["asked"] = True   # her next words are read as her name and days again
-        reply["say"] += " " + L(s, ASK_AGAIN, ASK_AGAIN_HI)
+        reply["say"] += " " + still_to_ask(s, again=True)
     db.add_turn(sid, said, reply["kind"], reply.get("card"), reply["say"])
     return spoken(reply, heard=said)
 
@@ -481,6 +597,85 @@ def forget(sid: str = Form(...)):
 
 db.seed_demo()
 
+# ---- Login and first run (plan/03, plan/05): her number is her id, the same one a phone call uses ----
+PHONE = re.compile(r"^\+91[6-9]\d{9}$")
+# A name is letters (Latin or Devanagari, with its vowel signs), spaces, . ' -: nothing a prompt could misread.
+NAME_OK = re.compile(r"[^A-Za-zऀ-ॿ\s.'-]")
+
+
+def clean_name(n):
+    return NAME_OK.sub("", n or "").strip()[:40]
+
+
+@app.post("/api/login")
+def login(phone: str = Form(...), name: str = Form(""), lang: str = Form("hinglish")):
+    """No OTP (SMS to Indian numbers needs DLT registration). A number that finished the first run goes straight
+    to Ghar; one Sakhi knows only from a call gets the first run with her name and days filled in.
+    ponytail: anyone who types her number sees her history. Real launch: OTP or a missed-call check."""
+    phone = re.sub(r"[\s-]", "", phone)
+    if not PHONE.match(phone):
+        return JSONResponse({"error": "phone must be +91 and 10 digits starting 6-9"}, status_code=400)
+    sid, m = f"tel:{phone}", db.mother(f"tel:{phone}")
+    p = db.profile(sid)
+    return {"sid": sid, "known": p is not None, "name": m["name"] if m else clean_name(name) or None,
+            "day": m["day"] if m else None, "lang": (p or {}).get("lang", "hi" if lang == "hi" else "hinglish")}
+
+
+@app.get("/api/nearby")
+def nearby(pincode: str):
+    """Her nearest sub-centre, PHC and government hospital, for the first run to show as she types her pincode.
+    {"places": null} outside Uttar Pradesh or for a pincode the list can't place."""
+    return places.near(pincode) or {"pincode": pincode, "places": None}
+
+
+class Consent(BaseModel):
+    remember: bool
+    danger_to_asha: bool
+    mood_to_asha: bool
+
+
+class FirstRun(BaseModel):
+    """Her seven answers (* = she may skip) and her consent."""
+    sid: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=60)
+    lang: Literal["hinglish", "hi"] = "hinglish"
+    days: int = Field(ge=0, le=1100)                                   # 1 Delivery kab hui?
+    birth: Literal["normal", "operation"]                              # 2
+    first_baby: bool                                                   # 3
+    problems: list[Literal["bp", "low_blood", "sugar"]] | None = None  # 4* (None: skipped, []: none)
+    baby_sex: Literal["girl", "boy"] | None = None                     # 5*
+    baby_name: str | None = Field(None, max_length=40)                 # 5*
+    birth_kg: float | None = Field(None, ge=0.5, le=6)                 # 6*
+    feeding: Literal["breast_only", "formula_too"]                     # 7
+    pincode: str | None = Field(None, pattern=r"^[1-9]\d{5}$")          # 8* where she lives: her nearest centres
+    village: str | None = Field(None, max_length=60)                   # 8*
+    asha: Literal["yes", "no", "unknown"] = "unknown"                  # 9 does an ASHA visit her?
+    asha_name: str | None = Field(None, max_length=40)                 # 9*
+    asha_phone: str | None = Field(None, pattern=r"^\+91[6-9]\d{9}$")  # 9*
+    consent: Consent
+
+
+@app.post("/api/profile")
+def save_profile(a: FirstRun):
+    """The first run, saved: her name and delivery date, her profile, her baby (born = the delivery date)."""
+    if not (a.consent.remember and a.consent.danger_to_asha):
+        return JSONResponse({"error": "remembering her and telling the ASHA about danger signs are required"},
+                            status_code=400)
+    name = clean_name(a.name)
+    if not name:
+        return JSONResponse({"error": "name"}, status_code=400)
+    db.add_mother(a.sid, name, a.days)
+    has = a.asha == "yes"
+    db.set_profile(a.sid, {"birth": a.birth, "first_baby": a.first_baby, "problems": a.problems,
+                           "feeding": a.feeding, "lang": a.lang,
+                           "place": {"pincode": a.pincode, "village": clean_name(a.village) or None},
+                           "asha": {"has": a.asha, "name": clean_name(a.asha_name) or None if has else None,
+                                    "phone": a.asha_phone if has else None},
+                           "consent": {**a.consent.model_dump(), "at": db.now()}})
+    db.set_baby(a.sid, clean_name(a.baby_name) or None, a.baby_sex, db.mother(a.sid)["delivered"], a.birth_kg)
+    session(a.sid).update(lang=a.lang, asked=False)
+    return {"ok": True, **me(a.sid)}
+
 
 @app.get("/api/history")
 def history(sid: str):
@@ -515,10 +710,71 @@ def me(sid: str):
     tip = CARDS[day % len(CARDS)]   # a different sourced card each day, never a model's words
     return {
         "name": m["name"], "day": day, "moods": [r["score"] for r in db.moods(sid)],
+        "ready": db.profile(sid) is not None, "baby": db.baby(sid),
+        # Her ASHA as she told it (None: never asked, a phone caller), and her nearest government centres.
+        "asha": (db.profile(sid) or {}).get("asha"), "near": nearest(sid),
         "next_visit": next((d for d in VISIT_DAYS if d >= day), None),
         "mood_due": mood_due(sid, day),
         "tip": {"id": tip["id"], "say": tip["say"], "say_hi": tip["say_hi"], "source": tip["source"], "url": tip["url"]},
     }
+
+
+@app.get("/api/timeline")
+def timeline(sid: str):
+    """Safar, "Ab tak": what has happened so far, newest first. Facts only; the app says them in her language.
+    Thoughts of self-harm stay off it: her phone is often the family's phone. A mood alert is the mood item itself."""
+    m = db.mother(sid)
+    delivered = db.dt.date.fromisoformat(m["delivered"]) if m else None
+
+    def day(at):
+        return (db.dt.date.fromisoformat(at[:10]) - delivered).days if delivered else None
+
+    items, seen = [], set()
+    for t in db.answers(sid):                       # newest first: a topic asked twice shows once, the latest
+        if t["card"] in seen:
+            continue
+        if t["card"]:
+            seen.add(t["card"])
+        items.append({"at": t["at"], "kind": "question", "topic": TOPIC.get(t["card"]),
+                      "topic_hi": TOPIC_HI.get(t["card"])})
+    for r in db.moods(sid):
+        level = "high" if r["score"] >= mood.LIKELY else "mid" if r["score"] >= mood.POSSIBLE else "ok"
+        items.append({"at": r["at"], "kind": "mood", "level": level})
+    for a in db.alerts_for(sid):
+        if a["kind"] in ("mother", "baby", "sos"):
+            items.append({"at": a["at"], "kind": "alert", "alert": a["kind"], "done": bool(a["done"])})
+    when = {v["day"]: v for v in VACCINES}
+    for r in db.vaccine_marks(sid):
+        if r["stop"] in when:
+            v = when[r["stop"]]
+            items.append({"at": r["at"], "kind": "vaccine", "status": r["status"], "when": v["when"],
+                          "when_hi": v["when_hi"]})
+    items.sort(key=lambda i: i["at"], reverse=True)
+    for i in items:
+        i["day"] = day(i["at"])
+    # What comes next: every vaccine visit with her mark (the app picks the next one by her day), and the mood check.
+    vaccines = [{k: v[k] for k in ("day", "when", "when_hi", "status")} for v in baby(sid)["visits"]]
+    return {"day": m["day"] if m else None, "visit_days": list(VISIT_DAYS), "items": items[:30], "vaccines": vaccines,
+            "mood_due_in": mood_due_in(m, sid) if m else None}
+
+
+def baby(sid):
+    m, marks = db.mother(sid), db.vaccines(sid)
+    return {"day": m["day"] if m else None, "visits": [{**v, "status": marks.get(v["day"])} for v in VACCINES]}
+
+
+@app.get("/api/baby")
+def get_baby(sid: str):
+    """Her baby's vaccine visits, each with what she marked: 'given', 'check' (ASHA reads the card) or none."""
+    return baby(sid)
+
+
+@app.post("/api/baby/vaccine")
+def mark_vaccine(sid: str = Form(...), stop: int = Form(...), status: str = Form("")):
+    if stop not in VACCINE_DAYS or status not in ("given", "check", ""):
+        return {"error": "unknown visit or status"}
+    db.set_vaccine(sid, stop, status)
+    return baby(sid)
 
 
 @app.get("/api/alerts")
@@ -536,7 +792,10 @@ def asha():
     mothers, topics = db.overview()
     for t in topics:
         t["topic"] = BY_ID[t["card"]]["myth"] if t["card"] in BY_ID else t["card"]
-    return {"asha": ASHA_NAME, "mothers": [{k: m[k] for k in ("sid", "name", "day", "moods", "open", "asked")}
+    when = {v["day"]: v["when"] for v in VACCINES}
+    for m in mothers:
+        m["teeka_check"] = [when[d] for d in m["teeka_check"] if d in when]   # "6 hafte": read her card at the visit
+    return {"asha": ASHA_NAME, "mothers": [{k: m[k] for k in ("sid", "name", "day", "moods", "open", "asked", "teeka_check")}
                                           for m in mothers], "topics": topics, **get_alerts()}
 
 

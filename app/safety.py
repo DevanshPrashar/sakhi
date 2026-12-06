@@ -33,6 +33,31 @@ HELP = {
     },
 }
 
+# The same help for a mother who told Sakhi no ASHA visits her (or she doesn't know one). Sakhi never promises to
+# tell an ASHA who doesn't exist: she points to 108 and the nearest government hospital (main.py adds which one).
+HELP_NO_ASHA = {
+    "mother": {
+        "say": "Ye khatre ka nishaan ho sakta hai. Abhi 108 pe call karo ya sabse paas ke sarkari aspataal jao. "
+               "Akeli mat raho, ghar mein kisi ko abhi batao.",
+        "call": [["108", "Ambulance 108"]],
+        "say_hi": "ये ख़तरे का निशान हो सकता है। अभी 108 पे कॉल करो या सबसे पास के सरकारी अस्पताल जाओ। अकेली मत रहो, घर में किसी को अभी बताओ।",
+        "call_hi": [["108", "एम्बुलेंस 108"]],
+    },
+    "mind": {
+        "say": "Aapne ye baat mujhse kahi, ye bahut himmat ki baat hai. Aap akeli nahi ho, abhi Tele-MANAS "
+               "14416 pe muft aur chupchaap baat kar sakti ho. Ghar mein kisi apne ko bhi abhi batao.",
+        "call": [["14416", "Tele-MANAS 14416"], ["112", "Emergency 112"]],
+        "say_hi": "आपने ये बात मुझसे कही, ये बहुत हिम्मत की बात है। आप अकेली नहीं हो, अभी टेली-मानस 14416 पे मुफ़्त और चुपचाप बात कर सकती हो। घर में किसी अपने को भी अभी बताओ।",
+        "call_hi": [["14416", "टेली-मानस 14416"], ["112", "इमरजेंसी 112"]],
+    },
+    "baby": {
+        "say": "Bacche mein ye khatre ka nishaan ho sakta hai. Bacche ko abhi aspataal le jao ya 108 pe call karo.",
+        "call": [["108", "Ambulance 108"]],
+        "say_hi": "बच्चे में ये ख़तरे का निशान हो सकता है। बच्चे को अभी अस्पताल ले जाओ या 108 पे कॉल करो।",
+        "call_hi": [["108", "एम्बुलेंस 108"]],
+    },
+}
+
 # Romanised Hinglish (Whisper with language=en), Devanagari (language=hi) and
 # English (Whisper sometimes translates): the same sign in all three.
 PATTERNS = {

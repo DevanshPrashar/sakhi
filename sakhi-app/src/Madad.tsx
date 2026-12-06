@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { css } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { sos, status } from './api';
+import { me, sos, status, type Me } from './api';
+import NearList from './Near';
 import { c, f } from './theme';
 import { buzz, CSS_EASE_OUT, Icon, PressScale, useLang } from './ui';
 
 // SOS opens this screen; nothing is sent just by opening it, so a stray tap on Ghar alerts no one.
-// The big button alerts her ASHA at once. Calls open the phone's dialer with the number filled in: Android and
+// The big button alerts her ASHA at once. A mother who told Sakhi no ASHA visits her (first run) sees no ASHA
+// promise and no ASHA line: 108 comes first, and her nearest government centres are listed with directions. Calls open the phone's dialer with the number filled in: Android and
 // iOS never let an app place a call to 108 or 112 by itself, so one more tap on "Call" is the most there is.
 
 type Sent = 'no' | 'sending' | 'yes' | 'failed';
@@ -35,6 +37,8 @@ const T = {
     emergency: 'Emergency',
     emergencySub: 'Police, aag, sab ke liye',
     alone: 'Akeli mat raho. Ghar mein kisi ko abhi batao.',
+    noAsha: 'Abhi 108 pe call karo, ya neeche diye sabse paas ke sarkari aspataal jao.',
+    near: 'Paas ke sarkari kendra',
   },
   hi: {
     title: 'मदद',
@@ -57,6 +61,8 @@ const T = {
     emergency: 'इमरजेंसी',
     emergencySub: 'पुलिस, आग, सबके लिए',
     alone: 'अकेली मत रहो। घर में किसी को अभी बताओ।',
+    noAsha: 'अभी 108 पे कॉल करो, या नीचे दिए सबसे पास के सरकारी अस्पताल जाओ।',
+    near: 'पास के सरकारी केंद्र',
   },
 };
 
@@ -65,12 +71,20 @@ export default function Madad() {
   const t = T[lang];
   const [sent, setSent] = useState<Sent>('no');
   const [asha, setAsha] = useState({ name: lang === 'hi' ? 'आशा दीदी' : 'ASHA didi', phone: '' });
+  const [mine, setMine] = useState<Me | null>(null);
 
   useEffect(() => {
-    status()
-      .then((st) => setAsha({ name: st.asha, phone: st.asha_phone }))
+    // Her own ASHA if she named one at first run; the demo ASHA (server settings) otherwise.
+    Promise.all([status(), me().catch(() => null)])
+      .then(([st, m]) => {
+        setMine(m);
+        const own = m?.asha?.has === 'yes' ? m.asha : null;
+        setAsha({ name: own?.name ? `${own.name} didi` : st.asha, phone: own?.phone ?? st.asha_phone });
+      })
       .catch(() => {}); // offline: the 108 and 112 buttons still work, they need no server
   }, []);
+  // She said no ASHA visits her, or she doesn't know one: promise nothing about an ASHA.
+  const noAsha = !!mine?.asha && mine.asha.has !== 'yes';
 
   const alertAsha = async (via: 'button' | '108' | '112') => {
     if (sent === 'yes' || sent === 'sending') return;
@@ -92,7 +106,7 @@ export default function Madad() {
 
   const lines = [
     { key: '108', name: t.ambulance, sub: t.ambulanceSub, num: '108', via: '108' as const },
-    { key: 'asha', name: asha.name, sub: asha.phone ? t.ashaSub : t.noNumber, num: asha.phone },
+    ...(noAsha ? [] : [{ key: 'asha', name: asha.name, sub: asha.phone ? t.ashaSub : t.noNumber, num: asha.phone }]),
     { key: '14416', name: t.manas, sub: t.manasSub, num: '14416' },
     { key: '112', name: t.emergency, sub: t.emergencySub, num: '112', via: '112' as const },
   ];
@@ -107,8 +121,16 @@ export default function Madad() {
       </View>
 
       <ScrollView contentContainerStyle={s.body}>
-        {/* The one button: tell her ASHA now */}
-        {sent === 'yes' ? (
+        {/* The one button: tell her ASHA now. No ASHA: say plainly where help is instead. */}
+        {noAsha ? (
+          <View style={s.noAsha} accessibilityLiveRegion="polite">
+            <View style={s.bigIcon}><Icon name="alert" size={30} color="#FFFFFF" /></View>
+            <View style={s.fill}>
+              <Text style={s.bigTitle}>{t.big}</Text>
+              <Text style={s.bigSub}>{t.noAsha}</Text>
+            </View>
+          </View>
+        ) : sent === 'yes' ? (
           <Animated.View style={[s.done, mo.rise]} accessibilityLiveRegion="assertive">
             <View style={s.doneIcon}><Icon name="check" size={22} color="#FFFFFF" /></View>
             <View style={s.fill}>
@@ -159,6 +181,13 @@ export default function Madad() {
           ))}
         </View>
 
+        {mine?.near && (
+          <>
+            <Text style={s.h2}>{t.near}</Text>
+            <NearList near={mine.near} />
+          </>
+        )}
+
         <Text style={s.alone}>{t.alone}</Text>
       </ScrollView>
     </SafeAreaView>
@@ -174,6 +203,10 @@ const s = StyleSheet.create({
   body: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 24, gap: 14 },
 
   big: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.red, borderRadius: 20,
+    paddingHorizontal: 18, paddingVertical: 20, minHeight: 104,
+  },
+  noAsha: {
     flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.red, borderRadius: 20,
     paddingHorizontal: 18, paddingVertical: 20, minHeight: 104,
   },
