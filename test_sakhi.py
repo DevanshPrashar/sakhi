@@ -131,6 +131,28 @@ assert main.handle("h", "Bacche ka teeka kab lagega?")["kind"] == "general"     
 main.brain.ask_json = lambda system, user: {"intent": "thanks"}
 assert main.handle("h", "शुक्रिया")["kind"] == "general"                              # a thank-you is not refused
 
+# Asking about Sakhi gets her fixed intro, never the "only health" line, and no model call.
+def no_model(system, user):
+    raise AssertionError("asking about Sakhi must not call the model")
+main.brain.ask_json = no_model
+for q in ("Who are you?", "aap kaun ho", "Tum kya kar sakti ho?", "Are you a doctor?", "आप कौन हो?"):
+    r = main.handle("h", q)
+    assert r["kind"] == "about" and "sirf" not in r["say"] and "सिर्फ़" not in r["say"], q
+for q in ("Mere doctor ne kaha aaram karo", "Kaun sa khaana achha hai?", "who gave you this?"):
+    assert not main.ABOUT_RE.search(q), q
+main.brain.ask_json = lambda system, user: {"intent": "about"}                      # the router can name it too
+assert main.handle("h", "Tumhe kisne banaya?")["kind"] == "about"
+assert main.safety.check("Who are you? Mujhe bahut khoon aa raha hai") == "mother"   # danger still comes first
+assert main.handle("h2", "Who are you? Mujhe bahut khoon aa raha hai")["kind"] == "danger"
+
+# Before she has said her name and days, an answer ends by asking again, and her next words are read for them.
+main.respond("new", "Who are you?")  # spoken() needs no key: no Cartesia key here, so no audio
+r = main.respond("new2", "Who are you?")
+assert r["say"].startswith(main.ABOUT) and r["say"].endswith(main.ASK_AGAIN) and main.session("new2")["asked"]
+main.brain.ask_json = lambda system, user: {"name": "kavita", "days": 4}
+assert "Kavita" in main.respond("new2", "Kavita, chaar din")["say"] and main.db.mother("new2")
+assert not main.respond("new2", "Who are you?")["say"].endswith(main.ASK_AGAIN)      # known: no re-ask
+
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check})
 print("all checks pass")

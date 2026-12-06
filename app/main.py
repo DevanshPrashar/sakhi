@@ -30,6 +30,7 @@ load_dotenv()   # before the modules read their env
 
 import httpx  # noqa: E402
 from fastapi import FastAPI, File, Form, UploadFile  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, StreamingResponse  # noqa: E402
 
 from . import brain, db, mood, safety, voice  # noqa: E402
@@ -52,6 +53,9 @@ ASHA_NAME = os.getenv("ASHA_NAME", "Sunita didi")
 ASHA_PHONE = os.getenv("ASHA_PHONE", "")
 
 app = FastAPI(title="Sakhi")
+# The Expo app's web view runs on another origin (the phone app needs no CORS). Comma-separated list.
+app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:8081").split(","),
+                   allow_methods=["*"], allow_headers=["*"])
 sessions = {}   # ponytail: conversation-in-progress only (mood step, open offer); the rest is in db.py
 
 MOOD_ASK = re.compile(r"haal\s*pooch|mood\s*check|mann\s*(theek|thik)\s*nahi|man\s*nahi\s*lag|udaas|ro\s*rahi"
@@ -73,8 +77,8 @@ ROUTER = """You route what a new mother (after giving birth, rural North India) 
 She speaks Hindi, Hinglish or English. Myth cards (id: topic):
 {cards}
 
-Return JSON {{"danger": true|false, "intent": "card"|"mood"|"elders"|"greeting"|"thanks"|"other"|"off_topic",
-"card": "<id>"|null}}
+Return JSON {{"danger": true|false,
+"intent": "card"|"mood"|"elders"|"greeting"|"thanks"|"about"|"other"|"off_topic", "card": "<id>"|null}}
 - danger: true if she describes a warning sign in herself or the baby: heavy bleeding, fever, foul discharge,
   severe headache or blurred vision, fits, fainting, breathlessness, chest pain, a painful swollen leg, severe
   belly pain, infected stitches, thoughts of harming herself or the baby; baby not feeding, breathing badly,
@@ -85,6 +89,8 @@ Return JSON {{"danger": true|false, "intent": "card"|"mood"|"elders"|"greeting"|
 - elders: she asks Sakhi to tell or explain something to her mother-in-law, Maaji or the family.
 - greeting: only a hello.
 - thanks: only thanks, ok, or goodbye.
+- about: she asks about Sakhi herself: who or what Sakhi is, Sakhi's name, what Sakhi can do, whether Sakhi is a
+  doctor or a real person, or how to use Sakhi. This is never off_topic.
 - other: a question about Sakhi's subject that no card covers: her own body, healing, food, rest, periods, family
   planning or mood after childbirth; breastfeeding; her baby's health, feeding, sleep, growth, vaccines or care.
 - off_topic: anything outside that subject: other people's health, general knowledge, news, politics, money,
@@ -109,6 +115,21 @@ OFF_TOPIC = ("Main sirf aapki aur aapke bacche ki sehat ke baare mein baat karti
              "aaram ya mann ki baat. Inme se kuch bhi poochhna ho toh zaroor poochho.")
 OFF_TOPIC_HI = ("मैं सिर्फ़ आपकी और आपके बच्चे की सेहत के बारे में बात करती हूँ, जैसे खाना, दूध पिलाना, आराम या "
                 "मन की बात। इनमें से कुछ भी पूछना हो तो ज़रूर पूछो।")
+
+# Who Sakhi is, said in code when she asks. Asking about Sakhi is not off-topic: no "only health" line here.
+ABOUT_RE = re.compile(r"\b(who|what)\s+(are|r)\s+(you|u)\b|\byour\s+name\b|what\s+can\s+you\s+do|are\s+you\s+(a\s+)?"
+                      r"(doctor|real|human|person|robot|bot|ai)\b|\b(aap|tum)\s*(hai\s*)?kaun\b|\bkaun\s*ho\b"
+                      r"|(aap|tum)\s*kya\s*kar\s*sakti|(aap|tum)\s*doctor\s*ho"
+                      r"|(आप|तुम)\s*कौन|कौन\s*हो|(आप|तुम)\s*क्या\s*कर\s*सकती|(आप|तुम)\s*डॉक्टर\s*हो", re.I)
+ABOUT = ("Main Sakhi hoon, aapki saheli. Aap mujhse apni aur apne bacche ki sehat, khaane, doodh pilane, ghar ki "
+         "salah ya mann ki kisi bhi baat ke baare mein poochh sakti ho. Main doctor nahi hoon, par zaroorat ho toh "
+         "ASHA didi aur 108 tak pahunchaungi.")
+ABOUT_HI = ("मैं सखी हूँ, आपकी सहेली। आप मुझसे अपनी और अपने बच्चे की सेहत, खाने, दूध पिलाने, घर की सलाह या मन "
+            "की किसी भी बात के बारे में पूछ सकती हो। मैं डॉक्टर नहीं हूँ, पर ज़रूरत हो तो आशा दीदी और 108 तक "
+            "पहुँचाऊँगी।")
+# Until she has said her name and days, every answer ends by asking again, so the question is never lost.
+ASK_AGAIN = "Ab bataiye, aapka naam kya hai, aur delivery ko kitne din hue?"
+ASK_AGAIN_HI = "अब बताइए, आपका नाम क्या है, और डिलीवरी को कितने दिन हुए?"
 
 ELDER_NOTE = """Write a short voice note from Sakhi to a new mother's elders. Write in {script},
 at most three sentences, very respectful (use "aap"), start with "{greet}" Thank them for caring for
@@ -270,6 +291,8 @@ def handle(sid, said):
     kind = safety.check(said)
     if kind:
         return danger(sid, kind, said, "code")
+    if ABOUT_RE.search(said):
+        return about(s)
     m = db.mother(sid)
     if not m and (s["asked"] or not s.get("tried")):   # typed or chip first, before any hello: try once
         s["tried"] = True
@@ -308,6 +331,8 @@ def handle(sid, said):
         return {"kind": "elders", "say": note, "source": {"name": card["source"], "url": card["url"]}}
     if what == "greeting":
         return opener(sid)
+    if what == "about":
+        return about(s)
     if what == "thanks":
         return {"kind": "general", "say": L(s, "Koi baat nahi. Aur kuch poochhna ho toh boliye.",
                                              "कोई बात नहीं। और कुछ पूछना हो तो बोलिए।")}
@@ -327,6 +352,10 @@ def off_topic(s):
     return {"kind": "off_topic", "say": L(s, OFF_TOPIC, OFF_TOPIC_HI)}
 
 
+def about(s):
+    return {"kind": "about", "say": L(s, ABOUT, ABOUT_HI)}
+
+
 def respond(sid, said):
     try:
         reply = handle(sid, said)
@@ -334,6 +363,10 @@ def respond(sid, said):
         return {"heard": said, "error": f"{e}: add it to .env and restart."}
     except httpx.HTTPError as e:
         return {"heard": said, "error": f"Model call failed ({type(e).__name__}). Try again."}
+    if reply["kind"] in ("about", "general", "off_topic", "card", "elders") and not db.mother(sid):
+        s = session(sid)
+        s["asked"] = True   # her next words are read as her name and days again
+        reply["say"] += " " + L(s, ASK_AGAIN, ASK_AGAIN_HI)
     db.add_turn(sid, said, reply["kind"], reply.get("card"), reply["say"])
     return spoken(reply, heard=said)
 
