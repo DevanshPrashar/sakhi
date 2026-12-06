@@ -1,0 +1,56 @@
+import {
+  Mukta_400Regular,
+  Mukta_500Medium,
+  Mukta_600SemiBold,
+  Mukta_700Bold,
+  useFonts,
+} from '@expo-google-fonts/mukta';
+import { Stack } from 'expo-router/stack';
+import { StatusBar } from 'expo-status-bar';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { c } from '../theme';
+
+export default function Layout() {
+  const [loaded] = useFonts({ Mukta_400Regular, Mukta_500Medium, Mukta_600SemiBold, Mukta_700Bold });
+  const { width, height } = useWindowDimensions();
+  if (!loaded) return null; // splash stays up until Mukta is ready, so text never jumps fonts
+
+  // Screen changes use the platform's own transition (animate-expo: never rebuilt in JS).
+  const app = <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }} />;
+
+  // The web view is for judges and for us on a laptop: show the app as the phone it is.
+  // A phone-sized browser (a judge scanning the QR) gets the app full screen; a wide one gets a phone frame.
+  if (Platform.OS === 'web' && width > 520) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <View style={s.desk}>
+          <View style={[s.phone, { height: Math.min(860, height - 48) }]}>{app}</View>
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      {app}
+    </SafeAreaProvider>
+  );
+}
+
+const s = StyleSheet.create({
+  desk: { flex: 1, backgroundColor: c.line, alignItems: 'center', justifyContent: 'center' },
+  phone: {
+    width: 400,
+    borderRadius: 40,
+    borderWidth: 10,
+    borderColor: c.ink,
+    backgroundColor: c.bg,
+    overflow: 'hidden',
+    shadowColor: c.roseD,
+    shadowOpacity: 0.25,
+    shadowRadius: 40,
+    shadowOffset: { width: 0, height: 24 },
+  },
+});
