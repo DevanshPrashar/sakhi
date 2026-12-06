@@ -186,12 +186,7 @@ def mood_every(day):
 
 def mood_due(sid, day):
     """A mood check is offered from day 3, then every mood_every(day) days. The greeting and Ghar both ask this."""
-    past = db.moods(sid)
-    if day < 3:
-        return False
-    if not past:
-        return True
-    return (db.today() - db.dt.date.fromisoformat(past[-1]["at"][:10])).days >= mood_every(day)
+    return mood_due_in({"day": day}, sid) == 0
 
 
 # ASHA home visits after a delivery (the home-based newborn care schedule), by day since delivery.
@@ -308,12 +303,8 @@ def her_story(sid):
         lines.append("Her baby also gets formula or other milk.")
     if b:
         who = {"girl": "a girl", "boy": "a boy"}.get(b["sex"] or "")
-        if who and b["name"]:
-            lines.append(f"Her baby is {who} named {b['name']}.")
-        elif who:
-            lines.append(f"Her baby is {who}.")
-        elif b["name"]:
-            lines.append(f"Her baby is named {b['name']}.")
+        if who or b["name"]:
+            lines.append("Her baby is " + " named ".join(filter(None, [who, b["name"]])) + ".")
         if b["birth_kg"]:
             lines.append(f"The baby weighed {b['birth_kg']:g} kg at birth.")
     return " About her, from her own answers: " + " ".join(lines) if lines else ""
@@ -325,21 +316,24 @@ def mood_shared(sid):
     return ((db.profile(sid) or {}).get("consent") or {}).get("mood_to_asha", True)
 
 
+def missing(s):
+    """What Sakhi still doesn't know about her: "days", "name" or "both"."""
+    name, days = s.get("name"), s.get("days")
+    return "days" if name and days is None else "name" if days is not None and not name else "both"
+
+
 def asked_for(s):
-    """The question Sakhi last put to her about herself: only the part she hasn't told yet."""
-    if s.get("name") and s.get("days") is None:
-        return "How many days since your delivery?"
-    if s.get("days") is not None and not s.get("name"):
-        return "What is your name?"
-    return "What is your name, and how many days since your delivery?"
+    """The question Sakhi last put to her about herself (for the model): only the part she hasn't told yet."""
+    return {"days": "How many days since your delivery?", "name": "What is your name?",
+            "both": "What is your name, and how many days since your delivery?"}[missing(s)]
 
 
 def still_to_ask(s, again=False):
     """Ask only what Sakhi doesn't know yet, so she is never asked her name twice."""
-    name, days = s.get("name"), s.get("days")
-    if name and days is None:
-        return L(s, f"{name}, delivery ko kitne din hue?", f"{name}, डिलीवरी को कितने दिन हुए?")
-    if days is not None and not name:
+    gap = missing(s)
+    if gap == "days":
+        return L(s, f"{s['name']}, delivery ko kitne din hue?", f"{s['name']}, डिलीवरी को कितने दिन हुए?")
+    if gap == "name":
         return L(s, "Aapka naam kya hai?", "आपका नाम क्या है?")
     return L(s, ASK_AGAIN, ASK_AGAIN_HI) if again else L(s, ASK_ABOUT_HER, ASK_ABOUT_HER_HI)
 
@@ -758,15 +752,11 @@ def timeline(sid: str):
             "mood_due_in": mood_due_in(m, sid) if m else None}
 
 
-def baby(sid):
+@app.get("/api/baby")
+def baby(sid: str):
+    """Her baby's vaccine visits, each with what she marked: 'given', 'check' (ASHA reads the card) or none."""
     m, marks = db.mother(sid), db.vaccines(sid)
     return {"day": m["day"] if m else None, "visits": [{**v, "status": marks.get(v["day"])} for v in VACCINES]}
-
-
-@app.get("/api/baby")
-def get_baby(sid: str):
-    """Her baby's vaccine visits, each with what she marked: 'given', 'check' (ASHA reads the card) or none."""
-    return baby(sid)
 
 
 @app.post("/api/baby/vaccine")

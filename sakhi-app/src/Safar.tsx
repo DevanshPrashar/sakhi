@@ -8,7 +8,6 @@ import { c, f } from './theme';
 import { age, CSS_EASE_OUT, Icon, later, monthOfLife, PressScale, useLang, type IconName } from './ui';
 
 // The server sends these too; this copy draws the calendar while it loads or when it can't be reached.
-const VISIT_DAYS = [3, 7, 14, 21, 28, 42];
 
 const T = {
   hinglish: {
@@ -104,7 +103,7 @@ export default function Safar() {
 
   // null until she has told Sakhi her days (as on Ghar): then no calendar and nothing "next" is guessed.
   const day = data?.day ?? null;
-  const visits = data?.visit_days ?? VISIT_DAYS;
+  const visits = data?.visit_days ?? []; // the server's schedule (one list, in main.py)
   // ASHA home visits follow the government schedule (days 3 to 42); they are dates in her months, not an end point.
   const next = day === null ? undefined : visits.find((d) => d >= day);
   const vaccines = data?.vaccines ?? [];

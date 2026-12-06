@@ -1,9 +1,8 @@
 // The Sakhi server (FastAPI, port 8020). The same server the web page and the phone call use.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
-import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
-import { setLang, type Lang } from './ui';
+import { setLang, store, type Lang } from './ui';
 
 // Expo Go on the phone reaches the laptop by the address it loaded the app from; the web view uses localhost.
 const lanHost = Constants.expoConfig?.hostUri?.split(':')[0];
@@ -19,21 +18,20 @@ export type Login = { sid: string; name: string; day: number | null; lang: Lang;
 const LOGIN_KEY = 'sakhi.login'; // the old random per-phone id ('sakhi.sid') is left behind: those phones log in once
 
 let login_: Login | null = null;
-let phase: Phase = 'loading';
-const phaseSubs = new Set<() => void>();
-function setLogin(l: Login | null) {
+const phase = store<Phase>('loading');
+export const usePhase = phase.useValue;
+export const currentLogin = () => login_;
+
+// Who is signed in, in memory: the phase decides which screens the layout shows.
+function apply(l: Login | null) {
   login_ = l;
-  phase = !l ? 'out' : l.ready ? 'in' : 'firstrun';
   if (l) setLang(l.lang);
-  phaseSubs.forEach((f) => f());
+  phase.set(!l ? 'out' : l.ready ? 'in' : 'firstrun');
+}
+function setLogin(l: Login | null) {
+  apply(l);
   return l ? AsyncStorage.setItem(LOGIN_KEY, JSON.stringify(l)) : AsyncStorage.removeItem(LOGIN_KEY);
 }
-export const usePhase = () =>
-  useSyncExternalStore(
-    (f) => (phaseSubs.add(f), () => phaseSubs.delete(f)),
-    () => phase,
-  );
-export const currentLogin = () => login_;
 
 // On app start: whoever was signed in on this phone. No network needed.
 export async function restore() {
@@ -42,10 +40,7 @@ export async function restore() {
   try {
     l = saved ? JSON.parse(saved) : null;
   } catch {}
-  login_ = l;
-  phase = !l ? 'out' : l.ready ? 'in' : 'firstrun';
-  if (l) setLang(l.lang);
-  phaseSubs.forEach((f) => f());
+  apply(l);
 }
 
 export async function sid(): Promise<string> {
@@ -59,9 +54,7 @@ export async function logIn(phone: string, name: string, lang: Lang) {
   f.append('phone', phone);
   f.append('name', name);
   f.append('lang', lang);
-  const r = await fetch(`${BASE}/api/login`, { method: 'POST', body: f });
-  const j = await r.json();
-  if (!r.ok || j.error) throw new Error(j.error ?? `/api/login ${r.status}`);
+  const j = await post<{ sid: string; name: string | null; day: number | null; lang: Lang; known: boolean }>('/api/login', f);
   // A known mother keeps the name Sakhi has for her; a new one, the name she typed.
   await setLogin({ sid: j.sid, name: j.name ?? name, day: j.day, lang: j.lang, ready: j.known });
 }
@@ -90,13 +83,7 @@ export type FirstRun = {
 export async function saveFirstRun(a: FirstRun, lang: Lang) {
   const l = login_;
   if (!l) throw new Error('not logged in');
-  const r = await fetch(`${BASE}/api/profile`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...a, sid: l.sid, name: l.name, lang }),
-  });
-  const j = await r.json();
-  if (!r.ok || j.error) throw new Error(j.error ?? `/api/profile ${r.status}`);
+  await post('/api/profile', { ...a, sid: l.sid, name: l.name, lang });
   await setLogin({ ...l, lang, day: a.days, ready: true });
 }
 
@@ -112,11 +99,27 @@ export type Reply = {
   error?: string;
 };
 
-async function post<T>(path: string, form: FormData): Promise<T> {
-  const r = await fetch(`${BASE}${path}`, { method: 'POST', body: form });
+// A form or JSON in, the reply out. A failed request throws with the server's own message. A reply that carries
+// `error` with a 200 (a turn whose key is missing) comes back as data: the talk screen shows it to her.
+async function post<T>(path: string, body: FormData | object): Promise<T> {
+  const json = !(body instanceof FormData);
+  const r = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    body: json ? JSON.stringify(body) : body,
+    headers: json ? { 'Content-Type': 'application/json' } : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? `${path} ${r.status}`);
+  return j;
+}
+
+async function get<T>(path: string): Promise<T> {
+  const r = await fetch(`${BASE}${path}`);
   if (!r.ok) throw new Error(`${path} ${r.status}`);
   return r.json();
 }
+
+const withSid = async (path: string) => `${path}?sid=${encodeURIComponent(await sid())}`;
 
 export const voiceUrl = (audio?: string | null) => (audio ? `${BASE}${audio}` : null);
 
@@ -156,27 +159,17 @@ export type Place = {
 export type Near = { pincode: string; approx: boolean; places: Place[]; credit: string };
 
 export async function nearby(pincode: string): Promise<Near | null> {
-  const r = await fetch(`${BASE}/api/nearby?pincode=${encodeURIComponent(pincode)}`);
-  if (!r.ok) throw new Error(`/api/nearby ${r.status}`);
-  const j = await r.json();
+  const j = await get<Near>(`/api/nearby?pincode=${encodeURIComponent(pincode)}`);
   return j.places ? j : null;
 }
 
 // Directions to a centre in the phone's maps app (the centre's position only, nothing about her).
 export const mapsUrl = (p: Place) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
 
-export async function me(): Promise<Me> {
-  const r = await fetch(`${BASE}/api/me?sid=${encodeURIComponent(await sid())}`);
-  if (!r.ok) throw new Error(`/api/me ${r.status}`);
-  return r.json();
-}
+export const me = async () => get<Me>(await withSid('/api/me'));
 
 // Who her ASHA is, and whether there is a number to call.
-export async function status(): Promise<{ asha: string; asha_phone: string }> {
-  const r = await fetch(`${BASE}/api/status`);
-  if (!r.ok) throw new Error(`/api/status ${r.status}`);
-  return r.json();
-}
+export const status = () => get<{ asha: string; asha_phone: string }>('/api/status');
 
 // Mere sawaal: her answered questions, newest first (GET /api/history).
 export type Answer = {
@@ -191,11 +184,7 @@ export type Answer = {
   audio: string | null;
 };
 
-export async function history(): Promise<Answer[]> {
-  const r = await fetch(`${BASE}/api/history?sid=${encodeURIComponent(await sid())}`);
-  if (!r.ok) throw new Error(`/api/history ${r.status}`);
-  return (await r.json()).items;
-}
+export const history = async () => (await get<{ items: Answer[] }>(await withSid('/api/history'))).items;
 
 export async function hello(): Promise<Reply> {
   const f = new FormData();
@@ -239,21 +228,14 @@ export type Visit = {
 };
 export type BabyInfo = { day: number | null; visits: Visit[] };
 
-export async function getBaby(): Promise<BabyInfo> {
-  const r = await fetch(`${BASE}/api/baby?sid=${encodeURIComponent(await sid())}`);
-  if (!r.ok) throw new Error(`/api/baby ${r.status}`);
-  return r.json();
-}
+export const getBaby = async () => get<BabyInfo>(await withSid('/api/baby'));
 
 export async function markVaccine(stop: number, status: VaccineStatus): Promise<BabyInfo> {
   const f = new FormData();
   f.append('sid', await sid());
   f.append('stop', String(stop));
   f.append('status', status ?? '');
-  const r = await fetch(`${BASE}/api/baby/vaccine`, { method: 'POST', body: f });
-  const j = await r.json();
-  if (!r.ok || j.error) throw new Error(j.error ?? `/api/baby/vaccine ${r.status}`);
-  return j;
+  return post<BabyInfo>('/api/baby/vaccine', f);
 }
 
 // ---- Safar: her 42 days and what has happened so far (GET /api/timeline), newest first ----
@@ -271,8 +253,4 @@ export type Timeline = {
   mood_due_in: number | null; // days until her next mood check; null until she has told Sakhi her days
 };
 
-export async function timeline(): Promise<Timeline> {
-  const r = await fetch(`${BASE}/api/timeline?sid=${encodeURIComponent(await sid())}`);
-  if (!r.ok) throw new Error(`/api/timeline ${r.status}`);
-  return r.json();
-}
+export const timeline = async () => get<Timeline>(await withSid('/api/timeline'));

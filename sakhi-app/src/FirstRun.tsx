@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { currentLogin, logOut, nearby, saveFirstRun, type FirstRun as Answers, type Near } from './api';
 import NearList from './Near';
 import { c, f } from './theme';
-import { buzz, CSS_EASE_OUT, Icon, PressScale, useLang, type Lang } from './ui';
+import { buzz, CSS_EASE_OUT, Icon, PressScale, Tick, useLang, type Lang } from './ui';
 
 // The first run (plan/03): nine questions, one per screen (* = she may skip), then her consent, then
 // "Sab taiyaar" with "Badlo" on each answer. Back works on every step and keeps her answers.
@@ -19,6 +19,10 @@ type Step = 'days' | 'birth' | 'first' | 'problems' | 'baby' | 'weight' | 'feedi
 const QUESTIONS: Step[] = ['days', 'birth', 'first', 'problems', 'baby', 'weight', 'feeding', 'place', 'asha'];
 const STEPS: Step[] = [...QUESTIONS, 'consent', 'summary'];
 const SKIPPABLE: Step[] = ['problems', 'baby', 'weight', 'place'];
+// What "skip" clears on each skippable step.
+const CLEAR: Partial<Record<Step, Partial<Draft>>> = {
+  problems: { problems: [] }, baby: { sex: null, babyName: '' }, weight: { kg: '' }, place: { pin: '', village: '' },
+};
 type Unit = 'din' | 'hafte' | 'mahine';
 const PER: Record<Unit, number> = { din: 1, hafte: 7, mahine: 30 };
 const MAX_DAYS = 1100; // the server's limit: three years
@@ -360,10 +364,7 @@ export default function FirstRun() {
     } else setI(i + 1);
   };
   const skip = () => {
-    if (step === 'problems') set({ problems: [] });
-    if (step === 'baby') set({ sex: null, babyName: '' });
-    if (step === 'weight') set({ kg: '' });
-    if (step === 'place') set({ pin: '', village: '' });
+    set(CLEAR[step] ?? {});
     next();
   };
   const change = (s: Step) => {
@@ -772,19 +773,18 @@ function Summary({ d, lang, name, onChange }: { d: Draft; lang: Lang; name: stri
   const T_ = T[lang];
   const t = T_.summary;
   const a = toAnswers(d);
-  const pick = (pair: string[]) => pair[0];
   const rows: [string, string, Step | null][] = [
     [t.name, name, null],
     [t.days, t.ago(a.days), 'days'],
-    [t.birth, pick(T_.birth[a.birth]), 'birth'],
+    [t.birth, T_.birth[a.birth][0], 'birth'],
     [t.first, a.first_baby ? t.yes : t.no, 'first'],
     [t.problems, a.problems === null ? t.skipped : a.problems.length === 0 ? t.noneOf
-      : a.problems.map((p) => pick(T_.problems[p])).join(', '), 'problems'],
-    [t.baby, [a.baby_sex && pick(T_.baby[a.baby_sex]), a.baby_name].filter(Boolean).join(', ') || t.skipped, 'baby'],
+      : a.problems.map((p) => T_.problems[p][0]).join(', '), 'problems'],
+    [t.baby, [a.baby_sex && T_.baby[a.baby_sex][0], a.baby_name].filter(Boolean).join(', ') || t.skipped, 'baby'],
     [t.weight, a.birth_kg ? `${a.birth_kg} kg` : t.skipped, 'weight'],
-    [t.feeding, pick(T_.feeding[a.feeding]), 'feeding'],
+    [t.feeding, T_.feeding[a.feeding][0], 'feeding'],
     [t.place, [a.pincode, a.village].filter(Boolean).join(', ') || t.skipped, 'place'],
-    [t.asha, a.asha === 'yes' ? [pick(T_.asha.yes), a.asha_name].filter(Boolean).join(', ') : pick(T_.asha[a.asha]), 'asha'],
+    [t.asha, a.asha === 'yes' ? [T_.asha.yes[0], a.asha_name].filter(Boolean).join(', ') : T_.asha[a.asha][0], 'asha'],
     ...(a.asha === 'yes' ? [[t.mood, d.moodToAsha ? t.yes : t.no, 'consent'] as [string, string, Step]] : []),
   ];
   return (
@@ -823,11 +823,7 @@ function Option({ text: [title, sub], on, onPress }: { text: string[]; on: boole
         <Text style={s.optTitle}>{title}</Text>
         {!!sub && <Text style={s.optSub}>{sub}</Text>}
       </View>
-      <Animated.View style={[mo.tick, on && mo.tickOn]}>
-        <Animated.View style={[mo.check, on && mo.checkOn]}>
-          <Icon name="check" size={16} color="#FFFFFF" />
-        </Animated.View>
-      </Animated.View>
+      <Tick on={on} color={c.rose} size={16} />
     </PressScale>
   );
 }
@@ -936,17 +932,6 @@ const mo = css.create({
     transitionProperty: ['borderColor', 'backgroundColor'], transitionDuration: '180ms', transitionTimingFunction: CSS_EASE_OUT,
   },
   optionOn: { borderColor: c.rose, backgroundColor: c.blush },
-  tick: {
-    width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: c.pink3, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'transparent',
-    transitionProperty: ['backgroundColor', 'borderColor'], transitionDuration: '180ms', transitionTimingFunction: CSS_EASE_OUT,
-  },
-  tickOn: { backgroundColor: c.rose, borderColor: c.rose },
-  check: {
-    opacity: 0, transform: [{ scale: 0.6 }],
-    transitionProperty: ['opacity', 'transform'], transitionDuration: '180ms', transitionTimingFunction: CSS_EASE_OUT,
-  },
-  checkOn: { opacity: 1, transform: [{ scale: 1 }] },
   track: {
     width: 52, height: 30, borderRadius: 15, padding: 3, backgroundColor: c.switchOff,
     transitionProperty: 'backgroundColor', transitionDuration: '180ms', transitionTimingFunction: CSS_EASE_OUT,

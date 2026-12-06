@@ -6,7 +6,7 @@ import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getBaby, markVaccine, say, voiceUrl, type BabyInfo, type Reply, type VaccineStatus, type Visit } from './api';
 import { c, f } from './theme';
-import { addToday, age, buzz, CSS_EASE_OUT, Icon, later, PressScale, useLang, useToday } from './ui';
+import { addToday, age, buzz, CSS_EASE_OUT, Icon, later, PressScale, TEL, useLang, useToday } from './ui';
 
 // ponytail: the baby's name, sex and birth weight come with onboarding (plan/05 `babies`); until then she is "Baby".
 // The baby was born on the mother's day 0, so her age is the mother's day since delivery.
@@ -89,7 +89,6 @@ const T = {
 };
 
 // Only numbers the phone can dial; "asha" has no number in the demo (Talk does the same).
-const telFor: Record<string, string> = { '108': '108', '14416': '14416', '112': '112' };
 const OFFLINE_CALLS: Record<'hinglish' | 'hi', [string, string][]> = {
   hinglish: [['108', 'Ambulance 108']],
   hi: [['108', 'एम्बुलेंस 108']],
@@ -238,8 +237,8 @@ export default function Baby() {
           <Animated.View style={[s.danger, still ? null : mo.rise]} accessibilityLiveRegion="assertive">
             <Text style={s.dangerText}>{helpText}</Text>
             <View style={s.calls}>
-              {calls.filter(([k]) => telFor[k]).map(([k, label]) => (
-                <PressScale key={k} onPress={() => Linking.openURL(`tel:${telFor[k]}`)} label={`${t.call} ${label}`} style={s.callPill}>
+              {calls.filter(([k]) => TEL.has(k)).map(([k, label]) => (
+                <PressScale key={k} onPress={() => Linking.openURL(`tel:${k}`)} label={`${t.call} ${label}`} style={s.callPill}>
                   <Icon name="phone" size={16} color="#FFFFFF" />
                   <Text style={s.callText}>{label}</Text>
                 </PressScale>

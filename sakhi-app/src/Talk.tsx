@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { hello, say, turn, voiceUrl, type Reply } from './api';
 import { Orb } from './Orb';
 import { c, f } from './theme';
-import { buzz, CSS_EASE_OUT, Icon, PressScale, useLang } from './ui';
+import { buzz, CSS_EASE_OUT, Icon, PressScale, TEL, useLang } from './ui';
 
 // Everything Sakhi says comes from the server: cards, danger help and mood questions are fixed text there.
 type Msg =
@@ -79,7 +79,6 @@ const T = {
 
 // The sentence being spoken first (the voice streams sentence by sentence).
 const firstSentence = (t: string) => t.match(/^.*?[.।?](\s|$)/)?.[0] ?? t;
-const telFor: Record<string, string> = { '108': '108', '14416': '14416', '112': '112' };
 
 export default function Talk() {
   const lang = useLang();
@@ -319,8 +318,8 @@ export default function Talk() {
                 </Text>
                 {lastSakhi.kind === 'danger' && (
                   <View style={s.calls}>
-                    {(lastSakhi.call ?? []).filter(([k]) => telFor[k]).map(([k, label]) => (
-                      <PressScale key={k} onPress={() => Linking.openURL(`tel:${telFor[k]}`)} label={`${t.call} ${label}`} style={s.callPillRed}>
+                    {(lastSakhi.call ?? []).filter(([k]) => TEL.has(k)).map(([k, label]) => (
+                      <PressScale key={k} onPress={() => Linking.openURL(`tel:${k}`)} label={`${t.call} ${label}`} style={s.callPillRed}>
                         <Icon name="phone" size={16} color="#FFFFFF" />
                         <Text style={s.callText}>{label}</Text>
                       </PressScale>
@@ -379,8 +378,8 @@ export default function Talk() {
                   <Animated.View key={m.id} style={[s.card, s.danger, mo.arrive]}>
                     {body}
                     <View style={s.calls}>
-                      {(m.call ?? []).filter(([k]) => telFor[k]).map(([k, label]) => (
-                        <PressScale key={k} onPress={() => Linking.openURL(`tel:${telFor[k]}`)} label={`${t.call} ${label}`} style={s.callPill}>
+                      {(m.call ?? []).filter(([k]) => TEL.has(k)).map(([k, label]) => (
+                        <PressScale key={k} onPress={() => Linking.openURL(`tel:${k}`)} label={`${t.call} ${label}`} style={s.callPill}>
                           <Icon name="phone" size={16} color="#FFFFFF" />
                           <Text style={s.callText}>{label}</Text>
                         </PressScale>

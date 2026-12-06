@@ -244,7 +244,7 @@ assert main.respond("dz", "aur kya karun?")["kind"] != "danger"                 
 assert [v["day"] for v in main.VACCINES] == sorted(v["day"] for v in main.VACCINES)
 assert all(v["when"] and v["when_hi"] and v["names"] and v["looks"] and v["looks_hi"] and v["url"].startswith("https://")
            for v in main.VACCINES)
-assert all(v["status"] is None for v in main.get_baby("vac")["visits"])
+assert all(v["status"] is None for v in main.baby("vac")["visits"])
 assert main.mark_vaccine("vac", 0, "given")["visits"][0]["status"] == "given"
 assert main.mark_vaccine("vac", 42, "maybe") == {"error": "unknown visit or status"}
 assert main.mark_vaccine("vac", 5, "given") == {"error": "unknown visit or status"}       # not a visit day
@@ -254,7 +254,7 @@ main.brain.ask_json = lambda system, user: {"name": "sita", "days": 45}
 main.handle("vac", "Sita, 45 din")
 main.mark_vaccine("vac", 42, "check")
 row = next(m for m in main.asha()["mothers"] if m["sid"] == "vac")
-assert row["teeka_check"] == ["6 hafte"] and row["open"] == 0 and main.get_baby("vac")["day"] == 45
+assert row["teeka_check"] == ["6 hafte"] and row["open"] == 0 and main.baby("vac")["day"] == 45
 main.forget("vac")
 assert db.vaccines("vac") == {}
 

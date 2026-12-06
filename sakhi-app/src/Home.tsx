@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { logOut, me as loadMe, type Me } from './api';
 import { c, f } from './theme';
-import { addToday, age, buzz, CSS_EASE_OUT, EASE_OUT, Icon, monthOfLife, PressScale, setLang, useLang, useToday, type Lang } from './ui';
+import { addToday, age, buzz, CSS_EASE_OUT, EASE_OUT, Icon, monthOfLife, PressScale, setLang, Tick, useLang, useToday, type Lang } from './ui';
 
 // Everything about her comes from the server (/api/me): her name and day, the next ASHA visit, whether a mood check
 // is due, and the tip (a sourced card). Iron and feeds are ticked on the phone only, until Tier 2 stores them.
@@ -305,17 +305,6 @@ function DayRing({ day, lang }: { day: number; lang: Lang }) {
   );
 }
 
-// A tick fills teal and the check grows in from 60%, 180 ms: it confirms a state, so it is quick and quiet.
-function Tick({ on }: { on: boolean }) {
-  return (
-    <Animated.View style={[mo.tick, on && mo.tickOn]}>
-      <Animated.View style={[mo.check, on && mo.checkOn]}>
-        <Icon name="check" size={14} color="#FFFFFF" />
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
@@ -401,21 +390,6 @@ const mo = css.create({
     animationDuration: '140ms',
     animationTimingFunction: CSS_EASE_OUT,
   },
-  tick: {
-    width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: c.pink3, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'transparent',
-    transitionProperty: ['backgroundColor', 'borderColor'],
-    transitionDuration: '180ms',
-    transitionTimingFunction: CSS_EASE_OUT,
-  },
-  tickOn: { backgroundColor: c.teal, borderColor: c.teal },
-  check: {
-    opacity: 0, transform: [{ scale: 0.6 }],
-    transitionProperty: ['opacity', 'transform'],
-    transitionDuration: '180ms',
-    transitionTimingFunction: CSS_EASE_OUT,
-  },
-  checkOn: { opacity: 1, transform: [{ scale: 1 }] },
   // Absolute and childless, so animating width re-lays-out nothing else (and keeps the round end).
   barFill: {
     position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 3, backgroundColor: c.pink3,

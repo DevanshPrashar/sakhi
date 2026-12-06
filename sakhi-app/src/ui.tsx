@@ -4,35 +4,38 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Platform, Pressable, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { css, cubicBezier, Easing } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { c } from './theme';
 
-// ---- Language: one switch for the whole app (no state library; plan/02) ----
+// ---- One tiny shared store (no state library; plan/02): a value, its setter, and the hook that re-renders ----
+export function store<T>(init: T) {
+  let value = init;
+  const subs = new Set<() => void>();
+  const subscribe = (f: () => void) => (subs.add(f), () => void subs.delete(f));
+  return {
+    get: () => value,
+    set: (next: T) => {
+      value = next;
+      subs.forEach((f) => f());
+    },
+    useValue: () => useSyncExternalStore(subscribe, () => value),
+  };
+}
+
+// ---- Language: one switch for the whole app ----
 export type Lang = 'hinglish' | 'hi';
-let lang: Lang = 'hinglish';
-const subs = new Set<() => void>();
-export const setLang = (l: Lang) => {
-  lang = l;
-  subs.forEach((f) => f());
-};
-export const useLang = () =>
-  useSyncExternalStore(
-    (f) => (subs.add(f), () => subs.delete(f)),
-    () => lang,
-  );
+const langStore = store<Lang>('hinglish');
+export const setLang = langStore.set;
+export const useLang = langStore.useValue;
 
 // ---- Today's counts: Ghar and Baby show the same feeds and wet nappies ----
 // ponytail: in memory until POST /api/log (plan/05, T2) keeps them on the server.
 export type Today = { feeds: number; nappies: number };
-let today: Today = { feeds: 0, nappies: 0 };
-const todaySubs = new Set<() => void>();
-export const addToday = (k: keyof Today) => {
-  today = { ...today, [k]: today[k] + 1 };
-  todaySubs.forEach((f) => f());
-};
-export const useToday = () =>
-  useSyncExternalStore(
-    (f) => (todaySubs.add(f), () => todaySubs.delete(f)),
-    () => today,
-  );
+const todayStore = store<Today>({ feeds: 0, nappies: 0 });
+export const addToday = (k: keyof Today) => todayStore.set({ ...todayStore.get(), [k]: todayStore.get()[k] + 1 });
+export const useToday = todayStore.useValue;
+
+// Numbers a call button may dial directly (the server's danger replies name them).
+export const TEL = new Set(['108', '14416', '112']);
 
 // ---- Time words: the same steps as the server's since() (days to 6 weeks, then weeks, months, years) ----
 // Postpartum does not end at day 42: recovery runs for months, so the app keeps counting.
@@ -104,7 +107,29 @@ export function PressScale({
   );
 }
 
+// A tick fills with colour and the check grows in from 60%, 180 ms: it confirms a state, so it is quick and quiet.
+// Teal for a task done (Ghar), rose for an answer chosen (first run).
+export function Tick({ on, color = c.teal, size = 14 }: { on: boolean; color?: string; size?: number }) {
+  return (
+    <Animated.View style={[press.tick, on && { backgroundColor: color, borderColor: color }]}>
+      <Animated.View style={[press.check, on && press.checkOn]}>
+        <Icon name="check" size={size} color="#FFFFFF" />
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
 const press = css.create({
+  tick: {
+    width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: c.pink3, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'transparent',
+    transitionProperty: ['backgroundColor', 'borderColor'], transitionDuration: '180ms', transitionTimingFunction: CSS_EASE_OUT,
+  },
+  check: {
+    opacity: 0, transform: [{ scale: 0.6 }],
+    transitionProperty: ['opacity', 'transform'], transitionDuration: '180ms', transitionTimingFunction: CSS_EASE_OUT,
+  },
+  checkOn: { opacity: 1, transform: [{ scale: 1 }] },
   base: {
     transform: [{ scale: 1 }],
     transitionProperty: 'transform',

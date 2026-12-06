@@ -132,7 +132,7 @@ def alert_done(alert_id):
 
 def vaccines(sid):
     """{visit day: 'given' | 'check'} for one baby. 'check' = some were missed or she is not sure: the ASHA reads the card."""
-    return {r["stop"]: r["status"] for r in q("SELECT stop, status FROM vaccines WHERE sid=?", (sid,))}
+    return {r["stop"]: r["status"] for r in vaccine_marks(sid)}
 
 
 def vaccine_marks(sid):
