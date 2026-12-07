@@ -69,7 +69,8 @@ export type FirstRun = {
   days: number;
   birth: 'normal' | 'operation';
   first_baby: boolean;
-  problems: ('bp' | 'low_blood' | 'sugar')[] | null;
+  problems: ('bp' | 'low_blood' | 'sugar' | 'tear' | 'bleeding' | 'thyroid' | 'other')[] | null;
+  problems_other: string | null; // "Something else", in her own words (only when she chose it)
   baby_sex: 'girl' | 'boy' | null;
   baby_name: string | null;
   birth_kg: number | null;

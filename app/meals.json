@@ -300,10 +300,14 @@
                     "hi": "दूध पिलाने से भूख और प्यास ज़्यादा लगती है: हर बार दूध पिलाते समय एक गिलास पानी पियो, और रात को पास में कुछ खाने को रखो।"},
     "low_blood": {"en": "For low blood: have iron foods (green leafy sabzi, chana, gur, ragi) with lemon, amla or a fruit, and keep tea away from meals.",
                   "hi": "ख़ून की कमी के लिए: आयरन वाली चीज़ें (हरी पत्तेदार सब्ज़ी, चना, गुड़, रागी) नींबू, आँवला या फल के साथ लो, और खाने के साथ चाय मत पियो।"},
+    "bleeding": {"en": "After heavy bleeding your body has blood to rebuild: have iron foods with lemon, amla or a fruit at most meals, and keep taking your iron tablets.",
+                 "hi": "बहुत ख़ून बहने के बाद शरीर को ख़ून फिर से बनाना है: ज़्यादातर खाने में आयरन वाली चीज़ें नींबू, आँवला या फल के साथ लो, और आयरन की गोली लेती रहो।"},
     "sugar": {"en": "Because of high sugar: sweet foods are left out. Choose whole grains and dal, skip sweets, sugary tea and juice, and follow your doctor's advice.",
               "hi": "शुगर की वजह से मीठी चीज़ें हटा दी हैं। साबुत अनाज और दाल लो, मिठाई, मीठी चाय और जूस छोड़ो, और अपने डॉक्टर की सलाह मानो।"},
     "bp": {"en": "Because of high BP: use less salt, and skip pickles, papad and namkeen.",
            "hi": "बीपी की वजह से: नमक कम डालो, और अचार, पापड़ और नमकीन छोड़ो।"},
+    "tear": {"en": "With stitches below: fruit, sabzi, dal and plenty of water keep stools soft, so the stitches are not strained.",
+             "hi": "नीचे टाँके हों तो: फल, सब्ज़ी, दाल और ख़ूब पानी से पेट साफ़ और नरम रहता है, टाँकों पर ज़ोर नहीं पड़ता।"},
     "operation": {"en": "After an operation, protein helps your stitches heal: have dal, milk, curd, paneer or eggs at every meal.",
                   "hi": "ऑपरेशन के बाद प्रोटीन से टाँके जल्दी भरते हैं: हर खाने में दाल, दूध, दही, पनीर या अंडा लो।"}
   }

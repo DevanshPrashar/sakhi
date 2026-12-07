@@ -56,7 +56,7 @@ Login (naam, +91 number, हिंदी | English)  ── "Aage chalo"
    ├─ known number → Ghar (no OTP, no questions again)
    └─ new number  → 7 questions, one per screen (tap or speak; Sakhi reads each aloud; * can skip)
                      1 Delivery kab hui?   2 Normal / Operation   3 Pehla baccha?
-                     4 Koi dikkat? (BP, khoon ki kami, sugar)*   5 Baby: ladka/ladki, naam*
+                     4 Koi dikkat? (BP, khoon ki kami, sugar, neeche taanke / episiotomy, bahut khoon baha, thyroid, kuch aur: apne shabdon mein)*   5 Baby: ladka/ladki, naam*
                      6 Janm ka vazan*   7 Doodh: sirf maa ka / upar ka bhi
                   → Ijaazat (consent: remember + danger→ASHA required; mood→ASHA her choice)
                   → Sab taiyaar (what Sakhi knows, "Badlo" on each) → Ghar

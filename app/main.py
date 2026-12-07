@@ -306,7 +306,9 @@ def mood_step(sid, s, said):
     return {"kind": "mood", "say": say, "score": total, "tell": t if reason else None}
 
 
-PROBLEMS = {"bp": "high blood pressure", "low_blood": "low blood (anaemia)", "sugar": "high blood sugar (diabetes)"}
+PROBLEMS = {"bp": "high blood pressure", "low_blood": "low blood (anaemia)", "sugar": "high blood sugar (diabetes)",
+            "tear": "stitches below from an episiotomy or tear", "bleeding": "heavy bleeding after delivery",
+            "thyroid": "a thyroid problem"}
 
 
 def her_story(sid):
@@ -324,6 +326,8 @@ def her_story(sid):
         lines.append("This is her first baby: explain feeding and baby care from the basics.")
     if named := [PROBLEMS[x] for x in p.get("problems") or [] if x in PROBLEMS]:
         lines.append(f"In her pregnancy or delivery she had {' and '.join(named)}.")
+    if other := p.get("problems_other"):   # her own words for anything rare; for the answers only, never safety
+        lines.append(f"She also told Sakhi, in her own words, about her pregnancy or delivery: {other}.")
     if p.get("feeding") == "breast_only":
         lines.append("She feeds her baby only her own milk.")
     elif p.get("feeding") == "formula_too":
@@ -659,7 +663,8 @@ class FirstRun(BaseModel):
     days: int = Field(ge=0, le=1100)                                   # 1 Delivery kab hui?
     birth: Literal["normal", "operation"]                              # 2
     first_baby: bool                                                   # 3
-    problems: list[Literal["bp", "low_blood", "sugar"]] | None = None  # 4* (None: skipped, []: none)
+    problems: list[Literal["bp", "low_blood", "sugar", "tear", "bleeding", "thyroid", "other"]] | None = None  # 4*
+    problems_other: str | None = Field(None, max_length=120)          # 4* "Something else", in her own words
     baby_sex: Literal["girl", "boy"] | None = None                     # 5*
     baby_name: str | None = Field(None, max_length=40)                 # 5*
     birth_kg: float | None = Field(None, ge=0.5, le=6)                 # 6*
@@ -681,9 +686,11 @@ def save_profile(a: FirstRun):
     if not name:
         return JSONResponse({"error": "name"}, status_code=400)
     db.add_mother(a.sid, name, a.days)
+    other = " ".join((a.problems_other or "").split()).strip(' "') if "other" in (a.problems or []) else ""
     old = db.profile(a.sid) or {}   # her food habits and plan stay if she does the first run again
     db.set_profile(a.sid, {**{k: old[k] for k in ("habits", "plan_shift") if k in old},
                            "birth": a.birth, "first_baby": a.first_baby, "problems": a.problems,
+                           "problems_other": other or None,
                            "feeding": a.feeding, "lang": lang_code(a.lang),
                            "person": {"relation": a.person_relation, "name": clean_name(a.person_name) or None,
                                       "phone": a.person_phone} if a.person_relation else None,

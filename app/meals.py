@@ -55,7 +55,7 @@ def plan(habits, profile, day, shift=0):
     at = hours(habits.get("times"))
     for i, slot in enumerate(SLOTS):
         options = [o for o in slot["options"] if allowed(o, habits, problems)]
-        if "low_blood" in problems:          # iron first, when she has low blood
+        if {"low_blood", "bleeding"} & set(problems):   # iron first: low blood, or blood lost at delivery
             options = [o for o in options if "iron" in o["tags"]] or options
         n = len(options)
         start = (day + i + shift * (CHOICES if n > CHOICES else 1)) % n   # a change shows new choices where there are any
@@ -66,7 +66,7 @@ def plan(habits, profile, day, shift=0):
     keys = ["always"]
     if profile.get("feeding") == "breast_only":
         keys.append("breast_only")
-    keys += [p for p in ("low_blood", "sugar", "bp") if p in problems]
+    keys += [p for p in ("low_blood", "bleeding", "sugar", "bp", "tear") if p in problems]
     if profile.get("birth") == "operation":
         keys.append("operation")
     return {"slots": slots, "notes": [NOTES[k] for k in keys]}

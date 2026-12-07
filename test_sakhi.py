@@ -547,6 +547,26 @@ assert main.me("grow")["feeling_today"] == 4 and main.timeline("grow")["feelings
 main.forget("grow")
 assert db.feelings("grow") == []
 
+# More complications, and "Something else" in her own words: they make answers and her food plan personal.
+first_run(sid="tel:+919822222222", problems=["tear", "bleeding", "thyroid", "other"],
+          problems_other='  fits once,  baby kept in the nursery "3 days" ')
+p = db.profile("tel:+919822222222")
+assert p["problems_other"] == 'fits once, baby kept in the nursery "3 days' and p["problems"][:3] == ["tear", "bleeding", "thyroid"]
+story = main.her_story("tel:+919822222222")
+assert "episiotomy" in story and "heavy bleeding" in story and "thyroid" in story and "fits once" in story
+first_run(sid="tel:+919833333334", problems=["bp"], problems_other="something")         # not chosen: not kept
+assert db.profile("tel:+919833333334")["problems_other"] is None
+main.set_habits("tel:+919822222222", "veg", "roti")
+first_run(sid="tel:+919822222222", problems=["tear"])                                   # she redoes the first run
+habits = db.profile("tel:+919822222222")["habits"]
+assert (habits["diet"], habits["staple"]) == ("veg", "roti") and habits["times"]      # ...her food habits stay
+tear = main.meals.plan({"diet": "veg", "staple": "both"}, {"problems": ["tear"]}, 5)
+assert any("stitches below" in n["en"] for n in tear["notes"])
+bled = main.meals.plan({"diet": "veg", "staple": "both"}, {"problems": ["bleeding"]}, 5)
+assert any("heavy bleeding" in n["en"] for n in bled["notes"])
+for k in ("tel:+919822222222", "tel:+919833333334"):
+    main.forget(k)
+
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check})
 print("all checks pass")

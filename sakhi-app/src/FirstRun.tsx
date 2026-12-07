@@ -11,7 +11,8 @@ import { buzz, CSS_EASE_OUT, HeroGradient, Icon, type IconName, type Lang, NO_RI
 // Her answers give Sakhi context (plan/01): they reach the prompts that write words, never safety or the mood score.
 // ponytail: tap only. Sakhi reading each question aloud and answering by voice come next.
 
-type Problem = 'bp' | 'low_blood' | 'sugar';
+type Problem = 'bp' | 'low_blood' | 'sugar' | 'tear' | 'bleeding' | 'thyroid' | 'other';
+const PROBLEMS = ['bp', 'low_blood', 'sugar', 'tear', 'bleeding', 'thyroid', 'other', 'none'] as const;
 type Step = 'days' | 'birth' | 'first' | 'problems' | 'baby' | 'weight' | 'feeding' | 'person' | 'consent' | 'summary';
 // 8: her trusted person, who Sakhi helps her tell when it is serious. Anyone she chooses (husband, family, a friend,
 // her doctor, an ASHA if one visits): there is no ASHA directory for India, and most city mothers have none.
@@ -20,7 +21,7 @@ const STEPS: Step[] = [...QUESTIONS, 'consent', 'summary'];
 const SKIPPABLE: Step[] = ['problems', 'baby', 'weight', 'person'];
 // What "skip" clears on each skippable step.
 const CLEAR: Partial<Record<Step, Partial<Draft>>> = {
-  problems: { problems: [] }, baby: { sex: null, babyName: '' }, weight: { kg: '' },
+  problems: { problems: [], problemsOther: '' }, baby: { sex: null, babyName: '' }, weight: { kg: '' },
   person: { relation: null, personName: '', personPhone: '' },
 };
 // The picture for each step, on a white disc in the rose header.
@@ -69,7 +70,13 @@ const T = {
       bp: ['High BP', 'High blood pressure'],
       low_blood: ['Low blood', 'Anaemia, low Hb'],
       sugar: ['Sugar', 'Diabetes'],
+      tear: ['Stitches below', 'An episiotomy cut or a tear in a normal delivery'],
+      bleeding: ['Heavy bleeding after delivery', 'Needed a drip, medicine or blood'],
+      thyroid: ['Thyroid', 'A thyroid problem or thyroid tablets'],
+      other: ['Something else', 'Something rare? Write it in your own words'],
       none: ['None of these', ''],
+      otherLabel: 'What happened?',
+      otherPh: 'In your own words',
     },
     baby: {
       q: 'Is it a girl or a boy?',
@@ -171,7 +178,13 @@ const T = {
       bp: ['बीपी ज़्यादा', 'हाई ब्लड प्रेशर'],
       low_blood: ['खून की कमी', 'एनीमिया, एचबी कम'],
       sugar: ['शुगर', 'डायबिटीज़'],
+      tear: ['नीचे टाँके', 'नॉर्मल डिलीवरी में चीरा (एपिसियोटॉमी) या फटना'],
+      bleeding: ['डिलीवरी के बाद बहुत ख़ून बहा', 'ड्रिप, दवा या ख़ून चढ़ाना पड़ा'],
+      thyroid: ['थायरॉइड', 'थायरॉइड की दिक्कत या थायरॉइड की गोली'],
+      other: ['कुछ और', 'कुछ अलग हुआ? अपने शब्दों में लिखो'],
       none: ['इनमें से कोई नहीं', ''],
+      otherLabel: 'क्या हुआ था?',
+      otherPh: 'अपने शब्दों में',
     },
     baby: {
       q: 'लड़की है या लड़का?',
@@ -247,6 +260,7 @@ type Draft = {
   birth: Answers['birth'] | null;
   first: boolean | null;
   problems: (Problem | 'none')[]; // empty: not answered (skipped)
+  problemsOther: string; // "Something else", in her own words
   sex: 'girl' | 'boy' | null;
   babyName: string;
   kg: string;
@@ -275,6 +289,7 @@ function answered(step: Step, d: Draft) {
     case 'birth': return d.birth !== null;
     case 'first': return d.first !== null;
     case 'feeding': return d.feeding !== null;
+    case 'problems': return !d.problems.includes('other') || d.problemsOther.trim() !== '';
     case 'weight': return kgOk(kgOf(d));
     case 'person': return d.relation === null || MOBILE.test(d.personPhone); // a person needs a number to message
     default: return true; // the skippable ones, consent and the summary
@@ -288,6 +303,7 @@ function toAnswers(d: Draft): Answers {
     birth: d.birth!,
     first_baby: d.first!,
     problems: d.problems.length === 0 ? null : d.problems.includes('none') ? [] : (d.problems as Problem[]),
+    problems_other: (d.problems.includes('other') && d.problemsOther.trim()) || null,
     baby_sex: d.sex,
     baby_name: d.babyName.trim() || null,
     birth_kg: kg !== null && kgOk(kg) ? Math.round(kg * 100) / 100 : null,
@@ -316,7 +332,7 @@ export default function FirstRun() {
   const [d, setD] = useState<Draft>(() => ({
     n: login?.day != null ? String(login.day) : '', // Sakhi knows her days from a phone call
     unit: 'din',
-    birth: null, first: null, problems: [], sex: null, babyName: '', kg: '', feeding: null,
+    birth: null, first: null, problems: [], problemsOther: '', sex: null, babyName: '', kg: '', feeding: null,
     relation: null, personName: '', personPhone: '',
     tellMood: true,
   }));
@@ -423,7 +439,7 @@ export default function FirstRun() {
             )}
 
             {step === 'problems' &&
-              (['bp', 'low_blood', 'sugar', 'none'] as const).map((v) => {
+              PROBLEMS.map((v) => {
                 const on = d.problems.includes(v);
                 const toggle = () =>
                   set({
@@ -436,6 +452,23 @@ export default function FirstRun() {
                   });
                 return <Option key={v} text={t.problems[v]} on={on} onPress={toggle} />;
               })}
+            {step === 'problems' && d.problems.includes('other') && (
+              <View style={s.field}>
+                <Text style={s.label}>{t.problems.otherLabel}</Text>
+                <TextInput
+                  value={d.problemsOther}
+                  onChangeText={(v) => set({ problemsOther: v })}
+                  placeholder={t.problems.otherPh}
+                  placeholderTextColor={c.muted}
+                  accessibilityLabel={t.problems.otherLabel}
+                  multiline
+                  maxLength={120}
+                  selectionColor={c.pink3}
+                  cursorColor={c.rose}
+                  style={[s.input, s.multi, !d.problemsOther && s.ph]}
+                />
+              </View>
+            )}
 
             {step === 'baby' && (
               <>
@@ -703,7 +736,7 @@ function Summary({ d, lang, name, onChange }: { d: Draft; lang: Lang; name: stri
     [t.birth, T_.birth[a.birth][0], 'birth'],
     [t.first, a.first_baby ? t.yes : t.no, 'first'],
     [t.problems, a.problems === null ? t.skipped : a.problems.length === 0 ? t.noneOf
-      : a.problems.map((p) => T_.problems[p][0]).join(', '), 'problems'],
+      : a.problems.map((p) => (p === 'other' && a.problems_other) || T_.problems[p][0]).join(', '), 'problems'],
     [t.baby, [a.baby_sex && T_.baby[a.baby_sex][0], a.baby_name].filter(Boolean).join(', ') || t.skipped, 'baby'],
     [t.weight, a.birth_kg ? `${a.birth_kg} kg` : t.skipped, 'weight'],
     [t.feeding, T_.feeding[a.feeding][0], 'feeding'],
@@ -784,6 +817,7 @@ const s = StyleSheet.create({
     ...NO_RING,
   },
   ph: { fontFamily: f.regular },
+  multi: { minHeight: 88, textAlignVertical: 'top', fontSize: 17, fontFamily: f.medium },
   boxErr: { borderColor: c.red },
   err: { fontFamily: f.medium, fontSize: 14, color: c.redInk },
 
