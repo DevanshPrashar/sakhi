@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS moods (id INTEGER PRIMARY KEY, sid TEXT, at TEXT, sco
 CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, sid TEXT, at TEXT, kind TEXT, said TEXT, reason TEXT, by TEXT);
 CREATE TABLE IF NOT EXISTS vaccines (sid TEXT, stop INTEGER, status TEXT, at TEXT, PRIMARY KEY (sid, stop));
 CREATE TABLE IF NOT EXISTS babies (sid TEXT PRIMARY KEY, name TEXT, sex TEXT, born TEXT, birth_kg REAL);
+CREATE TABLE IF NOT EXISTS feelings (sid TEXT, day TEXT, face INTEGER, PRIMARY KEY (sid, day));
 """)
 for column in ("alerts ADD COLUMN done TEXT",       # when the ASHA marked it visited
                "mothers ADD COLUMN profile TEXT"):  # her first-run answers and consent, JSON (plan/05)
@@ -111,6 +112,17 @@ def moods(sid):
     return q("SELECT at, score FROM moods WHERE sid=? ORDER BY id", (sid,))
 
 
+def set_feeling(sid, face):
+    """Her one tap a day on Ghar (1 = very low ... 5 = very good). A second tap the same day replaces the first."""
+    q("INSERT OR REPLACE INTO feelings (sid, day, face) VALUES (?,?,?)", (sid, today().isoformat(), face))
+
+
+def feelings(sid, days=14):
+    """Her faces for the last `days` days, oldest first: [{day: 'YYYY-MM-DD', face}]."""
+    since = (today() - dt.timedelta(days=days - 1)).isoformat()
+    return q("SELECT day, face FROM feelings WHERE sid=? AND day>=? ORDER BY day", (sid, since))
+
+
 def add_alert(sid, kind, said, reason, by):
     q("INSERT INTO alerts (sid, at, kind, said, reason, by) VALUES (?,?,?,?,?,?)", (sid, now(), kind, said, reason, by))
 
@@ -196,5 +208,5 @@ def seed_demo():
 
 
 def forget(sid):
-    for table in ("mothers", "turns", "moods", "alerts", "vaccines", "babies"):
+    for table in ("mothers", "turns", "moods", "alerts", "vaccines", "babies", "feelings"):
         q(f"DELETE FROM {table} WHERE sid=?", (sid,))

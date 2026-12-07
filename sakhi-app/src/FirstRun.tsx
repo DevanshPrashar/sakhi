@@ -1,32 +1,37 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { currentLogin, logOut, nearby, saveFirstRun, type FirstRun as Answers, type Near } from './api';
-import NearList from './Near';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { currentLogin, logOut, saveFirstRun, type FirstRun as Answers, type Relation } from './api';
 import { c, f } from './theme';
-import { buzz, CSS_EASE_OUT, Icon, type Lang, NO_RING, PressScale, Tick, useLang } from './ui';
+import { buzz, CSS_EASE_OUT, HeroGradient, Icon, type IconName, type Lang, NO_RING, PressScale, Tick, useLang, useLightStatusBar } from './ui';
 
-// The first run (plan/03): nine questions, one per screen (* = she may skip), then her consent, then
+// The first run (plan/03): eight questions, one per screen (* = she may skip), then her consent, then
 // "Sab taiyaar" with "Badlo" on each answer. Back works on every step and keeps her answers.
 // Her answers give Sakhi context (plan/01): they reach the prompts that write words, never safety or the mood score.
 // ponytail: tap only. Sakhi reading each question aloud and answering by voice come next.
 
 type Problem = 'bp' | 'low_blood' | 'sugar';
-type Step = 'days' | 'birth' | 'first' | 'problems' | 'baby' | 'weight' | 'feeding' | 'place' | 'asha' | 'consent' | 'summary';
-// 8 and 9: where she lives (her nearest government centres) and whether an ASHA visits her, so Sakhi only ever
-// promises help that exists.
-const QUESTIONS: Step[] = ['days', 'birth', 'first', 'problems', 'baby', 'weight', 'feeding', 'place', 'asha'];
+type Step = 'days' | 'birth' | 'first' | 'problems' | 'baby' | 'weight' | 'feeding' | 'person' | 'consent' | 'summary';
+// 8: her trusted person, who Sakhi helps her tell when it is serious. Anyone she chooses (husband, family, a friend,
+// her doctor, an ASHA if one visits): there is no ASHA directory for India, and most city mothers have none.
+const QUESTIONS: Step[] = ['days', 'birth', 'first', 'problems', 'baby', 'weight', 'feeding', 'person'];
 const STEPS: Step[] = [...QUESTIONS, 'consent', 'summary'];
-const SKIPPABLE: Step[] = ['problems', 'baby', 'weight', 'place'];
+const SKIPPABLE: Step[] = ['problems', 'baby', 'weight', 'person'];
 // What "skip" clears on each skippable step.
 const CLEAR: Partial<Record<Step, Partial<Draft>>> = {
-  problems: { problems: [] }, baby: { sex: null, babyName: '' }, weight: { kg: '' }, place: { pin: '', village: '' },
+  problems: { problems: [] }, baby: { sex: null, babyName: '' }, weight: { kg: '' },
+  person: { relation: null, personName: '', personPhone: '' },
 };
+// The picture for each step, on a white disc in the rose header.
+const STEP_ICON: Record<Step, IconName> = {
+  days: 'calendar', birth: 'heart', first: 'baby', problems: 'shield', baby: 'baby', weight: 'plus', feeding: 'heart',
+  person: 'phone', consent: 'shield', summary: 'check',
+};
+const RELATIONS: Relation[] = ['husband', 'mother', 'mother_in_law', 'sister', 'friend', 'doctor', 'asha', 'other'];
 type Unit = 'din' | 'hafte' | 'mahine';
 const PER: Record<Unit, number> = { din: 1, hafte: 7, mahine: 30 };
 const MAX_DAYS = 1100; // the server's limit: three years
-const PIN = /^[1-9]\d{5}$/;
 const MOBILE = /^[6-9]\d{9}$/;
 
 const T = {
@@ -37,7 +42,7 @@ const T = {
     skip: 'Skip',
     days: {
       q: 'When was your delivery?',
-      why: 'Sakhi will count your days, and remind you of ASHA visits and vaccines.',
+      why: "Sakhi will count your days, and remind you of your baby's vaccines.",
       label: 'How long ago?',
       units: { din: 'days', hafte: 'weeks', mahine: 'months' },
       today: 'That is today',
@@ -76,7 +81,7 @@ const T = {
     },
     weight: {
       q: "Baby's weight at birth?",
-      why: "It is written on the discharge card or in your ASHA didi's register.",
+      why: 'It is written on the discharge card.',
       label: 'Weight',
       bad: 'Enter between 0.5 and 6 kg',
     },
@@ -86,27 +91,17 @@ const T = {
       breast_only: ["Only mother's milk", ''],
       formula_too: ['Other milk too', 'Formula, cow or packet milk'],
     },
-    place: {
-      q: 'Where do you live?',
-      why: 'Sakhi can then tell you your nearest government hospital and PHC.',
-      pin: 'Pincode',
-      village: 'Village or area',
-      villagePh: 'If you want to share it',
-      pinPh: '6 digits',
-      near: 'Nearest to you',
-      outside: "Sakhi doesn't have the centres for this pincode yet. For now only Uttar Pradesh.",
-      badPin: 'A 6-digit pincode, like 261001',
-    },
-    asha: {
-      q: 'Does an ASHA didi visit your home?',
-      why: "So Sakhi can tell her in an emergency. If none visits, Sakhi will point you to the nearest hospital.",
-      yes: ['Yes, she visits', ''],
-      no: ["No, she doesn't", ''],
-      unknown: ["I don't know", "I don't know who she is"],
-      name: 'Her name',
-      namePh: 'For example: Sunita',
-      phone: 'Her number',
-      phoneHint: 'It is written on the MCP card (Mamta card)',
+    person: {
+      q: 'Who should Sakhi tell if you need help?',
+      why: 'If there is a danger sign, Sakhi gets a message ready for them. You send it yourself, on WhatsApp or SMS.',
+      rel: {
+        husband: 'Husband', mother: 'Mother', mother_in_law: 'Mother-in-law', sister: 'Sister', friend: 'Friend',
+        doctor: 'My doctor', asha: 'ASHA didi', other: 'Someone else',
+      },
+      name: 'Their name',
+      namePh: 'For example: Ravi',
+      phone: 'Their number',
+      phoneHint: 'Their WhatsApp or mobile number',
       badPhone: 'A 10-digit number starting with 6, 7, 8 or 9',
     },
     consent: {
@@ -114,9 +109,8 @@ const T = {
       why: 'Sakhi keeps your information only to look after you.',
       must: 'Required',
       remember: ['Sakhi remembers you', "So she doesn't ask everything again each time."],
-      danger: ['Tell my ASHA didi if there is a danger sign', 'For your safety. This always happens.'],
-      mood: ['Share my check-in result with my ASHA didi', 'Your choice. But if you talk about hurting yourself, your ASHA didi is always told.'],
-      dangerNoAsha: ['If there is a danger sign, Sakhi gives 108 and the nearest government hospital at once', 'For your safety. This always happens.'],
+      danger: ['If there is a danger sign, Sakhi gives you 108, the nearest hospital, and a message for your person', 'For your safety. This always happens.'],
+      mood: ['After a hard check-in, offer to tell my person', 'Your choice. You always see the message and send it yourself.'],
       promises: ['Your number is never given to anyone else.', 'Sakhi is not a doctor. She does not give medicines or doses.'],
       ok: 'Yes, okay',
     },
@@ -132,9 +126,8 @@ const T = {
       baby: 'Baby',
       weight: 'Birth weight',
       feeding: 'Feeding',
-      place: 'Place',
-      asha: 'ASHA didi',
-      mood: 'Check-in shared with ASHA',
+      person: 'Tell in an emergency',
+      mood: 'Check-in shared with them',
       yes: 'Yes',
       no: 'No',
       skipped: 'Not given',
@@ -151,7 +144,7 @@ const T = {
     skip: 'छोड़ दो',
     days: {
       q: 'डिलीवरी कब हुई?',
-      why: 'इससे सखी आपका दिन गिनेगी, और आशा दीदी की विज़िट और टीके याद दिलाएगी।',
+      why: 'इससे सखी आपका दिन गिनेगी, और बच्चे के टीके याद दिलाएगी।',
       label: 'कितने पहले?',
       units: { din: 'दिन', hafte: 'हफ़्ते', mahine: 'महीने' },
       today: 'यानी आज',
@@ -190,7 +183,7 @@ const T = {
     },
     weight: {
       q: 'जन्म के समय बच्चे का वज़न?',
-      why: 'डिस्चार्ज कार्ड या आशा दीदी के रजिस्टर में लिखा होता है।',
+      why: 'डिस्चार्ज कार्ड पर लिखा होता है।',
       label: 'वज़न',
       bad: '0.5 से 6 किलो के बीच लिखिए',
     },
@@ -200,27 +193,17 @@ const T = {
       breast_only: ['सिर्फ़ माँ का दूध', ''],
       formula_too: ['ऊपर का दूध भी', 'फ़ॉर्मूला, गाय या डिब्बे का दूध'],
     },
-    place: {
-      q: 'आप कहाँ रहती हो?',
-      why: 'इससे सखी आपके सबसे पास का सरकारी अस्पताल और पीएचसी बता पाएगी।',
-      pin: 'पिनकोड',
-      village: 'गाँव या मोहल्ला',
-      villagePh: 'अगर बताना चाहो',
-      pinPh: '6 अंक',
-      near: 'आपके सबसे पास',
-      outside: 'इस पिनकोड के केंद्र अभी सखी के पास नहीं हैं। अभी सिर्फ़ उत्तर प्रदेश के हैं।',
-      badPin: '6 अंक का पिनकोड, जैसे 261001',
-    },
-    asha: {
-      q: 'क्या आशा दीदी आपके घर आती हैं?',
-      why: 'ख़तरे के वक़्त सखी उन्हें बता सके। न आती हों तो सखी आपको पास के अस्पताल का रास्ता देगी।',
-      yes: ['हाँ, आती हैं', ''],
-      no: ['नहीं आतीं', ''],
-      unknown: ['पता नहीं', 'कौन हैं, नहीं मालूम'],
+    person: {
+      q: 'मदद की ज़रूरत हो तो सखी किसे बताए?',
+      why: 'ख़तरे का निशान हो तो सखी उनके लिए संदेश तैयार कर देगी। भेजोगी आप ख़ुद, WhatsApp या SMS से।',
+      rel: {
+        husband: 'पति', mother: 'माँ', mother_in_law: 'सास', sister: 'बहन', friend: 'सहेली',
+        doctor: 'मेरे डॉक्टर', asha: 'आशा दीदी', other: 'कोई और',
+      },
       name: 'उनका नाम',
-      namePh: 'जैसे: सुनीता',
+      namePh: 'जैसे: रवि',
       phone: 'उनका नंबर',
-      phoneHint: 'एमसीपी कार्ड (ममता कार्ड) पर लिखा होता है',
+      phoneHint: 'उनका WhatsApp या मोबाइल नंबर',
       badPhone: '10 अंक का नंबर, 6, 7, 8 या 9 से शुरू',
     },
     consent: {
@@ -228,9 +211,8 @@ const T = {
       why: 'सखी आपकी जानकारी सिर्फ़ आपकी देखभाल के लिए रखती है।',
       must: 'ज़रूरी',
       remember: ['सखी आपको याद रखे', 'ताकि हर बार सब दोबारा न पूछे।'],
-      danger: ['ख़तरे का निशान हो तो आशा दीदी को बताना', 'आपकी हिफ़ाज़त के लिए। यह हमेशा होता है।'],
-      mood: ['मन की जाँच का नतीजा आशा दीदी को', 'आपकी मर्ज़ी। पर ख़ुद को चोट पहुँचाने की बात हो, तो आशा दीदी को हमेशा बताया जाता है।'],
-      dangerNoAsha: ['ख़तरे का निशान हो तो सखी तुरंत 108 और पास का सरकारी अस्पताल बताएगी', 'आपकी हिफ़ाज़त के लिए। यह हमेशा होता है।'],
+      danger: ['ख़तरे का निशान हो तो सखी 108, पास का अस्पताल, और आपके अपने के लिए संदेश देगी', 'आपकी हिफ़ाज़त के लिए। यह हमेशा होता है।'],
+      mood: ['मन की जाँच भारी निकले तो उन्हें बताने का पूछना', 'आपकी मर्ज़ी। संदेश आप हमेशा देखोगी और ख़ुद भेजोगी।'],
       promises: ['आपका नंबर किसी और को नहीं दिया जाता।', 'सखी डॉक्टर नहीं है। दवाई या डोज़ नहीं बताती।'],
       ok: 'हाँ, ठीक है',
     },
@@ -246,9 +228,8 @@ const T = {
       baby: 'बच्चा',
       weight: 'जन्म का वज़न',
       feeding: 'दूध',
-      place: 'जगह',
-      asha: 'आशा दीदी',
-      mood: 'मन की जाँच आशा को',
+      person: 'ज़रूरत में किसे बताएँ',
+      mood: 'मन की जाँच उन्हें',
       yes: 'हाँ',
       no: 'नहीं',
       skipped: 'नहीं बताया',
@@ -270,12 +251,10 @@ type Draft = {
   babyName: string;
   kg: string;
   feeding: Answers['feeding'] | null;
-  pin: string;
-  village: string;
-  asha: Answers['asha'] | null;
-  ashaName: string;
-  ashaPhone: string; // 10 digits, without +91
-  moodToAsha: boolean;
+  relation: Relation | null;
+  personName: string;
+  personPhone: string; // 10 digits, without +91
+  tellMood: boolean;
 };
 
 const daysOf = (d: Draft) => {
@@ -297,8 +276,7 @@ function answered(step: Step, d: Draft) {
     case 'first': return d.first !== null;
     case 'feeding': return d.feeding !== null;
     case 'weight': return kgOk(kgOf(d));
-    case 'place': return d.pin === '' || PIN.test(d.pin);
-    case 'asha': return d.asha !== null && (d.asha !== 'yes' || d.ashaPhone === '' || MOBILE.test(d.ashaPhone));
+    case 'person': return d.relation === null || MOBILE.test(d.personPhone); // a person needs a number to message
     default: return true; // the skippable ones, consent and the summary
   }
 }
@@ -314,12 +292,10 @@ function toAnswers(d: Draft): Answers {
     baby_name: d.babyName.trim() || null,
     birth_kg: kg !== null && kgOk(kg) ? Math.round(kg * 100) / 100 : null,
     feeding: d.feeding!,
-    pincode: PIN.test(d.pin) ? d.pin : null,
-    village: (PIN.test(d.pin) && d.village.trim()) || null,
-    asha: d.asha ?? 'unknown',
-    asha_name: (d.asha === 'yes' && d.ashaName.trim()) || null,
-    asha_phone: d.asha === 'yes' && MOBILE.test(d.ashaPhone) ? `+91${d.ashaPhone}` : null,
-    consent: { remember: true, danger_to_asha: true, mood_to_asha: d.asha === 'yes' && d.moodToAsha },
+    person_relation: d.relation,
+    person_name: (d.relation && d.personName.trim()) || null,
+    person_phone: d.relation && MOBILE.test(d.personPhone) ? `+91${d.personPhone}` : null,
+    consent: { remember: true, tell_mood: d.relation !== null && d.tellMood },
   };
 }
 
@@ -334,13 +310,15 @@ export default function FirstRun() {
   const lang = useLang();
   const t = T[lang];
   const still = useReducedMotion();
+  const insets = useSafeAreaInsets();
+  useLightStatusBar();
   const login = currentLogin();
   const [d, setD] = useState<Draft>(() => ({
     n: login?.day != null ? String(login.day) : '', // Sakhi knows her days from a phone call
     unit: 'din',
     birth: null, first: null, problems: [], sex: null, babyName: '', kg: '', feeding: null,
-    pin: '', village: '', asha: null, ashaName: '', ashaPhone: '',
-    moodToAsha: true,
+    relation: null, personName: '', personPhone: '',
+    tellMood: true,
   }));
   const [i, setI] = useState(0);
   const [fromSummary, setFromSummary] = useState(false); // "Badlo": come back to the summary after one answer
@@ -398,29 +376,36 @@ export default function FirstRun() {
   const head = step === 'summary' ? t.summary : step === 'consent' ? t.consent : t[step as Exclude<Step, 'consent' | 'summary'>];
 
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
-      <View style={s.top}>
-        <PressScale onPress={back} label={t.back} style={s.backBtn}>
-          <Icon name="back" size={24} color={c.ink} />
-        </PressScale>
-        {q >= 0 && (
-          <View style={s.progress} accessible accessibilityLabel={t.of(q + 1, QUESTIONS.length)}>
-            <View style={s.segs}>
-              {QUESTIONS.map((_, k) => (
-                <Animated.View key={k} style={[mo.seg, k < q ? mo.segDone : k === q ? mo.segNow : null]} />
-              ))}
+    <SafeAreaView style={s.safe} edges={['bottom']}>
+      {/* The rose header: back, how far she is, and the question in big white type with its picture */}
+      <View style={[s.head, { paddingTop: insets.top + 8 }]}>
+        <HeroGradient />
+        <View style={s.top}>
+          <PressScale onPress={back} label={t.back} style={s.backBtn}>
+            <Icon name="back" size={24} color="#FFFFFF" />
+          </PressScale>
+          {q >= 0 && (
+            <View style={s.progress} accessible accessibilityLabel={t.of(q + 1, QUESTIONS.length)}>
+              <View style={s.track}>
+                <Animated.View style={[mo.fill, { width: `${((q + 1) / QUESTIONS.length) * 100}%` as `${number}%` }]} />
+              </View>
+              <Text style={s.count}>{t.of(q + 1, QUESTIONS.length)}</Text>
             </View>
-            <Text style={s.count}>{t.of(q + 1, QUESTIONS.length)}</Text>
+          )}
+        </View>
+        <Animated.View key={step} style={[s.qRow, still ? null : mo.rise]}>
+          <View style={s.fill}>
+            <Text style={s.q} accessibilityRole="header">{head.q}</Text>
+            <Text style={s.why}>{head.why}</Text>
           </View>
-        )}
+          <View style={s.badge}>
+            <Icon name={STEP_ICON[step]} size={30} color={c.rose} />
+          </View>
+        </Animated.View>
       </View>
 
       <KeyboardAvoidingView style={s.fill} behavior="padding">
         <ScrollView key={step} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-          <Animated.View style={still ? null : mo.rise}>
-            <Text style={s.q} accessibilityRole="header">{head.q}</Text>
-            <Text style={s.why}>{head.why}</Text>
-          </Animated.View>
 
           <Animated.View style={[s.body, still ? null : [mo.rise, { animationDelay: '40ms' }]]}>
             {step === 'days' && <Days d={d} set={set} lang={lang} />}
@@ -509,48 +494,53 @@ export default function FirstRun() {
                 <Option key={v} text={t.feeding[v]} on={d.feeding === v} onPress={() => set({ feeding: v })} />
               ))}
 
-            {step === 'place' && <Place d={d} set={set} lang={lang} />}
-
-            {step === 'asha' && (
+            {step === 'person' && (
               <>
-                {(['yes', 'no', 'unknown'] as const).map((v) => (
-                  <Option key={v} text={t.asha[v]} on={d.asha === v} onPress={() => set({ asha: v })} />
-                ))}
-                {d.asha === 'yes' && (
+                <View style={s.rels} accessibilityRole="radiogroup">
+                  {RELATIONS.map((r) => (
+                    <PressScale key={r} onPress={() => { if (d.relation !== r) buzz('tick'); set({ relation: r }); }}
+                      role="checkbox" checked={d.relation === r} label={t.person.rel[r]}
+                      style={[s.rel, d.relation === r && s.relOn]}>
+                      <Text style={[s.relText, d.relation === r && s.relTextOn]}>{t.person.rel[r]}</Text>
+                    </PressScale>
+                  ))}
+                </View>
+                {d.relation && (
                   <>
                     <View style={s.field}>
-                      <Text style={s.label}>{t.asha.name}</Text>
+                      <Text style={s.label}>{t.person.name}</Text>
                       <TextInput
-                        value={d.ashaName}
-                        onChangeText={(v) => set({ ashaName: v })}
-                        placeholder={t.asha.namePh}
+                        value={d.personName}
+                        onChangeText={(v) => set({ personName: v })}
+                        placeholder={t.person.namePh}
                         placeholderTextColor={c.muted}
-                        accessibilityLabel={t.asha.name}
+                        accessibilityLabel={t.person.name}
                         autoCapitalize="words"
                         maxLength={40}
                         selectionColor={c.pink3}
                         cursorColor={c.rose}
-                        style={[s.input, !d.ashaName && s.ph]}
+                        style={[s.input, !d.personName && s.ph]}
                       />
                     </View>
                     <View style={s.field}>
-                      <Text style={s.label}>{t.asha.phone}</Text>
-                      <View style={[s.unitBox, !ok && s.boxErr]}>
+                      <Text style={s.label}>{t.person.phone}</Text>
+                      <View style={[s.unitBox, d.personPhone.length === 10 && !ok && s.boxErr]}>
                         <Text style={s.prefix}>+91</Text>
                         <TextInput
-                          value={d.ashaPhone}
-                          onChangeText={(v) => set({ ashaPhone: v.replace(/\D/g, '').slice(0, 10) })}
+                          value={d.personPhone}
+                          onChangeText={(v) => set({ personPhone: v.replace(/\D/g, '').slice(0, 10) })}
                           placeholder="98765 43210"
                           placeholderTextColor={c.muted}
-                          accessibilityLabel={t.asha.phone}
+                          accessibilityLabel={t.person.phone}
                           keyboardType="number-pad"
+                          autoComplete="tel"
                           selectionColor={c.pink3}
                           cursorColor={c.rose}
-                          style={[s.input, s.unitInput, s.phoneInput, !d.ashaPhone && s.ph]}
+                          style={[s.input, s.unitInput, s.phoneInput, !d.personPhone && s.ph]}
                         />
                       </View>
-                      <Text style={!ok ? s.err : s.hint} accessibilityLiveRegion="polite">
-                        {!ok ? t.asha.badPhone : t.asha.phoneHint}
+                      <Text style={d.personPhone.length === 10 && !ok ? s.err : s.hint} accessibilityLiveRegion="polite">
+                        {d.personPhone.length === 10 && !ok ? t.person.badPhone : t.person.phoneHint}
                       </Text>
                     </View>
                   </>
@@ -651,80 +641,14 @@ function Days({ d, set, lang }: { d: Draft; set: (p: Partial<Draft>) => void; la
   );
 }
 
-// ---- 8 · Aap kahan rehti ho? Pincode, and her nearest government centres as soon as it's complete ----
-function Place({ d, set, lang }: { d: Draft; set: (p: Partial<Draft>) => void; lang: Lang }) {
-  const t = T[lang].place;
-  // Each answer is kept with the pincode it is for, so a newer pincode never shows an older answer.
-  const [found, setFound] = useState<{ pin: string; near: Near | 'none' | null }>({ pin: '', near: null });
-  const valid = PIN.test(d.pin);
-  useEffect(() => {
-    if (!valid) return;
-    let live = true;
-    nearby(d.pin)
-      .then((n) => live && setFound({ pin: d.pin, near: n ?? 'none' }))
-      .catch(() => live && setFound({ pin: d.pin, near: null })); // offline: she can go on; the server looks it up later
-    return () => {
-      live = false;
-    };
-  }, [d.pin, valid]);
-  const near = !valid ? null : found.pin === d.pin ? found.near : 'loading';
-  return (
-    <>
-      <View style={s.field}>
-        <Text style={s.label}>{t.pin}</Text>
-        <TextInput
-          value={d.pin}
-          onChangeText={(v) => set({ pin: v.replace(/\D/g, '').slice(0, 6) })}
-          placeholder={t.pinPh}
-          placeholderTextColor={c.muted}
-          accessibilityLabel={t.pin}
-          keyboardType="number-pad"
-          autoComplete="postal-code"
-          selectionColor={c.pink3}
-          cursorColor={c.rose}
-          style={[s.input, s.pinInput, !d.pin && s.ph, d.pin.length === 6 && !valid && s.boxErr]}
-        />
-        {d.pin.length === 6 && !valid && <Text style={s.err}>{t.badPin}</Text>}
-      </View>
-      <View style={s.field}>
-        <Text style={s.label}>{t.village}</Text>
-        <TextInput
-          value={d.village}
-          onChangeText={(v) => set({ village: v })}
-          placeholder={t.villagePh}
-          placeholderTextColor={c.muted}
-          accessibilityLabel={t.village}
-          autoCapitalize="words"
-          maxLength={60}
-          selectionColor={c.pink3}
-          cursorColor={c.rose}
-          style={[s.input, !d.village && s.ph]}
-        />
-      </View>
-      {near === 'loading' && <ActivityIndicator color={c.rose} style={s.spinner} />}
-      {near === 'none' && (
-        <Text style={s.outside} accessibilityLiveRegion="polite">
-          {t.outside}
-        </Text>
-      )}
-      {near && typeof near === 'object' && (
-        <View style={s.field} accessibilityLiveRegion="polite">
-          <Text style={s.label}>{t.near}</Text>
-          <NearList near={near} directions={false} />
-        </View>
-      )}
-    </>
-  );
-}
-
-// ---- Ijaazat: two required, one her choice. With no ASHA to tell, only what is true for her: no switch. ----
+// ---- Ijaazat: two always, one her choice (only when she named someone: nothing to share otherwise) ----
 function Consent({ d, set, lang }: { d: Draft; set: (p: Partial<Draft>) => void; lang: Lang }) {
   const t = T[lang].consent;
-  const asha = d.asha === 'yes';
+  const named = d.relation !== null;
   return (
     <>
       <View style={s.card}>
-        {[t.remember, asha ? t.danger : t.dangerNoAsha].map(([title, why], k) => (
+        {[t.remember, t.danger].map(([title, why], k) => (
           <View key={k} style={[s.row, k > 0 && s.rowLine]}>
             <View style={s.fill}>
               <Text style={s.rowTitle}>{title}</Text>
@@ -735,7 +659,7 @@ function Consent({ d, set, lang }: { d: Draft; set: (p: Partial<Draft>) => void;
             </View>
           </View>
         ))}
-        {asha && <View style={[s.row, s.rowLine]}>
+        {named && <View style={[s.row, s.rowLine]}>
           <View style={s.fill}>
             <Text style={s.rowTitle}>{t.mood[0]}</Text>
             <Text style={s.rowWhy}>{t.mood[1]}</Text>
@@ -743,15 +667,15 @@ function Consent({ d, set, lang }: { d: Draft; set: (p: Partial<Draft>) => void;
           <PressScale
             onPress={() => {
               buzz('tick');
-              set({ moodToAsha: !d.moodToAsha });
+              set({ tellMood: !d.tellMood });
             }}
             role="switch"
-            checked={d.moodToAsha}
+            checked={d.tellMood}
             label={t.mood[0]}
             style={s.switchHit}
           >
-            <Animated.View style={[mo.track, d.moodToAsha && mo.trackOn]}>
-              <Animated.View style={[mo.knob, d.moodToAsha && mo.knobOn]} />
+            <Animated.View style={[mo.track, d.tellMood && mo.trackOn]}>
+              <Animated.View style={[mo.knob, d.tellMood && mo.knobOn]} />
             </Animated.View>
           </PressScale>
         </View>}
@@ -783,9 +707,9 @@ function Summary({ d, lang, name, onChange }: { d: Draft; lang: Lang; name: stri
     [t.baby, [a.baby_sex && T_.baby[a.baby_sex][0], a.baby_name].filter(Boolean).join(', ') || t.skipped, 'baby'],
     [t.weight, a.birth_kg ? `${a.birth_kg} kg` : t.skipped, 'weight'],
     [t.feeding, T_.feeding[a.feeding][0], 'feeding'],
-    [t.place, [a.pincode, a.village].filter(Boolean).join(', ') || t.skipped, 'place'],
-    [t.asha, a.asha === 'yes' ? [T_.asha.yes[0], a.asha_name].filter(Boolean).join(', ') : T_.asha[a.asha][0], 'asha'],
-    ...(a.asha === 'yes' ? [[t.mood, d.moodToAsha ? t.yes : t.no, 'consent'] as [string, string, Step]] : []),
+    [t.person, a.person_relation
+      ? [T_.person.rel[a.person_relation], a.person_name, a.person_phone].filter(Boolean).join(', ') : t.skipped, 'person'],
+    ...(a.person_relation ? [[t.mood, d.tellMood ? t.yes : t.no, 'consent'] as [string, string, Step]] : []),
   ];
   return (
     <View style={s.card}>
@@ -831,16 +755,25 @@ function Option({ text: [title, sub], on, onPress }: { text: string[]; on: boole
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingTop: 6, minHeight: 60 },
-  backBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  head: {
+    paddingHorizontal: 8, paddingBottom: 22, gap: 6, overflow: 'hidden', zIndex: 0,
+    borderBottomLeftRadius: 28, borderBottomRightRadius: 28,
+  },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, minHeight: 56 },
+  backBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.heroChip },
   progress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 8 },
-  segs: { flex: 1, flexDirection: 'row', gap: 5 },
-  count: { fontFamily: f.semi, fontSize: 15, color: c.muted, minWidth: 36, textAlign: 'right' },
+  track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: c.heroChip, overflow: 'hidden' },
+  count: { fontFamily: f.bold, fontSize: 15, color: '#FFFFFF', minWidth: 36, textAlign: 'right' },
+  qRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 12 },
+  badge: {
+    width: 64, height: 64, borderRadius: 32, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center',
+    shadowColor: c.roseD, shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5,
+  },
 
-  scroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 },
-  q: { fontFamily: f.bold, fontSize: 28, lineHeight: 36, color: c.ink },
-  why: { fontFamily: f.regular, fontSize: 16, lineHeight: 23, color: c.muted, marginTop: 6 },
-  body: { marginTop: 22, gap: 12 },
+  scroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 20 },
+  q: { fontFamily: f.bold, fontSize: 28, lineHeight: 36, color: '#FFFFFF', letterSpacing: -0.3 },
+  why: { fontFamily: f.medium, fontSize: 16, lineHeight: 23, color: c.onHero, marginTop: 6 },
+  body: { gap: 12 },
   pair: { flexDirection: 'row', gap: 12 },
 
   field: { gap: 8 },
@@ -875,10 +808,13 @@ const s = StyleSheet.create({
   unit: { fontFamily: f.semi, fontSize: 18, color: c.muted, paddingHorizontal: 16 },
   prefix: { fontFamily: f.semi, fontSize: 18, color: c.muted, paddingLeft: 14 },
   phoneInput: { fontSize: 19, letterSpacing: 1 },
-  pinInput: { fontSize: 24, letterSpacing: 3 },
   hint: { fontFamily: f.regular, fontSize: 14, color: c.muted },
   spinner: { marginTop: 6 },
-  outside: { fontFamily: f.medium, fontSize: 15, lineHeight: 21, color: c.ink, backgroundColor: c.blush, borderRadius: 12, padding: 12 },
+  rels: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  rel: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: c.blush },
+  relOn: { backgroundColor: c.rose },
+  relText: { fontFamily: f.semi, fontSize: 16, color: c.roseD },
+  relTextOn: { color: '#FFFFFF' },
 
   card: {
     backgroundColor: c.card, borderRadius: 16, paddingHorizontal: 16,
@@ -921,12 +857,11 @@ const mo = css.create({
     animationTimingFunction: CSS_EASE_OUT,
     animationFillMode: 'backwards',
   },
-  seg: {
-    flex: 1, height: 8, borderRadius: 4, backgroundColor: c.pink2,
-    transitionProperty: 'backgroundColor', transitionDuration: '200ms', transitionTimingFunction: CSS_EASE_OUT,
+  // The progress bar's white fill: absolute and childless, so its width can glide (420 ms) without re-laying-out.
+  fill: {
+    position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 4, backgroundColor: '#FFFFFF',
+    transitionProperty: 'width', transitionDuration: '420ms', transitionTimingFunction: CSS_EASE_OUT,
   },
-  segDone: { backgroundColor: c.rose },
-  segNow: { backgroundColor: c.pink3 },
   option: {
     flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingHorizontal: 18, paddingVertical: 14,
     borderRadius: 16, borderWidth: 2, borderColor: c.border, backgroundColor: c.card,

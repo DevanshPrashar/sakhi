@@ -7,8 +7,8 @@ For everyone on Team Qurie (Devansh, Divya) and every AI coding session in this 
 | Path | What |
 |---|---|
 | `app/` | The Sakhi server (FastAPI). One turn: safety → who she is → mood → route → card / elders / general → voice. |
-| `app/cards.json`, `app/safety.py`, `app/mood.py`, `app/meals.json` + `meals.py`, `app/vaccines.json` | **All health text and all safety logic.** The model only routes; it never writes health advice for a card, a danger sign, the mood check or the food plan. |
-| `sakhi-app/` | The Expo app (Android + web). Mother side now; the ASHA side joins it. |
+| `app/cards.json`, `app/safety.py`, `app/mood.py`, `app/meals.json` + `meals.py`, `app/vaccines.json`, `app/growth.json` | **All health text and all safety logic.** The model only routes; it never writes health advice for a card, a danger sign, the mood check or the food plan. |
+| `sakhi-app/` | The Expo app (Android, iPhone via Expo Go, web). For every mother in India; no ASHA side (7 Dec). |
 | `sakhi-app/src/app/` | Screens (Expo Router: every file is a route). The tabs (Ghar, Baby, Safar, Sawaal) live in `(tabs)/`. **Declare each tab with `<Tabs.Screen name=… />` in `(tabs)/_layout.tsx`**, or Expo Router 58 renders a blank screen. Full-screen pages like `talk.tsx` sit outside `(tabs)/`. |
 | `sakhi-app/src/ui.tsx` | Shared: `PressScale` (every button), `Icon`, `buzz` (haptics), motion constants, the language switch. |
 | `sakhi-app/src/theme.ts` | Colour and font tokens. Never hard-code a hex in a screen. |
@@ -63,24 +63,34 @@ Safety: never run `design/scripts/*/generate.py` (the logo and icon generators i
 - **Touch:** every target ≥ 48 dp. Every pressable is a `PressScale`.
 - **Cards:** radius 12–16, one kind of depth (a shadow *or* a border, not both). No eyebrow or kicker labels above headings. No strike-through on Hindi text (it collides with the line along the top of the letters).
 - **Words:** Hindi (Devanagari) **or** English, never Hinglish. Every label exists in both (`T.en` / `T.hi` in each screen). Short, warm, "aap" in Hindi. Buttons say their action ("Call", "कॉल करो", "Mark as visited").
-- **Health text comes only from the server** (`cards.json`, `safety.HELP`, `mood.py`, `meals.json`, `vaccines.json`). A screen never writes health advice of its own.
+- **Health text comes only from the server** (`cards.json`, `safety.HELP`, `mood.py`, `meals.json`, `vaccines.json`, `growth.json`: "your baby this week", NHS / CDC / WHO, a source on every stage). A screen never writes health advice of its own.
 - **Sticky notes** (`noteYellow` / `notePeach` / `noteMint` / `noteLilac`) are for the food plan's meals only, never for alerts or actions.
+- **Glass (Liquid Glass) is for controls only** (7 Dec): the floating tab bar and round header buttons (`<PressScale glass>`, `Glass` in `ui.tsx`). Never under body text or on cards: it lowers contrast in sunlight. SOS stays solid red, the main action solid rose. iOS 26 gets Apple's Liquid Glass; older iPhones and the web a blur; Android a frosted look-alike. Tab screens end their scroll content at `useTabSpace()` so nothing hides under the bar.
+- **Modern layout** (7 Dec): Ghar opens with a full-width rose `HeroGradient` (ui.tsx) up under the status bar, her name big and white (32 bold); the status card overlaps its bottom edge. Scrolling past it fades in a slim gradient top bar (name + SOS). The **Sakhi orb** (gradient circle, mic) floats beside the tab bar on every tab and opens Talk. Gradient text is white; nothing else sits on the gradient.
+- **Ghar is a bento** (7 Dec): mood faces float over the hero (`FaceIcon`, one tap a day, `POST /api/feeling`; a log, never a score: the 10-question check stays the screening). Once answered: a 1.7 s thank-you, then the card fades away until tomorrow and Talk takes its place; a low face (1–2) with the check-in still due leaves a one-line "Feeling low? Do the check-in" instead, then tiles (`TileArt` icons): day ring → Safar, next vaccines → Baby, check-in → Talk, feeds, iron, and today's three. Every tile goes somewhere real.
+- **Celebrate only real achievements** (`<Celebrate play={n}>`, petals): all three of today's things done, a vaccine visit marked given. Never on a plain tap or a page load; nothing with reduced motion.
+- **Baby opens with "Your baby this week"** (rose hero, drawn baby, two facts from `growth.json` with the source). Safar shows her faces as a two-week line.
 
 ## Motion rules (animate-expo, as we apply them)
 
 - **Reanimated 4 CSS transitions and animations**, declared with `css.create` from `react-native-reanimated`. React Native's `StyleSheet.create` doesn't type the `transition*` / `animation*` properties.
-- **No layout-animation `entering=` on lists or messages.** On the web they overlapped messages. Use a CSS `animationName` entrance instead.
+- **No layout-animation `entering=` on lists or messages.** On the web they overlapped messages. Use `Rise` (or a CSS `animationName` entrance) instead.
 - **One curve:** `cubicBezier(0.23, 1, 0.32, 1)` (`CSS_EASE_OUT` / `EASE_OUT` in `ui.tsx`). Never ease-in.
 - **Durations:**
 
   | Element | Duration |
   |---|---|
   | Press | 120 ms, scale 0.97 |
-  | Small state change (tick, toggle) | 150–200 ms |
-  | Entrance | 220–260 ms, rise 10–12 px + fade, stagger 40 ms |
-  | Day ring fill | 520 ms, once |
+  | Small state change (toggle, colour) | 150–200 ms |
+  | Tick turned on | fill 180 ms + a pop to 1.2x and back, 320 ms (`Tick` in `ui.tsx`) |
+  | Arrival of a card or block | **`<Rise i={n}>`** from `ui.tsx`: rises 24 px on a soft spring (620 ms, damping 0.72), 70 ms stagger, **replays every time the screen comes into view** |
+  | Sticky notes, cards dealt in | `<Rise from="right">`: slides 56 px with a small turn; key it by its content so a change deals it in again |
+  | Progress bars, nutrient bars | width, 450 ms |
+  | Day ring | draws in 900 ms, each time Ghar comes into view |
+  | Tab bar | **Phones: the platform's native bar** (`NativeTabs`, `minimizeBehavior: 'onScrollDown'`): iOS 26 Liquid Glass with its drag lens, Android Material 3. Icons: SF Symbols + Material Symbols (`expo-symbols`), the one place our `Icon` set isn't used. **Web: our floating glass bar** (tap, or press and slide; hides on scroll via `useTabScroll()`). The Sakhi orb floats above the native bar / beside the web bar |
 
-- **Don't animate:** tabs, the language switch, anything tapped many times a day.
+- **The app should feel alive, not static** (Devansh, 7 Dec): use `Rise` for every block on a screen, not a one-off CSS entrance.
+- **Don't animate:** the tab *screens* themselves (no slide between tabs), the language switch, and the press itself beyond 120 ms.
 - **Loops are only for state:** listening, thinking, speaking. Nothing loops for decoration.
 - **Reduced motion:** respected everywhere (`ReduceMotion.System`, `useReducedMotion`).
 - **Haptics:** `buzz()`: one per real event (a tick, a step, a danger card), never the only feedback, nothing on the web.
@@ -93,6 +103,7 @@ Safety: never run `design/scripts/*/generate.py` (the logo and icon generators i
 - **"Who are you / aap kaun ho / are you a doctor"** → the fixed `ABOUT` intro. Never the "main sirf sehat…" line.
 - **The "main sirf aapki aur aapke bacche ki sehat…" line is only for truly off-topic questions** (cricket, politics, recipes, other people's health).
 - **Until she has said her name and days**, every answer ends with the fixed re-ask line.
+- **Help is national and her own** (7 Dec): no ASHA directory exists for India, so Sakhi never promises an ASHA. A danger sign, a high mood score and SOS give 108 / 102 / 112 / Tele-MANAS 14416 / 181, a Maps link to the nearest government hospital, and a ready WhatsApp/SMS message to her **trusted person** (`safety.TELL`), which she sends herself. Never her words about self-harm in that message.
 
 ## Before you commit
 
@@ -106,7 +117,7 @@ Add packages with `npx expo install <pkg>` (SDK-matched versions), never plain `
 ## Team rules
 
 - **Keys live only in `.env`.** Never printed, logged, pasted in chat or committed.
-- **Paid calls:** quote the cost before running more than ~20 paid calls (Groq, Cartesia, Twilio).
+- **Paid calls:** quote the cost before running more than ~20 paid calls (Groq, Cartesia).
 - **Commits:** no Co-Authored-By trailer. Commit or push only when the person asks.
 - **Honest pushback** over agreement: if a plan is weak, say so, with the reason.
 - **Deadline:** finale on 13 Dec 2026. The 8 Dec checkpoint and the tiers are in `plan/01-PRD.md` and `plan/06-IMPLEMENTATION.md`.

@@ -3,10 +3,9 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { css } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { history, voiceUrl, type Answer } from './api';
 import { c, f } from './theme';
-import { CSS_EASE_OUT, Icon, NO_RING, PressScale, useLang } from './ui';
+import { CSS_EASE_OUT, Icon, NO_RING, PressScale, useLang, useTabSpace, useTabScroll, Hero, useLightStatusBar } from './ui';
 
 // Topics for the filter chips, by card id (app/cards.json). General answers (no card) sit under "Sab" only.
 const TOPICS = [
@@ -26,7 +25,7 @@ const T = {
     all: 'All',
     find: 'Search, like milk',
     day: (d: number) => `Day ${d}`,
-    general: 'General information · please check with your ASHA didi',
+    general: 'General information · please check with your doctor',
     play: 'Listen to the answer',
     stop: 'Stop',
     more: 'Read all',
@@ -44,7 +43,7 @@ const T = {
     all: 'सब',
     find: 'ढूँढो, जैसे दूध',
     day: (d: number) => `दिन ${d}`,
-    general: 'आम जानकारी · आशा दीदी से ज़रूर पूछो',
+    general: 'आम जानकारी · अपने डॉक्टर से ज़रूर पूछो',
     play: 'जवाब सुनो',
     stop: 'रोक दो',
     more: 'पूरा पढ़ो',
@@ -62,6 +61,9 @@ const T = {
 export default function Sawaal() {
   const lang = useLang();
   const t = T[lang];
+  const tabSpace = useTabSpace();
+  useLightStatusBar();
+  const tabScroll = useTabScroll(); // the tab bar steps aside as she scrolls down
   const [items, setItems] = useState<Answer[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [topic, setTopic] = useState<string | null>(null);
@@ -110,10 +112,9 @@ export default function Sawaal() {
     .filter((x) => x.n > 0);
 
   return (
-    <SafeAreaView style={s.safe} edges={['top']}>
-      <View style={s.head}>
-        <Text style={s.title} accessibilityRole="header">{t.title}</Text>
-
+    <View style={s.safe}>
+      {/* The rose hero stays at the top while the list scrolls under it: the title, the search, the topics */}
+      <Hero title={t.title} overlap={false}>
         <View style={s.search}>
           <Icon name="search" size={18} color={c.muted} />
           <TextInput
@@ -138,9 +139,9 @@ export default function Sawaal() {
             ))}
           </ScrollView>
         )}
-      </View>
+      </Hero>
 
-      <ScrollView contentContainerStyle={s.list} keyboardShouldPersistTaps="handled">
+      <Animated.ScrollView onScroll={tabScroll} scrollEventThrottle={16} contentContainerStyle={[s.list, { paddingBottom: tabSpace }]} keyboardShouldPersistTaps="handled">
         {items === null && !failed && <Text style={s.quiet}>{t.loading}</Text>}
 
         {failed && (
@@ -208,11 +209,12 @@ export default function Sawaal() {
             </Animated.View>
           );
         })}
-      </ScrollView>
-    </SafeAreaView>
+      </Animated.ScrollView>
+    </View>
   );
 }
 
+// On the hero: a chosen topic is white with rose text, the others a soft white glass.
 function Chip({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
   return (
     <PressScale onPress={onPress} role="checkbox" checked={on} style={[s.chip, on && s.chipOn]}>
@@ -223,25 +225,20 @@ function Chip({ on, label, onPress }: { on: boolean; label: string; onPress: () 
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
-  head: { paddingHorizontal: 18, paddingTop: 12, gap: 12 },
-  title: { fontFamily: f.bold, fontSize: 26, lineHeight: 32, color: c.ink },
 
   search: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.card, borderWidth: 1.5, borderColor: c.border,
-    borderRadius: 14, paddingHorizontal: 14, minHeight: 50,
+    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.card, borderRadius: 16, paddingHorizontal: 14,
+    minHeight: 52, shadowColor: c.roseD, shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3,
   },
   searchInput: { flex: 1, fontFamily: f.medium, fontSize: 17, color: c.ink, paddingVertical: 10, ...NO_RING },
 
   chips: { gap: 8, paddingBottom: 4 },
-  chip: {
-    minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999,
-    borderWidth: 1.5, borderColor: c.border, backgroundColor: c.card,
-  },
-  chipOn: { backgroundColor: c.rose, borderColor: c.rose },
-  chipText: { fontFamily: f.semi, fontSize: 14, color: c.ink },
-  chipTextOn: { color: '#FFFFFF', fontFamily: f.bold },
+  chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: c.heroChip },
+  chipOn: { backgroundColor: '#FFFFFF' },
+  chipText: { fontFamily: f.semi, fontSize: 14, color: '#FFFFFF' },
+  chipTextOn: { color: c.roseD, fontFamily: f.bold },
 
-  list: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 24, gap: 12 },
+  list: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 24, gap: 12 },
   card: {
     backgroundColor: c.card, borderRadius: 16, padding: 16, gap: 6,
     shadowColor: c.rose, shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2,

@@ -1,10 +1,19 @@
 // Shared by every screen: press feedback, the icon set, haptics, motion constants, and the language.
+import { BlurView } from 'expo-blur';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Platform, Pressable, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
-import Animated, { css, cubicBezier, Easing } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
-import { c } from './theme';
+import { useFocusEffect } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  css, cubicBezier, Easing, makeMutable, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue,
+  withDelay, withSpring, withTiming, type SharedValue,
+} from 'react-native-reanimated';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { scheduleOnRN } from 'react-native-worklets';
+import { c, f } from './theme';
 
 // ---- One tiny shared store (no state library; plan/02): a value, its setter, and the hook that re-renders ----
 export function store<T>(init: T) {
@@ -37,7 +46,7 @@ export const addToday = (k: keyof Today) => todayStore.set({ ...todayStore.get()
 export const useToday = todayStore.useValue;
 
 // Numbers a call button may dial directly (the server's danger replies name them).
-export const TEL = new Set(['108', '14416', '112']);
+export const TEL = new Set(['108', '102', '112', '14416', '181']);
 
 // ---- Time words: the same steps as the server's since() (days to 6 weeks, then weeks, months, years) ----
 // Postpartum does not end at day 42: recovery runs for months, so the app keeps counting.
@@ -74,15 +83,114 @@ export const NO_RING = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) a
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 export const CSS_EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
 
+// Arrival: a block rises 24 px into place on a soft spring (a touch of overshoot), 70 ms after the one above it.
+// It plays every time the screen comes into view, not only the first time, so coming back to a tab feels alive.
+// `from="right"` deals a card in from the side with a small turn (the food plan's sticky notes).
+// Reduced motion: a plain fade, no travel, no overshoot.
+const ARRIVE = { duration: 620, dampingRatio: 0.72 };
+export function Rise({ i = 0, from = 'up', style, children }: {
+  i?: number; from?: 'up' | 'right'; style?: StyleProp<ViewStyle>; children: ReactNode;
+}) {
+  const p = useSharedValue(0);
+  const still = useReducedMotion();
+  useFocusEffect(
+    useCallback(() => {
+      p.set(0);
+      p.set(withDelay(i * 70, withSpring(1, still ? { duration: 200, dampingRatio: 1 } : ARRIVE)));
+    }, [i, p, still]),
+  );
+  const look = useAnimatedStyle(() => {
+    const v = p.get();
+    const away = 1 - v;
+    if (still) return { opacity: Math.min(1, v) };
+    return {
+      opacity: Math.min(1, v * 2),
+      transform: from === 'up'
+        ? [{ translateY: away * 24 }, { scale: 0.97 + 0.03 * v }]
+        : [{ translateX: away * 56 }, { rotate: `${away * 6}deg` }],
+    };
+  });
+  return <Animated.View style={[style, look]}>{children}</Animated.View>;
+}
+
 // Haptics are a bonus, never the only feedback; the web has none.
 export const buzz = (kind: 'tick' | 'step') => {
   if (Platform.OS === 'web') return;
   (kind === 'tick' ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light) : Haptics.selectionAsync()).catch(() => {});
 };
 
+// ---- Glass, for controls only (never under body text: it lowers contrast in sunlight) ----
+// iOS 26: Apple's own Liquid Glass. Older iPhones and the web: a real blur. Android: a frosted look-alike
+// (translucent white and a light edge), because its blur is still experimental and needs the whole screen wrapped.
+const LIQUID = Platform.OS === 'ios' && isLiquidGlassAvailable();
+export function Glass({ style, children }: { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  if (LIQUID) return <GlassView glassEffectStyle="regular" style={[style, glass.clip]}>{children}</GlassView>;
+  if (Platform.OS === 'android') return <View style={[style, glass.frost]}>{children}</View>;
+  return (
+    <BlurView intensity={50} tint={Platform.OS === 'ios' ? 'systemThinMaterialLight' : 'light'} style={[style, glass.clip, glass.edge]}>
+      {children}
+    </BlurView>
+  );
+}
+const glass = StyleSheet.create({
+  clip: { overflow: 'hidden' },
+  edge: { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'rgba(255,255,255,0.35)' },
+  frost: {
+    overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
+    elevation: 3,
+  },
+});
+
+// The floating tab bar covers the bottom of each tab: its scroll content ends this far up, so nothing hides under it.
+export const TAB_BAR_H = 64;
+export function useTabSpace() {
+  const bottom = useSafeAreaInsets().bottom;
+  // Web: the floating bar. iPhone: the native bar floats over the content (its Sakhi button sits beside it). Android:
+  // the native bar sits below the content, so only the floating orb needs room.
+  return Platform.OS === 'web' ? bottom + 12 + TAB_BAR_H + 16 : Platform.OS === 'ios' ? bottom + 56 + 24 : 90;
+}
+
+// The tab bar steps aside while she reads: scrolling down slides it away, scrolling up (or reaching the top) brings
+// it back. 0 = shown, 1 = hidden; the bar reads `tabBarHidden` on the UI thread, so no React render per scroll frame.
+export const tabBarHidden = makeMutable(0);
+const tabBarGoal = makeMutable(0);
+// The same decision for React: the phone's native tab bar is hidden with a prop (`hidden` on NativeTabs, which iOS
+// and Android slide away themselves), so it needs a value React re-renders on. Changes only when the goal flips.
+const barStore = store(false);
+export const useTabBarHidden = barStore.useValue;
+const setBar = (hidden: boolean) => barStore.set(hidden);
+function goal(hidden: boolean) {
+  'worklet';
+  if (tabBarGoal.get() === Number(hidden)) return;
+  tabBarGoal.set(Number(hidden));
+  tabBarHidden.set(withTiming(Number(hidden), { duration: hidden ? 220 : 240, easing: EASE_OUT }));
+  scheduleOnRN(setBar, hidden);
+}
+// From React (a tab coming into view): show it.
+export const showTabBar = () => {
+  tabBarGoal.set(0);
+  tabBarHidden.set(withTiming(0, { duration: 240, easing: EASE_OUT }));
+  setBar(false);
+};
+// Every tab screen: its main scroll hides the bar on the way down and shows it on the way up or at the top; coming
+// back to the tab shows it. `scrollY`: also keep how far she has scrolled (Ghar's top bar shrinks with it).
+export function useTabScroll(scrollY?: SharedValue<number>) {
+  const last = useSharedValue(0);
+  useFocusEffect(useCallback(() => showTabBar(), []));
+  return useAnimatedScrollHandler((e) => {
+    const y = e.contentOffset.y;
+    const dy = y - last.get();
+    last.set(y);
+    scrollY?.set(y);
+    if (y < 40 || dy < -6) goal(false);
+    else if (dy > 6) goal(true);
+  });
+}
+
 // Press feedback: 3% smaller in 120 ms on press-in, back on release. Same on Android and iOS (no ripple).
+// `glass`: a glass layer behind the content (header buttons), in place of the style's own background.
 export function PressScale({
-  onPress, children, style, outer, label, role = 'button', checked, disabled,
+  onPress, children, style, outer, label, role = 'button', checked, disabled, glass: isGlass,
 }: {
   onPress: () => void;
   children: ReactNode;
@@ -92,8 +200,10 @@ export function PressScale({
   role?: 'button' | 'checkbox' | 'switch' | 'link';
   checked?: boolean;
   disabled?: boolean;
+  glass?: boolean;
 }) {
   const [pressed, setPressed] = useState(false);
+  const radius = isGlass ? StyleSheet.flatten(style)?.borderRadius : undefined;
   return (
     <Pressable
       onPress={onPress}
@@ -107,16 +217,20 @@ export function PressScale({
       hitSlop={6}
       style={outer}
     >
-      <Animated.View style={[style, press.base, pressed && press.on]}>{children}</Animated.View>
+      <Animated.View style={[style, isGlass && press.clear, press.base, pressed && press.on]}>
+        {/* zIndex -1: behind the icon on the web too, where an absolute layer otherwise paints over its siblings */}
+        {isGlass && <Glass style={[StyleSheet.absoluteFill, { borderRadius: radius, zIndex: -1 }]} />}
+        {children}
+      </Animated.View>
     </Pressable>
   );
 }
 
-// A tick fills with colour and the check grows in from 60%, 180 ms: it confirms a state, so it is quick and quiet.
+// A tick fills with colour, the check grows in from 60% and the circle pops (1.2x and back, 320 ms): a small reward.
 // Teal for a task done (Ghar), rose for an answer chosen (first run).
 export function Tick({ on, color = c.teal, size = 14 }: { on: boolean; color?: string; size?: number }) {
   return (
-    <Animated.View style={[press.tick, on && { backgroundColor: color, borderColor: color }]}>
+    <Animated.View style={[press.tick, on && { backgroundColor: color, borderColor: color }, on && press.pop]}>
       <Animated.View style={[press.check, on && press.checkOn]}>
         <Icon name="check" size={size} color="#FFFFFF" />
       </Animated.View>
@@ -135,6 +249,10 @@ const press = css.create({
     transitionProperty: ['opacity', 'transform'], transitionDuration: '180ms', transitionTimingFunction: CSS_EASE_OUT,
   },
   checkOn: { opacity: 1, transform: [{ scale: 1 }] },
+  pop: {
+    animationName: { '0%': { transform: [{ scale: 1 }] }, '45%': { transform: [{ scale: 1.2 }] }, '100%': { transform: [{ scale: 1 }] } },
+    animationDuration: '320ms', animationTimingFunction: CSS_EASE_OUT,
+  },
   base: {
     transform: [{ scale: 1 }],
     transitionProperty: 'transform',
@@ -142,7 +260,148 @@ const press = css.create({
     transitionTimingFunction: CSS_EASE_OUT,
   },
   on: { transform: [{ scale: 0.97 }] },
+  clear: { backgroundColor: 'transparent', borderWidth: 0, overflow: 'hidden' },
 });
+
+// ---- The rose gradient: Ghar's hero, its shrunk top bar, and the Sakhi orb. Drawn in SVG (no extra package). ----
+// Fills its parent (absolute), behind the parent's content (zIndex -1: on the web an absolute layer otherwise paints
+// over its siblings; the parent needs `zIndex: 0` or a transform). `glow` adds two soft light blobs for depth.
+export function HeroGradient({ glow = true, round }: { glow?: boolean; round?: boolean }) {
+  return (
+    // width/height 100%: without them the web draws it square (as tall as it is wide), short of a full screen.
+    <Svg width="100%" height="100%" style={[StyleSheet.absoluteFill, { zIndex: -1 }]} viewBox="0 0 100 100"
+      preserveAspectRatio={round ? undefined : 'none'} aria-hidden>
+      <Defs>
+        <LinearGradient id="sakhiHero" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={c.heroA} />
+          <Stop offset="0.55" stopColor={c.heroB} />
+          <Stop offset="1" stopColor={c.heroC} />
+        </LinearGradient>
+      </Defs>
+      {round ? <Circle cx="50" cy="50" r="50" fill="url(#sakhiHero)" /> : <Rect width="100" height="100" fill="url(#sakhiHero)" />}
+      {glow && (
+        <>
+          <Circle cx="86" cy="10" r="34" fill="#FFFFFF" opacity={0.09} />
+          <Circle cx="6" cy="96" r="26" fill="#FFFFFF" opacity={0.07} />
+        </>
+      )}
+    </Svg>
+  );
+}
+
+// White status-bar text while a screen with the rose hero is open; dark again when she leaves it.
+export function useLightStatusBar() {
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle('dark');
+    }, []),
+  );
+}
+
+// ---- A tab's rose hero: the gradient up under the status bar, a big white title, one line under it, and
+// whatever the screen puts below (a search box). `overlap`: room at the bottom for the next card to float over. ----
+export function Hero({ title, sub, right, children, overlap = true }: {
+  title: string; sub?: string; right?: ReactNode; children?: ReactNode; overlap?: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[hero.top, { paddingTop: insets.top + 18, paddingBottom: overlap ? 64 : 18 }]}>
+      <HeroGradient />
+      <Rise i={0} style={hero.head}>
+        <View style={hero.fill}>
+          <Text style={hero.title} accessibilityRole="header">{title}</Text>
+          {!!sub && <Text style={hero.sub}>{sub}</Text>}
+        </View>
+        {right}
+      </Rise>
+      {children}
+    </View>
+  );
+}
+const hero = StyleSheet.create({
+  top: {
+    paddingHorizontal: 20, gap: 14, overflow: 'hidden', zIndex: 0,
+    borderBottomLeftRadius: 32, borderBottomRightRadius: 32,
+  },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  fill: { flex: 1 },
+  title: { fontFamily: f.bold, fontSize: 30, lineHeight: 38, color: '#FFFFFF', letterSpacing: -0.3 },
+  sub: { fontFamily: f.medium, fontSize: 16, color: c.onHero, marginTop: 2 },
+});
+
+// ---- How she feels: five drawn faces, very low (1) to very good (5). Colour and mouth both change, so the face reads
+// without colour too. Drawn in SVG like the icons: no emoji (plan/04). ----
+const FACE_TINT = ['#D9C2CF', '#EFC3D3', '#F6D7E2', '#F3A9C6', c.rose];
+const FACE_INK = [c.muted, c.roseD, c.roseD, c.roseD, '#FFFFFF'];
+export function FaceIcon({ face, size }: { face: 1 | 2 | 3 | 4 | 5; size: number }) {
+  const k = (face - 3) / 2; // -1 sad ... +1 happy: the mouth's curve
+  const mouth = `M8.2 ${15.6 - k * 0.8} Q12 ${15.6 + k * 3.2} 15.8 ${15.6 - k * 0.8}`;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <Circle cx="12" cy="12" r="11" fill={FACE_TINT[face - 1]} />
+      <Circle cx="8.6" cy="10" r="1.3" fill={FACE_INK[face - 1]} />
+      <Circle cx="15.4" cy="10" r="1.3" fill={FACE_INK[face - 1]} />
+      <Path d={mouth} stroke={FACE_INK[face - 1]} strokeWidth={1.7} strokeLinecap="round" fill="none" />
+    </Svg>
+  );
+}
+
+// ---- A soft illustrated icon for a tile: a blush disc, a warm blob behind, and the stroke icon on top ----
+export function TileArt({ name, size = 48, tone = 'rose' }: { name: IconName; size?: number; tone?: 'rose' | 'teal' }) {
+  const [bg, blob, ink] = tone === 'teal' ? [c.tealL, '#C4E6E0', c.tealInk] : [c.blush, c.pink2, c.rose];
+  return (
+    <View style={{ width: size, height: size }}>
+      <Svg width={size} height={size} viewBox="0 0 48 48" style={StyleSheet.absoluteFill} aria-hidden>
+        <Circle cx="24" cy="24" r="24" fill={bg} />
+        <Circle cx="33" cy="15" r="11" fill={blob} opacity={0.8} />
+      </Svg>
+      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+        <Icon name={name} size={size * 0.5} color={ink} />
+      </View>
+    </View>
+  );
+}
+
+// ---- A small celebration: petals burst out and drift down (900 ms) when `play` changes to a new number.
+// For a real achievement only (all of today's tasks, a vaccine visit done), never on a plain tap. Reduced motion:
+// nothing (the text that says so is the celebration). ----
+const PETALS = Array.from({ length: 16 }, (_, i) => ({
+  angle: (i / 16) * Math.PI * 2 + (i % 2) * 0.2,
+  dist: 70 + (i % 4) * 22,
+  color: [c.rose, c.pink3, c.pink2, '#F7C948'][i % 4],
+  spin: (i % 2 ? 1 : -1) * (120 + i * 12),
+}));
+export function Celebrate({ play }: { play: number }) {
+  const still = useReducedMotion();
+  const p = useSharedValue(0);
+  useEffect(() => {
+    if (play <= 0 || still) return;
+    p.set(0);
+    p.set(withTiming(1, { duration: 900, easing: EASE_OUT }));
+  }, [play, p, still]);
+  if (still || play <= 0) return null;
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+      {PETALS.map((petal, i) => <Petal key={i} p={p} {...petal} />)}
+    </View>
+  );
+}
+function Petal({ p, angle, dist, color, spin }: { p: SharedValue<number>; angle: number; dist: number; color: string; spin: number }) {
+  const look = useAnimatedStyle(() => {
+    const t = p.get();
+    return {
+      opacity: t < 0.7 ? 1 : (1 - t) / 0.3,
+      transform: [
+        { translateX: Math.cos(angle) * dist * t },
+        { translateY: Math.sin(angle) * dist * t + 40 * t * t }, // a little gravity
+        { rotate: `${spin * t}deg` },
+        { scale: 0.6 + 0.4 * t },
+      ],
+    };
+  });
+  return <Animated.View style={[{ position: 'absolute', width: 10, height: 16, borderRadius: 6, backgroundColor: color }, look]} />;
+}
 
 // ---- One stroke icon set: 24 grid, 2 px, round caps (plan/04) ----
 const PATHS = {
@@ -165,6 +424,7 @@ const PATHS = {
   calendar: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18',
   chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
   heart: 'M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z',
+  pin: 'M12 22s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
 };
 export type IconName = keyof typeof PATHS;
 

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { G, Path } from 'react-native-svg';
 import { logIn } from './api';
 import { c, f } from './theme';
-import { CSS_EASE_OUT, Icon, NO_RING, PressScale, setLang, useLang } from './ui';
+import { CSS_EASE_OUT, HeroGradient, Icon, NO_RING, PressScale, setLang, useLang, useLightStatusBar } from './ui';
 
 // Login (plan/03): name, +91 number, language. No OTP and no password: her number is her id, the same one a
 // phone call uses, so the app and the call share one memory. A number Sakhi knows goes straight to Ghar.
@@ -18,9 +18,8 @@ const T = {
     namePh: 'For example: Priya',
     phone: 'Mobile number',
     phoneErr: 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9',
-    note: 'Sakhi will also call you on this number. App or call, Sakhi remembers everything.',
+    note: 'Your number is your login: no password. Been here before? Enter the same number and Sakhi remembers you.',
     next: 'Continue',
-    foot: 'No password. Been here before? Enter the same number.',
     offline: "Can't reach Sakhi's server. Check your internet and tap again.",
   },
   hi: {
@@ -30,9 +29,8 @@ const T = {
     namePh: 'जैसे: प्रिया',
     phone: 'मोबाइल नंबर',
     phoneErr: '10 अंक का मोबाइल नंबर डालिए, 6, 7, 8 या 9 से शुरू',
-    note: 'इसी नंबर पर सखी कॉल भी करेगी। ऐप हो या कॉल, सखी को सब याद रहेगा।',
+    note: 'आपका नंबर ही आपकी पहचान है: कोई पासवर्ड नहीं। पहले आ चुकी हो? वही नंबर डालो, सखी आपको याद रखेगी।',
     next: 'आगे चलो',
-    foot: 'कोई पासवर्ड नहीं। पहले से हैं? वही नंबर डालो।',
     offline: 'सखी के सर्वर से जुड़ नहीं पा रहे। इंटरनेट देखकर फिर से दबाइए।',
   },
 };
@@ -46,6 +44,7 @@ export default function Login() {
   const lang = useLang();
   const t = T[lang];
   const still = useReducedMotion();
+  useLightStatusBar();
   const [name, setName] = useState('');
   const [digits, setDigits] = useState('');
   const [phoneTouched, setPhoneTouched] = useState(false);
@@ -69,7 +68,10 @@ export default function Login() {
   };
 
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
+    // The whole screen is the rose gradient; the form floats on a white card.
+    <View style={s.root}>
+      <HeroGradient />
+      <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={s.fill} behavior="padding">
         <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
           {/* Language: not animated, it is a switch (CLAUDE.md) */}
@@ -91,8 +93,13 @@ export default function Login() {
           </View>
 
           <Animated.View style={[s.brand, rise(0)]}>
-            <View style={s.logoWrap}>
-              <Lotus size={76} />
+            {/* The lotus on a white disc, with two soft halo rings */}
+            <View style={s.halo2}>
+              <View style={s.halo1}>
+                <View style={s.logoWrap}>
+                  <Lotus size={80} />
+                </View>
+              </View>
             </View>
             <Text style={s.brandName} accessibilityRole="header">
               {t.brand}
@@ -148,13 +155,12 @@ export default function Login() {
 
             <View style={s.note}>
               <View style={s.noteIcon}>
-                <Icon name="phone" size={18} color={c.teal} />
+                <Icon name="shield" size={18} color={c.teal} />
               </View>
               <Text style={s.noteText}>{t.note}</Text>
             </View>
           </Animated.View>
 
-          <Text style={s.foot}>{t.foot}</Text>
         </ScrollView>
 
         {/* Pinned, so the main action is on screen on a small phone and rides above the keyboard. */}
@@ -173,7 +179,8 @@ export default function Login() {
           </PressScale>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -192,32 +199,38 @@ function Lotus({ size }: { size: number }) {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.bg },
+  root: { flex: 1, zIndex: 0 },
+  safe: { flex: 1 },
   fill: { flex: 1 },
   scroll: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 20 },
 
   langRow: { alignItems: 'flex-end' },
-  seg: { flexDirection: 'row', backgroundColor: c.blush, borderRadius: 999, padding: 3 },
-  segBtn: { minHeight: 48, minWidth: 84, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  seg: { flexDirection: 'row', backgroundColor: c.heroChip, borderRadius: 999, padding: 3 },
+  segBtn: { minHeight: 44, minWidth: 84, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: c.card },
-  segText: { fontFamily: f.semi, fontSize: 15, color: c.muted },
+  segText: { fontFamily: f.semi, fontSize: 15, color: '#FFFFFF' },
   segTextOn: { fontFamily: f.bold, color: c.rose },
 
-  brand: { alignItems: 'center', marginTop: 20, marginBottom: 26 },
-  logoWrap: { width: 104, height: 104, borderRadius: 52, backgroundColor: c.blush, alignItems: 'center', justifyContent: 'center' },
-  brandName: { fontFamily: f.bold, fontSize: 36, lineHeight: 44, color: c.rose, marginTop: 12 },
-  tag: { fontFamily: f.regular, fontSize: 18, color: c.muted },
+  brand: { alignItems: 'center', marginTop: 8, marginBottom: 24 },
+  halo2: { width: 172, height: 172, borderRadius: 86, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  halo1: { width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  logoWrap: {
+    width: 108, height: 108, borderRadius: 54, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center',
+    shadowColor: c.roseD, shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6,
+  },
+  brandName: { fontFamily: f.bold, fontSize: 44, lineHeight: 52, color: '#FFFFFF', marginTop: 10, letterSpacing: -0.5 },
+  tag: { fontFamily: f.medium, fontSize: 18, color: c.onHero },
 
   card: {
     backgroundColor: c.card,
-    borderRadius: 16,
-    padding: 18,
+    borderRadius: 28,
+    padding: 20,
     gap: 16,
-    shadowColor: c.rose,
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 3,
+    shadowColor: c.roseD,
+    shadowOpacity: 0.3,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 14 },
+    elevation: 8,
   },
   field: { gap: 6 },
   label: { fontFamily: f.semi, fontSize: 15, color: c.ink },
@@ -236,13 +249,16 @@ const s = StyleSheet.create({
   noteIcon: { marginTop: 2 },
   noteText: { flex: 1, fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.tealInk },
 
-  footer: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 12, backgroundColor: c.bg, gap: 8 },
-  offline: { fontFamily: f.medium, fontSize: 15, lineHeight: 21, color: c.ink, textAlign: 'center' },
-  cta: { minHeight: 60, borderRadius: 18, backgroundColor: c.rose, alignItems: 'center', justifyContent: 'center' },
-  ctaOff: { backgroundColor: c.pink2 },
-  ctaText: { fontFamily: f.bold, fontSize: 19, color: '#FFFFFF' },
-  ctaTextOff: { color: c.roseD },
-  foot: { fontFamily: f.regular, fontSize: 14, color: c.muted, textAlign: 'center', marginTop: 18 },
+  // On the gradient: the action is white with rose text; until the form is complete, a soft white glass.
+  footer: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 12, gap: 8 },
+  offline: { fontFamily: f.medium, fontSize: 15, lineHeight: 21, color: '#FFFFFF', textAlign: 'center' },
+  cta: {
+    minHeight: 60, borderRadius: 20, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center',
+    shadowColor: c.roseD, shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6,
+  },
+  ctaOff: { backgroundColor: c.heroChip, shadowOpacity: 0, elevation: 0 },
+  ctaText: { fontFamily: f.bold, fontSize: 19, color: c.rose },
+  ctaTextOff: { color: c.onHero },
 });
 
 const mo = css.create({

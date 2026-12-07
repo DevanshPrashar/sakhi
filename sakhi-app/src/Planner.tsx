@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { changePlan, plan as loadPlan, setHabits, type Diet, type Meal, type MealSlot, type Meals3, type Nutrient, type Plan, type Staple } from './api';
 import { c, f } from './theme';
-import { buzz, Icon, PressScale, Tick, useLang, type Lang } from './ui';
+import Animated, { css } from 'react-native-reanimated';
+import { buzz, CSS_EASE_OUT, Icon, PressScale, Rise, Tick, useLang, type Lang } from './ui';
 
 const T = {
   en: {
@@ -76,9 +77,14 @@ if (Platform.OS !== 'web')
 let reminded = '';
 async function remind(slots: MealSlot[], lang: Lang) {
   const key = lang + slots.map((m) => m.hour).join();
-  if (Platform.OS === 'web' || key === reminded) return;
+  if (Platform.OS === 'web') return;
   if (!(await Notifications.requestPermissionsAsync()).granted) return; // asks once; after that it returns her answer
+  if (key === reminded) return;
   reminded = key;
+  await schedule(slots, lang);
+}
+
+async function schedule(slots: MealSlot[], lang: Lang) {
   await Notifications.setNotificationChannelAsync('meals', {
     name: lang === 'hi' ? 'खाने की याद' : 'Meal reminders', importance: AndroidImportance.HIGH,
   });
@@ -185,8 +191,10 @@ export default function Planner() {
       <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.strip}
         snapToInterval={NOTE_W + GAP} decelerationRate="fast">
         {slots.map((slot, i) => {
+          // Keyed by its choices: "Change" brings new notes, and each one deals in from the right again.
           return (
-            <View key={slot.id} style={[s.note, { backgroundColor: PAPER[i % PAPER.length] }, i === current && s.noteNow]}>
+            <Rise key={slot.id + slot.options.map((o) => o.id).join()} i={Math.abs(i - Math.max(current, 0))} from="right"
+              style={[s.note, { backgroundColor: PAPER[i % PAPER.length] }, i === current && s.noteNow]}>
               <View style={s.rowBetween}>
                 <Text style={s.time}>{hi ? slot.time_hi : slot.time}</Text>
                 {i === current && <Text style={s.nowBadge}>{t.now}</Text>}
@@ -212,7 +220,7 @@ export default function Planner() {
                   <Text key={tag} style={s.tag}>{t.tags[tag]}</Text>
                 ))}
               </View>
-            </View>
+            </Rise>
           );
         })}
       </ScrollView>
@@ -229,7 +237,7 @@ export default function Planner() {
               <View key={n} style={s.balanceItem} accessible accessibilityLabel={`${t.tags[n]} ${got} / ${planned}`}>
                 <Text style={s.balanceLabel}>{t.tags[n]}</Text>
                 <View style={s.bar}>
-                  <View style={[s.barFill, { width: `${(got / planned) * 100}%` as `${number}%` }]} />
+                  <Animated.View style={[mo.barFill, { width: `${(got / planned) * 100}%` as `${number}%` }]} />
                 </View>
               </View>
             );
@@ -368,7 +376,6 @@ const s = StyleSheet.create({
   balanceItem: { width: '30%', gap: 4 },
   balanceLabel: { fontFamily: f.medium, fontSize: 13, color: c.ink },
   bar: { height: 6, borderRadius: 3, backgroundColor: c.blush, overflow: 'hidden' },
-  barFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 3, backgroundColor: c.teal },
 
   noteLine: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   noteLineText: { flex: 1, fontFamily: f.regular, fontSize: 14, lineHeight: 20, color: c.ink },
@@ -385,4 +392,12 @@ const s = StyleSheet.create({
   btnText: { fontFamily: f.bold, fontSize: 16, color: '#FFFFFF' },
   off: { opacity: 0.5 },
   fail: { fontFamily: f.medium, fontSize: 15, color: c.redInk },
+});
+
+// Absolute and childless, so animating its width re-lays-out nothing else: it fills over 450 ms as she ticks.
+const mo = css.create({
+  barFill: {
+    position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 3, backgroundColor: c.teal,
+    transitionProperty: 'width', transitionDuration: '450ms', transitionTimingFunction: CSS_EASE_OUT,
+  },
 });

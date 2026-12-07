@@ -1,10 +1,23 @@
 # 01 · PRD: Product Requirements Document
 Sakhi, finale build. Written 5 Dec 2026. **Local only: never commit** (`plan/` is in `.git/info/exclude`).
 
+> **7 Dec 2026 change (Devansh). This supersedes everything below that says otherwise.**
+> - **For every mother in India**, urban and rural, not one state. Urban mothers: health-conscious, worried about their baby, and at risk of postpartum depression. Rural mothers: myths and danger signs, as before.
+> - **No Twilio phone call.** Asked about mothers without a smartphone: a **missed-call feature, added later**.
+> - **No ASHA dependency.** There is no ASHA or centre number per locality for India. In its place:
+>   - her **trusted person**, chosen in the first run (husband, mother, mother-in-law, sister, friend, doctor, or an ASHA if one visits). A danger sign, a high mood score or SOS gets a message ready for them, which she sends herself on WhatsApp or SMS.
+>   - **national helplines:** 108, 102, 112, Tele-MANAS 14416, women's helpline 181;
+>   - **the nearest government hospital** through a Maps search, which works anywhere.
+>   The ASHA dashboard and ASHA app leave the pitch.
+> - **What makes Sakhi different:** voice-first in Hindi or English; danger signs caught in code; postpartum depression handled with the mood check, Tele-MANAS and her person; sourced answers instead of myths and Google worry.
+> - **8 Dec checkpoint, new bars.**
+>   - **A:** voice works end to end on a real phone (Expo Go).
+>   - **B:** a danger sign, a high mood score or SOS opens a ready message to her person, plus the right helpline and the hospital link.
+
 | Field | |
 |---|---|
 | **App name** | Sakhi |
-| **Tagline** | Nayi maa ki saheli, bas ek phone call door. |
+| **Tagline** | Har nayi maa ki saheli. (Was "bas ek phone call door": no call since 7 Dec.) |
 | **Scope until 8 Dec** | After the birth only (the mother and her baby). Pregnancy content and menopause are out until the 8 Dec checkpoint. |
 | **Design** | v2 screens (5 Dec) on the canvas "Sakhi app design directions", page **v2 · Full**: https://claude.ai/artifact/E4AcLk5Ug8mcEEEao2cxgH. The canvas sets the **look**. How each screen behaves **may change later**; this PRD sets the **scope**. |
 | **Mother app** | Rebuilt from scratch to the v2 design, in **Expo** (decided 5 Dec): an Android APK, plus the same app exported to the web so judges can still scan a QR. |

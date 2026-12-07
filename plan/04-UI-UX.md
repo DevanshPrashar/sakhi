@@ -1,6 +1,11 @@
 # 04 · UI/UX Design Brief
 Sakhi, finale build. Local only, never commit.
 
+> **7 Dec 2026 change:**
+> - No ASHA screens.
+> - The "Tell <name>" buttons (WhatsApp, SMS) and the hospital link use teal, like other calls (`src/Help.tsx`).
+> - Fonts are now Roboto + Noto Sans Devanagari (CLAUDE.md).
+
 **Source of truth for the look:** the v2 design (5 Dec), canvas "Sakhi app design directions", page **v2 · Full**: https://claude.ai/artifact/E4AcLk5Ug8mcEEEao2cxgH. Page **v1 · Simple** keeps the earlier minimal directions and the four "moment" screens (Call me, Answer, Danger, Mood check), which still apply.
 How each screen behaves may change later; the visual language below should not change without a new canvas version.
 

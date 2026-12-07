@@ -5,7 +5,9 @@ import {
   NotoSansDevanagari_700Bold,
 } from '@expo-google-fonts/noto-sans-devanagari';
 import { Roboto_400Regular, Roboto_500Medium, Roboto_600SemiBold, Roboto_700Bold, useFonts } from '@expo-google-fonts/roboto';
+import { setAudioModeAsync } from 'expo-audio';
 import { Stack } from 'expo-router/stack';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useEffect } from 'react';
@@ -22,6 +24,9 @@ export default function Layout() {
   const phase = usePhase();
   useEffect(() => {
     restore();
+    // Sakhi's voice plays even with the iPhone on silent (by default iOS mutes an app's sound then). Set once for
+    // every screen; Talk turns recording on and off around her turn and keeps this.
+    if (Platform.OS !== 'web') setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
   }, []);
   // The splash stays up until the fonts are ready (so text never jumps fonts) and we know who is signed in.
   if (!loaded || phase === 'loading') return null;
@@ -51,23 +56,29 @@ export default function Layout() {
   // A phone-sized browser (a judge scanning the QR) gets the app full screen; a wide one gets a phone frame.
   if (Platform.OS === 'web' && width > 520) {
     return (
-      <SafeAreaProvider>
-        <StatusBar style="dark" />
-        <View style={s.desk}>
-          <View style={[s.phone, { height: Math.min(860, height - 48) }]}>{app}</View>
-        </View>
-      </SafeAreaProvider>
+      <GestureHandlerRootView style={s.fill}>
+        <SafeAreaProvider>
+          <StatusBar style="dark" />
+          <View style={s.desk}>
+            <View style={[s.phone, { height: Math.min(860, height - 48) }]}>{app}</View>
+          </View>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
     );
   }
   return (
-    <SafeAreaProvider>
-      <StatusBar style="dark" />
-      {app}
-    </SafeAreaProvider>
+    // Gestures (the tab bar's slide) need this root, or they do nothing, with no error.
+    <GestureHandlerRootView style={s.fill}>
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        {app}
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const s = StyleSheet.create({
+  fill: { flex: 1 },
   desk: { flex: 1, backgroundColor: c.line, alignItems: 'center', justifyContent: 'center' },
   phone: {
     width: 400,

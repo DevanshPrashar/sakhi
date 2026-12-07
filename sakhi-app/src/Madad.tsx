@@ -3,15 +3,16 @@ import { useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { css } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { me, sos, status, type Me } from './api';
-import NearList from './Near';
+import { me, sos, type Me, type Tell } from './api';
+import { HospitalLink, TellRow } from './Help';
 import { c, f } from './theme';
 import { buzz, CSS_EASE_OUT, Icon, PressScale, useLang } from './ui';
 
-// SOS opens this screen; nothing is sent just by opening it, so a stray tap on Ghar alerts no one.
-// The big button alerts her ASHA at once. A mother who told Sakhi no ASHA visits her (first run) sees no ASHA
-// promise and no ASHA line: 108 comes first, and her nearest government centres are listed with directions. Calls open the phone's dialer with the number filled in: Android and
-// iOS never let an app place a call to 108 or 112 by itself, so one more tap on "Call" is the most there is.
+// SOS opens this screen; nothing happens just by opening it, so a stray tap on Ghar starts nothing.
+// The big button records the SOS and gets a message ready for her trusted person (she sends it herself, on WhatsApp
+// or SMS). No trusted person: 108 and her nearest government hospital, plainly. Every number is national, so this
+// works anywhere in India. Calls open the dialer with the number filled in: Android and iOS never let an app call
+// 108 or 112 by itself, so one more tap on "Call" is the most there is.
 
 type Sent = 'no' | 'sending' | 'yes' | 'failed';
 
@@ -20,49 +21,51 @@ const T = {
     title: 'Help',
     back: 'Back',
     big: "Something doesn't feel right?",
-    bigSub: 'Press it, and your ASHA didi is told at once',
-    sending: 'Telling her…',
-    sent: (n: string) => `${n} has been told`,
-    sentSub: 'An alert just went to her phone. If you need to, call from below.',
-    failed: "Couldn't send the alert. Call 108 or your ASHA didi directly.",
-    retry: 'Send again',
+    bigSub: (who?: string) => (who ? `Press it, and Sakhi gets a message ready for ${who}` : 'Press it for help right now'),
+    sending: 'One moment…',
+    ready: 'Send this message now',
+    noOne: 'Call 108 now, or go to the nearest government hospital.',
+    failed: "Couldn't reach Sakhi. Call 108 directly.",
+    retry: 'Try again',
     call: 'Call',
     lines: 'Call in one tap',
+    yours: 'Your person',
     ambulance: 'Ambulance',
     ambulanceSub: 'Free, 24 hours',
-    ashaSub: 'Your ASHA',
-    noNumber: 'No number added',
+    transport: 'Mother & baby',
+    transportSub: 'Free ride to and from the hospital',
     manas: 'Tele-MANAS',
     manasSub: 'For your feelings, free and private',
+    women: 'Women helpline',
+    womenSub: 'If you are not safe at home',
     emergency: 'Emergency',
     emergencySub: 'Police, fire, everything',
     alone: "Don't stay alone. Tell someone at home right now.",
-    noAsha: 'Call 108 now, or go to the nearest government hospital listed below.',
-    near: 'Nearby government centres',
   },
   hi: {
     title: 'मदद',
     back: 'वापस',
     big: 'कुछ ठीक नहीं लग रहा?',
-    bigSub: 'दबाओ, आशा दीदी को तुरंत ख़बर जाएगी',
-    sending: 'बता रही हूँ…',
-    sent: (n: string) => `${n} को बता दिया`,
-    sentSub: 'उनके फ़ोन पर अभी अलर्ट गया। ज़रूरत हो तो नीचे से कॉल करो।',
-    failed: 'ख़बर नहीं भेज पाए। सीधे 108 या आशा दीदी को कॉल करो।',
-    retry: 'फिर से भेजो',
+    bigSub: (who?: string) => (who ? `दबाओ, सखी ${who} के लिए संदेश तैयार कर देगी` : 'दबाओ, अभी मदद के लिए'),
+    sending: 'एक पल…',
+    ready: 'ये संदेश अभी भेजो',
+    noOne: 'अभी 108 पे कॉल करो, या सबसे पास के सरकारी अस्पताल जाओ।',
+    failed: 'सखी से जुड़ नहीं पाए। सीधे 108 पे कॉल करो।',
+    retry: 'फिर से',
     call: 'कॉल',
     lines: 'एक टैप में कॉल',
+    yours: 'आपके अपने',
     ambulance: 'एम्बुलेंस',
     ambulanceSub: 'मुफ़्त, 24 घंटे',
-    ashaSub: 'आपकी आशा',
-    noNumber: 'नंबर नहीं जुड़ा',
+    transport: 'माँ और बच्चा',
+    transportSub: 'अस्पताल आने-जाने की मुफ़्त गाड़ी',
     manas: 'टेली-मानस',
     manasSub: 'मन की बात, मुफ़्त और चुपचाप',
+    women: 'महिला हेल्पलाइन',
+    womenSub: 'अगर घर में सुरक्षित नहीं हो',
     emergency: 'इमरजेंसी',
     emergencySub: 'पुलिस, आग, सबके लिए',
     alone: 'अकेली मत रहो। घर में किसी को अभी बताओ।',
-    noAsha: 'अभी 108 पे कॉल करो, या नीचे दिए सबसे पास के सरकारी अस्पताल जाओ।',
-    near: 'पास के सरकारी केंद्र',
   },
 };
 
@@ -70,27 +73,19 @@ export default function Madad() {
   const lang = useLang();
   const t = T[lang];
   const [sent, setSent] = useState<Sent>('no');
-  const [asha, setAsha] = useState({ name: lang === 'hi' ? 'आशा दीदी' : 'ASHA didi', phone: '' });
+  const [tell, setTell] = useState<Tell | null>(null);
   const [mine, setMine] = useState<Me | null>(null);
 
   useEffect(() => {
-    // Her own ASHA if she named one at first run; the demo ASHA (server settings) otherwise.
-    Promise.all([status(), me().catch(() => null)])
-      .then(([st, m]) => {
-        setMine(m);
-        const own = m?.asha?.has === 'yes' ? m.asha : null;
-        setAsha({ name: own?.name ? `${own.name} didi` : st.asha, phone: own?.phone ?? st.asha_phone });
-      })
-      .catch(() => {}); // offline: the 108 and 112 buttons still work, they need no server
+    me().then(setMine).catch(() => {}); // offline: every number below still works, they need no server
   }, []);
-  // She said no ASHA visits her, or she doesn't know one: promise nothing about an ASHA.
-  const noAsha = !!mine?.asha && mine.asha.has !== 'yes';
+  const person = mine?.person;
 
-  const alertAsha = async (via: 'button' | '108' | '112') => {
+  const press = async (via: 'button' | '108' | '112') => {
     if (sent === 'yes' || sent === 'sending') return;
     setSent('sending');
     try {
-      await sos(via);
+      setTell((await sos(via)).tell);
       buzz('tick');
       setSent('yes');
     } catch {
@@ -98,52 +93,50 @@ export default function Madad() {
     }
   };
 
-  // Calling 108 or 112 also tells the ASHA: an ambulance call is exactly when she should know.
+  // Calling 108 or 112 counts as an SOS too: an ambulance call is exactly when her person should know.
   const call = (num: string, via?: '108' | '112') => {
-    if (via) alertAsha(via);
+    if (via) press(via);
     Linking.openURL(`tel:${num}`).catch(() => {});
   };
 
   const lines = [
     { key: '108', name: t.ambulance, sub: t.ambulanceSub, num: '108', via: '108' as const },
-    ...(noAsha ? [] : [{ key: 'asha', name: asha.name, sub: asha.phone ? t.ashaSub : t.noNumber, num: asha.phone }]),
+    ...(person ? [{ key: 'person', name: person.name ?? t.yours, sub: t.yours, num: person.phone }] : []),
+    { key: '102', name: t.transport, sub: t.transportSub, num: '102' },
     { key: '14416', name: t.manas, sub: t.manasSub, num: '14416' },
+    { key: '181', name: t.women, sub: t.womenSub, num: '181' },
     { key: '112', name: t.emergency, sub: t.emergencySub, num: '112', via: '112' as const },
   ];
 
   return (
     <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
       <View style={s.header}>
-        <PressScale onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} label={t.back} style={s.round}>
+        <PressScale onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} label={t.back} style={s.round} glass>
           <Icon name="back" size={22} color={c.ink} />
         </PressScale>
         <Text style={s.title} accessibilityRole="header">{t.title}</Text>
       </View>
 
       <ScrollView contentContainerStyle={s.body}>
-        {/* The one button: tell her ASHA now. No ASHA: say plainly where help is instead. */}
-        {noAsha ? (
-          <View style={s.noAsha} accessibilityLiveRegion="polite">
-            <View style={s.bigIcon}><Icon name="alert" size={30} color="#FFFFFF" /></View>
-            <View style={s.fill}>
-              <Text style={s.bigTitle}>{t.big}</Text>
-              <Text style={s.bigSub}>{t.noAsha}</Text>
-            </View>
-          </View>
-        ) : sent === 'yes' ? (
+        {/* The one button. Pressed: the message to her person, ready to send; or, with no one, where help is. */}
+        {sent === 'yes' ? (
           <Animated.View style={[s.done, mo.rise]} accessibilityLiveRegion="assertive">
-            <View style={s.doneIcon}><Icon name="check" size={22} color="#FFFFFF" /></View>
-            <View style={s.fill}>
-              <Text style={s.doneTitle}>{t.sent(asha.name)}</Text>
-              <Text style={s.doneSub}>{t.sentSub}</Text>
-            </View>
+            {tell ? (
+              <>
+                <Text style={s.doneTitle}>{t.ready}</Text>
+                <Text style={s.doneSub}>“{tell.text}”</Text>
+                <TellRow tell={tell} />
+              </>
+            ) : (
+              <Text style={s.doneTitle}>{t.noOne}</Text>
+            )}
           </Animated.View>
         ) : (
-          <PressScale onPress={() => alertAsha('button')} disabled={sent === 'sending'} label={t.big} style={s.big}>
+          <PressScale onPress={() => press('button')} disabled={sent === 'sending'} label={t.big} style={s.big}>
             <View style={s.bigIcon}><Icon name="alert" size={30} color="#FFFFFF" /></View>
             <View style={s.fill}>
               <Text style={s.bigTitle}>{sent === 'sending' ? t.sending : t.big}</Text>
-              <Text style={s.bigSub}>{t.bigSub}</Text>
+              <Text style={s.bigSub}>{t.bigSub(person ? (person.name ?? undefined) || t.yours : undefined)}</Text>
             </View>
           </PressScale>
         )}
@@ -151,13 +144,15 @@ export default function Madad() {
         {sent === 'failed' && (
           <Animated.View style={[s.failed, mo.rise]} accessibilityLiveRegion="assertive">
             <Text style={s.failedText}>{t.failed}</Text>
-            <PressScale onPress={() => alertAsha('button')} style={s.retry}>
+            <PressScale onPress={() => press('button')} style={s.retry}>
               <Text style={s.retryText}>{t.retry}</Text>
             </PressScale>
           </Animated.View>
         )}
 
-        {/* Helplines: each opens the dialer with the number filled in */}
+        <HospitalLink />
+
+        {/* Helplines, the same anywhere in India: each opens the dialer with the number filled in */}
         <Text style={s.h2}>{t.lines}</Text>
         <View style={s.list}>
           {lines.map((l, i) => (
@@ -166,27 +161,16 @@ export default function Madad() {
                 <Text style={s.rowName}>{l.name}</Text>
                 <Text style={s.rowSub}>{l.sub}</Text>
               </View>
-              <PressScale
-                onPress={() => call(l.num, l.via)}
-                disabled={!l.num}
-                label={`${t.call} ${l.name}`}
-                style={[s.callBtn, l.key === '108' && s.callBtnRed, !l.num && s.callBtnOff]}
-              >
-                <Icon name="phone" size={18} color={l.key === '108' ? '#FFFFFF' : l.num ? c.tealInk : c.muted} />
-                <Text style={[s.callText, l.key === '108' && { color: '#FFFFFF' }, !l.num && { color: c.muted }]}>
-                  {l.key === 'asha' ? t.call : l.num}
+              <PressScale onPress={() => call(l.num, l.via)} label={`${t.call} ${l.name}`}
+                style={[s.callBtn, l.key === '108' && s.callBtnRed]}>
+                <Icon name="phone" size={18} color={l.key === '108' ? '#FFFFFF' : c.tealInk} />
+                <Text style={[s.callText, l.key === '108' && { color: '#FFFFFF' }]}>
+                  {l.key === 'person' ? t.call : l.num}
                 </Text>
               </PressScale>
             </View>
           ))}
         </View>
-
-        {mine?.near && (
-          <>
-            <Text style={s.h2}>{t.near}</Text>
-            <NearList near={mine.near} />
-          </>
-        )}
 
         <Text style={s.alone}>{t.alone}</Text>
       </ScrollView>
@@ -206,21 +190,13 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.red, borderRadius: 20,
     paddingHorizontal: 18, paddingVertical: 20, minHeight: 104,
   },
-  noAsha: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.red, borderRadius: 20,
-    paddingHorizontal: 18, paddingVertical: 20, minHeight: 104,
-  },
   bigIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   bigTitle: { fontFamily: f.bold, fontSize: 21, lineHeight: 26, color: '#FFFFFF' },
   bigSub: { fontFamily: f.regular, fontSize: 15, lineHeight: 20, color: '#FFFFFF', marginTop: 2 },
 
-  done: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.tealL, borderRadius: 20,
-    paddingHorizontal: 18, paddingVertical: 18, minHeight: 104,
-  },
-  doneIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.teal, alignItems: 'center', justifyContent: 'center' },
+  done: { gap: 10, backgroundColor: c.card, borderRadius: 20, borderWidth: 2, borderColor: c.teal, padding: 18 },
   doneTitle: { fontFamily: f.bold, fontSize: 19, lineHeight: 24, color: c.tealInk },
-  doneSub: { fontFamily: f.regular, fontSize: 15, lineHeight: 20, color: c.tealInk, marginTop: 2 },
+  doneSub: { fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.ink },
 
   failed: { backgroundColor: '#FDE4E2', borderRadius: 14, padding: 14, gap: 10 },
   failedText: { fontFamily: f.semi, fontSize: 15, lineHeight: 21, color: c.redInk },
@@ -241,7 +217,6 @@ const s = StyleSheet.create({
     borderRadius: 999, backgroundColor: c.tealL, justifyContent: 'center',
   },
   callBtnRed: { backgroundColor: c.red },
-  callBtnOff: { backgroundColor: c.line },
   callText: { fontFamily: f.bold, fontSize: 16, color: c.tealInk },
 
   alone: { fontFamily: f.semi, fontSize: 15, lineHeight: 21, color: c.roseD, textAlign: 'center', marginTop: 4 },

@@ -1,5 +1,15 @@
 # 06 · Implementation Plan: build order
 Sakhi, finale build. Local only, never commit.
+
+> **7 Dec 2026 change: phases 2–6 below (phone audio, `phone.py`, the live call, call triggers, the ASHA app) are dropped.**
+> - **Done 7 Dec:**
+>   - the trusted person in the first run;
+>   - "Tell <name>" (WhatsApp/SMS) on a danger sign, a high mood score and SOS;
+>   - national helplines and a Maps hospital link;
+>   - the next vaccine visit on Ghar;
+>   - the UP facility list removed.
+> - **8 Dec checkpoint, new bars.** A: voice works end to end on a real phone. B: danger, mood or SOS opens a ready message to her person, plus the right helpline.
+> - **9–12 Dec:** choose v2 Tier 1 or the menopause pilot (one); then polish, rehearsals and the deck (a slide on rural mothers: the missed-call feature, later).
 **Nothing here starts until Devansh says "go".** Each phase has a *done when*. `python test_sakhi.py` (no network) must pass after every phase.
 
 ## Phase 0: Devansh (5–6 Dec morning)

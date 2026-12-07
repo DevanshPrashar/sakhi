@@ -6,6 +6,13 @@ export const c = {
   card: '#FFFFFF',
   rose: '#B3245F', // white on it: 6.3:1
   roseD: '#8A1846',
+  roseGlass: 'rgba(179,36,95,0.12)', // the tab bar's chosen-tab pill, on glass
+  heroA: '#8A1846', // Ghar's hero gradient: deep rose, through rose, to a warm pink
+  heroB: '#B3245F',
+  heroC: '#E0659A',
+  onHero: 'rgba(255,255,255,0.86)', // secondary text on the gradient
+  heroChip: 'rgba(255,255,255,0.22)', // a round chip on the gradient (her initial)
+  unsaid: '#B59BA6', // Talk's caption: the words Sakhi hasn't said yet (still readable)
   blush: '#FCE4EC',
   pink2: '#F8D0DE',
   pink3: '#E58AAE',

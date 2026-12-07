@@ -1,6 +1,7 @@
 // The Sakhi server (FastAPI, port 8020). The same server the web page and the phone call use.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { getLang, setLang, store, type Lang } from './ui';
 
@@ -73,13 +74,21 @@ export type FirstRun = {
   baby_name: string | null;
   birth_kg: number | null;
   feeding: 'breast_only' | 'formula_too';
-  pincode: string | null; // where she lives: her nearest government centres (UP for now)
-  village: string | null;
-  asha: 'yes' | 'no' | 'unknown'; // does an ASHA visit her? Sakhi never promises to tell one she doesn't have
-  asha_name: string | null;
-  asha_phone: string | null; // +91…
-  consent: { remember: boolean; danger_to_asha: boolean; mood_to_asha: boolean };
+  // Her trusted person: who Sakhi helps her tell when it is serious (null: she chose no one).
+  person_relation: Relation | null;
+  person_name: string | null;
+  person_phone: string | null; // +91…
+  consent: { remember: boolean; tell_mood: boolean };
 };
+export type Relation = 'husband' | 'mother' | 'mother_in_law' | 'sister' | 'friend' | 'doctor' | 'asha' | 'other';
+
+// A ready message to her trusted person, under a danger, SOS or mood reply. She sends it herself.
+export type Tell = { phone: string; who: string; text: string };
+export const whatsappUrl = (t: Tell) => `https://wa.me/${t.phone.replace('+', '')}?text=${encodeURIComponent(t.text)}`;
+// iPhone's Messages takes "&body=", Android's "?body=".
+export const smsUrl = (t: Tell) => `sms:${t.phone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(t.text)}`;
+// Her nearest government hospital, anywhere in India: the phone's maps search from where she is (nothing about her).
+export const HOSPITAL_MAPS = 'https://www.google.com/maps/search/?api=1&query=government+hospital+near+me';
 
 export async function saveFirstRun(a: FirstRun, lang: Lang) {
   const l = login_;
@@ -96,6 +105,8 @@ export type Reply = {
   source?: { name: string; url: string };
   audio?: string | null;
   call?: [string, string][];
+  tell?: Tell | null; // danger or a high mood score: message her trusted person
+  hospital?: boolean; // a danger sign: show "nearest hospital" (Maps)
   progress?: string;
   error?: string;
 };
@@ -124,12 +135,12 @@ const withSid = async (path: string) => `${path}?sid=${encodeURIComponent(await 
 
 export const voiceUrl = (audio?: string | null) => (audio ? `${BASE}${audio}` : null);
 
-// SOS: an alert for the ASHA at once. `via` says what she pressed: the big button, 108 or 112.
+// SOS: recorded at once, and a ready message to her trusted person. `via`: the big button, 108 or 112.
 export async function sos(via: 'button' | '108' | '112') {
   const f = new FormData();
   f.append('sid', await sid());
   f.append('via', via);
-  return post<{ ok: boolean; sent: boolean; asha: string; asha_phone: string }>('/api/sos', f);
+  return post<{ ok: boolean; sent: boolean; tell: Tell | null }>('/api/sos', f);
 }
 
 // Ghar: who she is today (GET /api/me). Empty until she has told Sakhi her name and days.
@@ -137,40 +148,16 @@ export type Me = {
   name?: string;
   day?: number;
   moods?: number[];
-  next_visit?: number | null;
+  next_vaccine?: { day: number; when: string; when_hi: string; in: number } | null; // the baby's next one not marked
   mood_due?: boolean;
+  feeling_today?: Face | null; // her one tap today on Ghar
   ready?: boolean;
   baby?: { name: string | null; sex: 'girl' | 'boy' | null; born: string; birth_kg: number | null } | null;
   tip?: { id: string; say: string; say_hi: string; source: string; url: string };
-  asha?: { has: 'yes' | 'no' | 'unknown'; name: string | null; phone: string | null } | null;
-  near?: Near | null;
+  person?: { relation: Relation; name: string | null; phone: string } | null;
 };
-
-// Her nearest sub-centre, PHC and CHC or government hospital (GET /api/nearby). places: null outside UP.
-// The list is OpenStreetMap's: every screen that shows it shows `credit`.
-export type Place = {
-  group: 'sub' | 'phc' | 'hospital';
-  kind: 'sub' | 'phc' | 'chc' | 'hospital';
-  name: string;
-  district: string | null;
-  km: number;
-  lat: number;
-  lon: number;
-};
-export type Near = { pincode: string; approx: boolean; places: Place[]; credit: string };
-
-export async function nearby(pincode: string): Promise<Near | null> {
-  const j = await get<Near>(`/api/nearby?pincode=${encodeURIComponent(pincode)}`);
-  return j.places ? j : null;
-}
-
-// Directions to a centre in the phone's maps app (the centre's position only, nothing about her).
-export const mapsUrl = (p: Place) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
 
 export const me = async () => get<Me>(await withSid('/api/me'));
-
-// Who her ASHA is, and whether there is a number to call.
-export const status = () => get<{ asha: string; asha_phone: string }>('/api/status');
 
 // Mere sawaal: her answered questions, newest first (GET /api/history).
 export type Answer = {
@@ -212,14 +199,15 @@ export async function turn(uri: string) {
   if (Platform.OS === 'web') {
     f.append('audio', await (await fetch(uri)).blob(), 'speech.webm');
   } else {
-    // React Native's FormData takes a file descriptor object; the DOM types don't know it.
-    f.append('audio', { uri, name: 'speech.m4a', type: 'audio/m4a' } as unknown as Blob);
+    // Expo's fetch (SDK 58) takes real files only, not React Native's { uri, name, type }: expo-file-system's File
+    // is one. Its name is the recording's own (….m4a), which tells Whisper the format.
+    f.append('audio', new File(uri));
   }
   return post<Reply>('/api/turn', f);
 }
 
 // ---- Baby: vaccine visits (plan/05 /api/baby). She marks a visit, never a single vaccine. ----
-export type VaccineStatus = 'given' | 'check' | null; // check = some missed or not sure: the ASHA reads the card
+export type VaccineStatus = 'given' | 'check' | null; // check = some missed or not sure: show the card at the next visit
 export type Visit = {
   day: number;
   when: string;
@@ -231,7 +219,9 @@ export type Visit = {
   url: string;
   status: VaccineStatus;
 };
-export type BabyInfo = { day: number | null; visits: Visit[] };
+// What most babies do at this age (app/growth.json): two sourced facts, in both languages.
+export type Growth = { title: string; title_hi: string; facts: string[]; facts_hi: string[]; source: string; url: string };
+export type BabyInfo = { day: number | null; visits: Visit[]; now: Growth | null };
 
 export const getBaby = async () => get<BabyInfo>(await withSid('/api/baby'));
 
@@ -252,14 +242,22 @@ export type TimelineItem = { at: string; day: number | null } & (
 );
 export type Timeline = {
   day: number | null;
-  visit_days: number[]; // empty when no ASHA visits her (her first run said so)
-  has_asha: boolean;
   items: TimelineItem[];
   vaccines: { day: number; when: string; when_hi: string; status: VaccineStatus }[];
   mood_due_in: number | null; // days until her next mood check; null until she has told Sakhi her days
+  feelings: { day: number | null; face: Face }[]; // her daily faces, last 14 days, oldest first
 };
 
 export const timeline = async () => get<Timeline>(await withSid('/api/timeline'));
+
+// ---- How she feels today: one tap, 1 (very low) to 5 (very good). A log, not a screening (POST /api/feeling) ----
+export type Face = 1 | 2 | 3 | 4 | 5;
+export async function setFeeling(face: Face) {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('face', String(face));
+  return post<{ ok: boolean; today: Face }>('/api/feeling', f);
+}
 
 // ---- Food plan: seven small meals for today, from her food habits (GET /api/plan, POST /api/habits) ----
 export type Diet = 'veg' | 'egg' | 'nonveg';

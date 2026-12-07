@@ -12,6 +12,7 @@ import { Linking, Platform, ScrollView, StyleSheet, Text, View, type ScrollViewI
 import Animated, { css, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { hello, say, turn, voiceUrl, type Reply } from './api';
+import { HospitalLink, TellRow } from './Help';
 import { Orb } from './Orb';
 import { c, f } from './theme';
 import { buzz, CSS_EASE_OUT, Icon, PressScale, TEL, useLang } from './ui';
@@ -19,7 +20,8 @@ import { buzz, CSS_EASE_OUT, Icon, PressScale, TEL, useLang } from './ui';
 // Everything Sakhi says comes from the server: cards, danger help and mood questions are fixed text there.
 type Msg =
   | { id: number; who: 'maa'; text: string }
-  | { id: number; who: 'sakhi'; text: string; kind: Reply['kind']; source?: Reply['source']; call?: Reply['call']; progress?: string }
+  | { id: number; who: 'sakhi'; text: string; kind: Reply['kind']; source?: Reply['source']; call?: Reply['call']; progress?: string;
+      tell?: Reply['tell']; hospital?: boolean }
   | { id: number; who: 'note'; text: string };
 
 type DistOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
@@ -137,7 +139,8 @@ export default function Talk() {
     if (r.kind === 'silence' || !r.say) return note(t.silence);
     if (r.heard) add({ who: 'maa', text: r.heard });
     lastKind.current = r.kind;
-    add({ who: 'sakhi', text: r.say, kind: r.kind, source: r.source, call: r.call, progress: r.progress });
+    add({ who: 'sakhi', text: r.say, kind: r.kind, source: r.source, call: r.call, progress: r.progress,
+      tell: r.tell, hospital: r.hospital });
     if (r.kind === 'danger') buzz('tick');
     const url = voiceUrl(r.audio);
     if (speak && url) {
@@ -303,7 +306,7 @@ export default function Talk() {
     <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
       {/* Header */}
       <View style={s.header}>
-        <PressScale onPress={close} label={t.back} style={s.round}>
+        <PressScale onPress={close} label={t.back} style={s.round} glass>
           <Icon name={view === 'orb' ? 'close' : 'back'} size={22} color={c.ink} />
         </PressScale>
         <View style={s.fill}>
@@ -315,13 +318,13 @@ export default function Talk() {
         </View>
         {view === 'chat' && (
           <PressScale onPress={() => setBig(!big)} role="checkbox" checked={big} label={t.big}
-            style={[s.round, s.bigBtn, big && { backgroundColor: c.blush, borderColor: c.pink3 }]}>
+            style={[s.round, s.bigBtn, big && { backgroundColor: c.blush, borderColor: c.pink3 }]} glass={!big}>
             <Text style={[s.bigA, big && { color: c.roseD }]}>A<Text style={s.bigAPlus}>A</Text></Text>
           </PressScale>
         )}
         {/* Switch between the voice orb and the written conversation (no animation: it's a view toggle) */}
         <PressScale onPress={() => setView(view === 'orb' ? 'chat' : 'orb')} label={view === 'orb' ? t.chat : t.orb}
-          style={[s.round, s.bigBtn]}>
+          style={[s.round, s.bigBtn]} glass>
           <Icon name={view === 'orb' ? 'chat' : 'mic'} size={20} color={c.rose} />
         </PressScale>
       </View>
@@ -356,6 +359,8 @@ export default function Talk() {
                     ))}
                   </View>
                 )}
+                {lastSakhi.hospital && <HospitalLink />}
+                {lastSakhi.tell && <TellRow tell={lastSakhi.tell} />}
               </Animated.View>
             ) : lastMaa ? (
               <Text style={s.captionSmall}>{lastMaa.text}</Text>
@@ -416,6 +421,8 @@ export default function Talk() {
                         </PressScale>
                       ))}
                     </View>
+                    {m.hospital && <HospitalLink onDark />}
+                    {m.tell && <TellRow tell={m.tell} onDark />}
                   </Animated.View>
                 );
               const sourced = m.kind === 'card' || m.kind === 'elders';
@@ -423,6 +430,7 @@ export default function Talk() {
                 <Animated.View key={m.id} style={[sourced ? s.card : [s.bubble, s.sakhi], mo.arrive]}>
                   {m.progress && <Text style={s.caption2}>{m.progress}</Text>}
                   {body}
+                  {m.tell && <TellRow tell={m.tell} />}
                   {sourced && m.source && (
                     <View style={s.cardFoot}>
                       <PressScale onPress={() => Linking.openURL(m.source!.url)} role="link" style={s.source} outer={s.fill}>
@@ -596,3 +604,4 @@ const mo = css.create({
     animationTimingFunction: 'ease-in-out',
   },
 });
+

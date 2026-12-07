@@ -1,21 +1,28 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   css,
+  Extrapolation,
+  interpolate,
   ReduceMotion,
+  useAnimatedReaction,
+  useAnimatedStyle,
   useAnimatedProps,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Circle } from 'react-native-svg';
-import { logOut, me as loadMe, type Me } from './api';
+import { logOut, me as loadMe, setFeeling, type Face, type Me } from './api';
 import Planner from './Planner';
 import { c, f } from './theme';
-import { addToday, age, buzz, CSS_EASE_OUT, EASE_OUT, Icon, monthOfLife, PressScale, setLang, Tick, useLang, useToday, type Lang } from './ui';
+import { addToday, age, buzz, Celebrate, CSS_EASE_OUT, EASE_OUT, FaceIcon, HeroGradient, Icon, monthOfLife, PressScale, Rise, setLang, TileArt, Tick, useLang, useTabScroll, useTabSpace, useToday, type Lang } from './ui';
 
-// Everything about her comes from the server (/api/me): her name and day, the next ASHA visit, whether a mood check
+// Everything about her comes from the server (/api/me): her name and day, the next vaccine visit, whether a mood check
 // is due, and today's food plan (Planner.tsx). Iron and feeds are ticked on the phone only, until Tier 2 stores them.
 
 const T = {
@@ -26,22 +33,26 @@ const T = {
     welcomeSub: 'Tell her once, and Sakhi will remember every time.',
     offline: "Can't reach Sakhi's server.",
     retry: 'Try again',
-    visit: 'Next ASHA visit',
-    hospital: 'Nearest government hospital',
-    km: (n: number) => `about ${n} km`,
-    visitWhen: (d: number, inN: number) => (inN === 0 ? `Today · day ${d}` : `Day ${d} · in ${inN} ${inN === 1 ? 'day' : 'days'}`),
+    vaccine: 'Next vaccines',
+    vaccineWhen: (when: string, inN: number) => (inN === 0 ? `${when} · today` : `${when} · in ${inN} ${inN === 1 ? 'day' : 'days'}`),
+    vaccineIn: (inN: number) => (inN === 0 ? 'Today' : `In ${inN} ${inN === 1 ? 'day' : 'days'}`),
+    vaccinesDone: 'All marked so far',
     mood: 'Check-in',
-    moodDue: 'Today · 10 questions',
+    moodDue: 'Due today',
     moodDone: 'Done',
     talk: 'Talk to Sakhi',
-    callMe: 'Call me',
-    tasks: "Today's tasks",
-    done: (n: number) => `${n} / 3 done`,
-    iron: 'Took my iron tablet',
-    feed: 'Fed my baby',
-    feedHint: '8–12 times, day and night',
+    feelQ: 'How are you feeling today?',
+    feelThanks: 'Thank you for telling Sakhi',
+    faces: ['Very low', 'Low', 'Okay', 'Good', 'Very good'],
+    feelLow: 'Feeling low? Do the check-in',
+    done: (n: number) => `${n} of 3 done today`,
+    allDone: 'All done today. Well done!',
+    iron: 'Iron tablet',
+    ironYes: 'Taken',
+    ironNo: 'Not yet',
+    feed: 'Feeds today',
+    feedHint: '8–12 a day',
     feedAdd: 'Fed once more',
-    moodTask: 'Do the check-in · 2 minutes',
     lang: 'हिं',
     langLabel: 'हिंदी में देखो',
     sos: 'Help, emergency',
@@ -57,22 +68,26 @@ const T = {
     welcomeSub: 'एक बार बताओ, फिर सखी हर बार याद रखेगी।',
     offline: 'सखी के सर्वर से जुड़ नहीं पा रहे।',
     retry: 'फिर से',
-    visit: 'अगली आशा विज़िट',
-    hospital: 'सबसे पास सरकारी अस्पताल',
-    km: (n: number) => `लगभग ${n} किमी`,
-    visitWhen: (d: number, inN: number) => (inN === 0 ? `आज · दिन ${d}` : `दिन ${d} · ${inN} दिन बाद`),
+    vaccine: 'अगले टीके',
+    vaccineWhen: (when: string, inN: number) => (inN === 0 ? `${when} · आज` : `${when} · ${inN} दिन बाद`),
+    vaccineIn: (inN: number) => (inN === 0 ? 'आज' : `${inN} दिन बाद`),
+    vaccinesDone: 'अब तक सब दर्ज',
     mood: 'हाल-चेक',
-    moodDue: 'आज · 10 सवाल',
+    moodDue: 'आज करना है',
     moodDone: 'हो गया',
     talk: 'सखी से बात करो',
-    callMe: 'मुझे कॉल करो',
-    tasks: 'आज के काम',
-    done: (n: number) => `${n} / 3 हो गए`,
-    iron: 'आयरन की गोली ली',
-    feed: 'बच्चे को दूध पिलाया',
-    feedHint: 'दिन-रात में 8–12 बार',
+    feelQ: 'आज आप कैसा महसूस कर रही हो?',
+    feelThanks: 'सखी को बताने के लिए शुक्रिया',
+    faces: ['बहुत उदास', 'उदास', 'ठीक-ठाक', 'अच्छा', 'बहुत अच्छा'],
+    feelLow: 'मन भारी है? हाल-चेक करो',
+    done: (n: number) => `आज 3 में से ${n} हो गए`,
+    allDone: 'आज सब हो गया। शाबाश!',
+    iron: 'आयरन की गोली',
+    ironYes: 'ले ली',
+    ironNo: 'अभी नहीं',
+    feed: 'आज दूध पिलाया',
+    feedHint: 'दिन में 8–12 बार',
     feedAdd: 'एक बार और पिलाया',
-    moodTask: 'हाल-चेक दो · 2 मिनट',
     lang: 'En',
     langLabel: 'See in English',
     sos: 'मदद, इमरजेंसी',
@@ -96,12 +111,9 @@ function askLogOut(t: (typeof T)['hi']) {
   ]);
 }
 
-// ---- Motion (animate-expo): short durations, reduced motion respected everywhere ----
+// Motion: each block arrives with Rise (ui.tsx) every time Ghar comes into view, one after another.
 
-// First open: each block rises 12 px and fades in, 40 ms apart (CSS animations: they keep layout intact on the web).
-const delay = (i: number) => ({ animationDelay: `${i * 40}ms` as const });
-
-export type Go = 'talk' | 'call' | 'sos' | 'mood' | 'baby' | 'safar' | 'sawaal';
+export type Go = 'talk' | 'sos' | 'mood' | 'baby' | 'safar' | 'sawaal';
 
 export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   const lang = useLang();
@@ -109,14 +121,36 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   const { feeds } = useToday(); // shared with Baby's counter
   const t = T[lang];
   const hi = lang === 'hi';
+  const tabSpace = useTabSpace();
+  const insets = useSafeAreaInsets();
+  const y = useSharedValue(0);
+  const tabScroll = useTabScroll(y); // the tab bar steps aside as she scrolls down; `y` shrinks the top
+  // Past the hero, a slim gradient bar with her name and SOS fades in (and only then takes taps).
+  const [compact, setCompact] = useState(false);
+  useAnimatedReaction(() => y.get() > 130, (now, before) => {
+    if (now !== before) scheduleOnRN(setCompact, now);
+  });
+  const topBar = useAnimatedStyle(() => ({
+    opacity: interpolate(y.get(), [110, 160], [0, 1], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(y.get(), [110, 160], [-14, 0], Extrapolation.CLAMP) }],
+  }));
+  // White status-bar text over the gradient, only while Ghar is open.
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle('dark');
+    }, []),
+  );
   const [m, setMe] = useState<Me | null>(null); // null: loading; {} (no name): she hasn't told Sakhi yet
   const [failed, setFailed] = useState(false);
+  const [picked, setPicked] = useState<Face | null>(null); // the face she tapped, until the server's next answer
 
   // Every time Ghar opens, so what she just told Sakhi shows here at once.
   const load = useCallback(() => {
     loadMe()
       .then((d) => {
         setMe(d);
+        setPicked(null); // the server's answer is the truth again
         setFailed(false);
       })
       .catch(() => setFailed(true));
@@ -124,38 +158,111 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   useFocusEffect(load);
 
   const known = !!m?.name;
-  const noAsha = !!m?.asha && m.asha.has !== 'yes'; // she told the first run no ASHA visits her (or doesn't know)
-  const hospital = m?.near?.places.find((p) => p.group === 'hospital');
-  const doneCount = Number(iron) + Number(feeds >= 8) + Number(known && !m?.mood_due);
+  const jab = m?.next_vaccine;
+  const moodDone = known && !m?.mood_due;
+  const count = (ironNow: boolean, feedsNow: number) => Number(ironNow) + Number(feedsNow >= 8) + Number(moodDone);
+  const doneCount = count(iron, feeds);
 
+  // Her face today: what she tapped (shown at once), else what the server remembers from earlier today.
+  const feel = picked ?? m?.feeling_today ?? null;
+  // Once she answers, the question goes: a short thank-you, then the card fades away (and stays away until tomorrow).
+  // A low face while today's check-in is still due leaves one line instead: the way to the check-in stays in reach.
+  const [thanking, setThanking] = useState(false);
+  const thanksTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(thanksTimer.current), []);
+  const pickFeeling = (face: Face) => {
+    buzz('tick');
+    setPicked(face);
+    setThanking(true);
+    clearTimeout(thanksTimer.current);
+    thanksTimer.current = setTimeout(() => setThanking(false), THANKS_MS);
+    setFeeling(face).catch(() => {}); // offline: it shows today on this phone, and she can tap again later
+  };
+  const lowNudge = feel !== null && feel <= 2 && !moodDone;
+  const feelCard = !known ? null : feel === null ? 'ask' : thanking ? 'thanks' : lowNudge ? 'nudge' : null;
+  // A card floats over the hero's bottom edge (the mood question, the nudge, or the welcome); with none, the hero
+  // ends just below her name and everything else sits on the page, never on the gradient.
+  const overlap = feelCard !== null || (!known && m !== null);
+
+  // Petals when the third of today's three things gets done (her own tap, so never on a plain load).
+  const [burst, setBurst] = useState(0);
+  const celebrateIf = (before: number, after: number) => {
+    if (before < 3 && after === 3) {
+      setBurst((b) => b + 1);
+      buzz('tick');
+    }
+  };
   const toggleIron = () => {
     if (!iron) buzz('tick');
+    celebrateIf(doneCount, count(!iron, feeds));
     setIron(!iron);
   };
   const addFeed = () => {
     buzz(feeds + 1 === 8 ? 'tick' : 'step'); // the feed that completes the task feels like a tick
+    celebrateIf(doneCount, count(iron, feeds + 1));
     addToday('feeds');
   };
 
   return (
-    <SafeAreaView style={s.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={s.scroll}>
-        {/* Header */}
-        <Animated.View style={[s.header, mo.rise, delay(0)]}>
-          <PressScale onPress={() => askLogOut(t)} label={t.out} style={s.avatar}>
-            {known ? <Text style={s.avatarText}>{m!.name!.slice(0, 1)}</Text> : <Icon name="baby" size={24} color={c.roseD} />}
-          </PressScale>
-          <View style={s.fill}>
+    <View style={s.safe}>
+      <Animated.ScrollView onScroll={tabScroll} scrollEventThrottle={16} contentContainerStyle={[s.scroll, { paddingBottom: tabSpace }]}>
+        {/* The hero: a rose gradient up under the status bar, her name big. The status card floats over its edge. */}
+        <View style={[s.heroTop, { paddingTop: insets.top + 14, paddingBottom: overlap ? 76 : 30 }]}>
+          <HeroGradient />
+          <Rise i={0} style={s.header}>
+            <PressScale onPress={() => askLogOut(t)} label={t.out} style={s.avatar}>
+              {known ? <Text style={s.avatarText}>{m!.name!.slice(0, 1)}</Text> : <Icon name="baby" size={24} color="#FFFFFF" />}
+            </PressScale>
+            <View style={s.fill} />
+            <PressScale onPress={() => setLang(hi ? 'en' : 'hi')} label={t.langLabel} style={s.langBtn} glass>
+              <Text style={s.langText}>{t.lang}</Text>
+            </PressScale>
+            <PressScale onPress={() => onGo('sos')} label={t.sos} style={s.sos}>
+              <Text style={s.sosText}>SOS</Text>
+            </PressScale>
+          </Rise>
+          <Rise i={0}>
             <Text style={s.hello} accessibilityRole="header">{t.hello(m?.name)}</Text>
             <Text style={s.sub}>{t.sub}</Text>
-          </View>
-          <PressScale onPress={() => setLang(hi ? 'en' : 'hi')} label={t.langLabel} style={s.langBtn}>
-            <Text style={s.langText}>{t.lang}</Text>
-          </PressScale>
-          <PressScale onPress={() => onGo('sos')} label={t.sos} style={s.sos}>
-            <Text style={s.sosText}>SOS</Text>
-          </PressScale>
-        </Animated.View>
+          </Rise>
+        </View>
+
+        {/* How she feels today: one tap, floating over the hero's edge. Until she has told Sakhi: a welcome. */}
+        {feelCard === 'ask' || feelCard === 'thanks' ? (
+          <Rise i={1} style={s.lift}>
+            <Animated.View style={[s.card, s.feelCard, feelCard === 'thanks' && mo.leave]}>
+              <Text style={s.feelQ}>{feelCard === 'thanks' ? t.feelThanks : t.feelQ}</Text>
+              <View style={s.faces} accessibilityRole="radiogroup">
+                {([1, 2, 3, 4, 5] as const).map((n) => (
+                  <PressScale key={n} onPress={() => pickFeeling(n)} role="checkbox" checked={feel === n} label={t.faces[n - 1]}
+                    disabled={feelCard === 'thanks'}
+                    style={[s.face, feel === n && s.faceOn, feel !== null && feel !== n && s.faceDim]}>
+                    <FaceIcon face={n} size={feel === n ? 48 : 40} />
+                  </PressScale>
+                ))}
+              </View>
+            </Animated.View>
+          </Rise>
+        ) : feelCard === 'nudge' ? (
+          <Rise i={1} style={s.lift}>
+            <PressScale onPress={() => onGo('mood')} role="link" style={[s.card, s.nudge]}>
+              <FaceIcon face={feel as Face} size={36} />
+              <Text style={[s.feelLinkText, s.fill]}>{t.feelLow}</Text>
+              <Icon name="chevron" size={20} color={c.roseD} />
+            </PressScale>
+          </Rise>
+        ) : known ? null : m !== null ? (
+          <Rise i={1} style={s.lift}>
+            <PressScale onPress={() => onGo('talk')} style={[s.card, s.welcome]}>
+              <View style={s.welcomeIcon}><Icon name="chat" size={26} color={c.rose} /></View>
+              <View style={s.fill}>
+                <Text style={s.welcomeTitle}>{t.welcome}</Text>
+                <Text style={s.metaLabel}>{t.welcomeSub}</Text>
+              </View>
+              <Icon name="chevron" size={20} color={c.muted} />
+            </PressScale>
+          </Rise>
+        ) : null}
 
         {failed && (
           <View style={s.offline} accessibilityLiveRegion="polite">
@@ -166,108 +273,110 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
           </View>
         )}
 
-        {/* Where she is: day ring, next ASHA visit, mood check. Until she has told Sakhi: a welcome. */}
-        {known ? (
-          <Animated.View style={[s.card, s.hero, mo.rise, delay(1)]}>
-            <DayRing day={m!.day!} lang={lang} />
-            <View style={[s.fill, { gap: 10 }]}>
-              {/* ASHA visits only if an ASHA visits her; otherwise where her nearest government hospital is */}
-              {noAsha ? (
-                hospital && (
-                  <PressScale onPress={() => onGo('sos')} label={`${t.hospital}: ${hospital.name}`}>
-                    <Text style={s.metaLabel}>{t.hospital}</Text>
-                    <Text style={s.metaValue} numberOfLines={2}>{hospital.name}</Text>
-                    <Text style={s.metaLabel}>{t.km(hospital.km)}</Text>
-                  </PressScale>
-                )
-              ) : m!.next_visit != null && (
-                <View>
-                  <Text style={s.metaLabel}>{t.visit}</Text>
-                  <Text style={s.metaValue}>{t.visitWhen(m!.next_visit, m!.next_visit - m!.day!)}</Text>
-                </View>
-              )}
-              <PressScale onPress={() => onGo('mood')}>
-                <Text style={s.metaLabel}>{t.mood}</Text>
-                <Text style={[s.metaValue, m!.mood_due && { color: c.rose }]}>{m!.mood_due ? t.moodDue : t.moodDone}</Text>
-              </PressScale>
-            </View>
-          </Animated.View>
-        ) : m !== null ? (
-          <Animated.View style={[mo.rise, delay(1)]}>
-            <PressScale onPress={() => onGo('talk')} style={[s.card, s.welcome]}>
-              <View style={s.welcomeIcon}><Icon name="chat" size={26} color={c.rose} /></View>
-              <View style={s.fill}>
-                <Text style={s.welcomeTitle}>{t.welcome}</Text>
-                <Text style={s.metaLabel}>{t.welcomeSub}</Text>
-              </View>
-              <Icon name="chevron" size={20} color={c.muted} />
-            </PressScale>
-          </Animated.View>
-        ) : null}
-
         {/* The one main action */}
-        <Animated.View style={[s.talkRow, mo.rise, delay(2)]}>
-          <PressScale onPress={() => onGo('talk')} style={s.talk} outer={s.fill}>
+        <Rise i={2}>
+          <PressScale onPress={() => onGo('talk')} style={s.talk}>
             <Icon name="mic" size={24} color="#FFFFFF" />
             <Text style={s.talkText}>{t.talk}</Text>
           </PressScale>
-          <PressScale onPress={() => onGo('call')} label={t.callMe} style={s.callBtn}>
-            <Icon name="phone" size={24} color={c.rose} />
-          </PressScale>
-        </Animated.View>
+        </Rise>
 
-        {/* Today's food plan, made for her (Planner.tsx): first, because weakness and sugar dips after birth come
-            from long gaps between meals. Tasks follow. */}
-        <Animated.View style={[mo.rise, delay(3)]}>
-          <Planner />
-        </Animated.View>
-
-        {/* Today's tasks */}
-        <Animated.View style={[s.card, s.tasks, mo.rise, delay(4)]}>
-          <View style={s.rowBetween}>
-            <Text style={s.h2}>{t.tasks}</Text>
-            <Text style={s.metaLabel}>{t.done(doneCount)}</Text>
-          </View>
-
-          <PressScale onPress={toggleIron} role="checkbox" checked={iron} style={s.task}>
-            <Tick on={iron} />
-            <Text style={[s.taskText, iron && s.taskDone]}>{t.iron}</Text>
-          </PressScale>
-
-          <View style={s.task}>
-            <Tick on={feeds >= 8} />
-            <View style={[s.fill, { gap: 6 }]}>
-              <Text style={s.taskText}>{t.feed}</Text>
-              <View style={s.bar} accessibilityElementsHidden importantForAccessibility="no">
-                <Animated.View style={[mo.barFill, { width: `${Math.min(feeds / 12, 1) * 100}%` as `${number}%` }]} />
+        {/* Today at a glance: a bento of tiles, each one tap from where it is done */}
+        {known && (
+          <Rise i={3} style={s.bento}>
+            <View style={s.bentoRow}>
+              <PressScale onPress={() => onGo('safar')} outer={s.fill} style={[s.tile, s.tileTall]}
+                label={`${age(m!.day!, lang).n} ${age(m!.day!, lang).unit}, ${monthOfLife(m!.day!, lang).name}`}>
+                <DayRing day={m!.day!} lang={lang} />
+                <Text style={s.tileSmall}>{monthOfLife(m!.day!, lang).name}</Text>
+              </PressScale>
+              <View style={[s.fill, s.gap12]}>
+                <PressScale onPress={() => onGo('baby')} style={s.tile}
+                  label={`${t.vaccine}: ${jab ? `${hi ? jab.when_hi : jab.when}, ${t.vaccineIn(jab.in)}` : t.vaccinesDone}`}>
+                  <View style={s.tileHead}>
+                    <TileArt name="shield" size={36} tone="teal" />
+                    <Text style={s.tileLabel} numberOfLines={1}>{t.vaccine}</Text>
+                  </View>
+                  <Text style={s.tileValue}>{jab ? (hi ? jab.when_hi : jab.when) : t.vaccinesDone}</Text>
+                  {jab && <Text style={s.tileSmall}>{t.vaccineIn(jab.in)}</Text>}
+                </PressScale>
+                <PressScale onPress={() => onGo('mood')} style={s.tile} label={`${t.mood}: ${moodDone ? t.moodDone : t.moodDue}`}>
+                  <View style={s.tileHead}>
+                    <TileArt name="heart" size={36} />
+                    <Text style={s.tileLabel} numberOfLines={1}>{t.mood}</Text>
+                  </View>
+                  <Text style={[s.tileValue, !moodDone && { color: c.rose }]}>{moodDone ? t.moodDone : t.moodDue}</Text>
+                </PressScale>
               </View>
-              <Text style={s.hint}>{t.feedHint}</Text>
             </View>
-            <PressScale onPress={addFeed} label={`${t.feedAdd}, ${feeds}`} style={s.counter}>
-              <Animated.View key={feeds} style={mo.countIn}>
-                <Text style={s.counterNum}>{feeds}</Text>
-              </Animated.View>
-              <Icon name="plus" size={16} color={c.roseD} />
-            </PressScale>
-          </View>
 
-          {known && m!.mood_due && (
-            <PressScale onPress={() => onGo('mood')} style={s.task}>
-              <Tick on={false} />
-              <Text style={[s.taskText, s.fill]}>{t.moodTask}</Text>
-              <Icon name="chevron" size={20} color={c.muted} />
-            </PressScale>
-          )}
-        </Animated.View>
+            <View style={s.bentoRow}>
+              <View style={[s.tile, s.fill]}>
+                <View style={s.tileHead}>
+                  <TileArt name="baby" size={36} />
+                  <Text style={s.tileLabel} numberOfLines={1}>{t.feed}</Text>
+                </View>
+                <View style={s.feedRow}>
+                  <Animated.View key={feeds} style={mo.countIn}>
+                    <Text style={s.bigNum}>{feeds}<Text style={s.bigOf}> / 8</Text></Text>
+                  </Animated.View>
+                  <PressScale onPress={addFeed} label={`${t.feedAdd}, ${feeds}`} style={s.plus}>
+                    <Icon name="plus" size={22} color="#FFFFFF" />
+                  </PressScale>
+                </View>
+                <View style={s.bar} accessibilityElementsHidden importantForAccessibility="no">
+                  <Animated.View style={[mo.barFill, { width: `${Math.min(feeds / 8, 1) * 100}%` as `${number}%` }]} />
+                </View>
+                <Text style={s.tileSmall}>{t.feedHint}</Text>
+              </View>
+              <PressScale onPress={toggleIron} role="checkbox" checked={iron} label={t.iron} outer={s.fill}
+                style={[s.tile, iron && s.tileDone]}>
+                <View style={s.tileHead}>
+                  <TileArt name={iron ? 'check' : 'plus'} size={36} tone={iron ? 'teal' : 'rose'} />
+                  <Text style={s.tileLabel} numberOfLines={1}>{t.iron}</Text>
+                </View>
+                <View style={s.ironRow}>
+                  <Tick on={iron} size={16} />
+                  <Text style={[s.tileValue, iron && { color: c.tealInk }]}>{iron ? t.ironYes : t.ironNo}</Text>
+                </View>
+              </PressScale>
+            </View>
 
-      </ScrollView>
+            {/* Today's three: iron, 8 feeds, the check-in. All three: petals. */}
+            <View style={[s.tile, s.doneRow]} accessibilityLiveRegion="polite">
+              <View style={s.dots}>
+                {[0, 1, 2].map((k) => <View key={k} style={[s.dot, k < doneCount && s.dotOn]} />)}
+              </View>
+              <Text style={[s.doneText, doneCount === 3 && { color: c.tealInk }]}>{doneCount === 3 ? t.allDone : t.done(doneCount)}</Text>
+              <Celebrate play={burst} />
+            </View>
+          </Rise>
+        )}
 
-    </SafeAreaView>
+        {/* Today's food plan, made for her (Planner.tsx): weakness and sugar dips after birth come from long gaps
+            between meals. */}
+        <Rise i={4}>
+          <Planner />
+        </Rise>
+
+      </Animated.ScrollView>
+
+      {/* The hero, shrunk: once she scrolls past it */}
+      <Animated.View pointerEvents={compact ? 'auto' : 'none'} style={[s.topBar, { paddingTop: insets.top + 8 }, topBar]}
+        accessibilityElementsHidden={!compact} importantForAccessibility={compact ? 'auto' : 'no-hide-descendants'}>
+        <HeroGradient glow={false} />
+        <Text style={s.topName} numberOfLines={1}>{t.hello(m?.name)}</Text>
+        <PressScale onPress={() => onGo('sos')} label={t.sos} style={[s.sos, s.sosSmall]}>
+          <Text style={s.sosText}>SOS</Text>
+        </PressScale>
+      </Animated.View>
+    </View>
   );
 }
 
 // The ring shows her age (days, then weeks, then months) and fills through this month of the baby's life, fresh
-// each month: no end point, because recovery goes on for months (no "/ 42"). It fills once, when Ghar opens.
+// each month: no end point, because recovery goes on for months (no "/ 42"). It draws itself again each time
+// Ghar comes into view, after the card has arrived.
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 function DayRing({ day, lang }: { day: number; lang: Lang }) {
@@ -278,9 +387,12 @@ function DayRing({ day, lang }: { day: number; lang: Lang }) {
   const target = ((day - month.first + 1) / 30) * len;
   const drawn = useSharedValue(0);
 
-  useEffect(() => {
-    drawn.set(withTiming(target, { duration: 520, easing: EASE_OUT, reduceMotion: ReduceMotion.System }));
-  }, [drawn, target]);
+  useFocusEffect(
+    useCallback(() => {
+      drawn.set(0);
+      drawn.set(withDelay(200, withTiming(target, { duration: 900, easing: EASE_OUT, reduceMotion: ReduceMotion.System })));
+    }, [drawn, target]),
+  );
 
   const arc = useAnimatedProps(() => ({ strokeDashoffset: len - drawn.get() }));
 
@@ -302,21 +414,38 @@ function DayRing({ day, lang }: { day: number; lang: Lang }) {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
-  scroll: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 24, gap: 14 },
+  scroll: { paddingHorizontal: 18, paddingBottom: 24, gap: 14 },
+  // Full width (out past the scroll's side padding), rounded at the bottom, with room for the card to overlap.
+  heroTop: {
+    marginHorizontal: -18, paddingHorizontal: 20, gap: 18, overflow: 'hidden', zIndex: 0,
+    borderBottomLeftRadius: 32, borderBottomRightRadius: 32,
+  },
+  lift: { marginTop: -62 },
+  topBar: {
+    position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 18, paddingBottom: 10, overflow: 'hidden', zIndex: 0,
+    flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomLeftRadius: 20, borderBottomRightRadius: 20,
+    shadowColor: c.roseD, shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6,
+  },
+  topName: { flex: 1, fontFamily: f.bold, fontSize: 18, color: '#FFFFFF' },
+  sosSmall: { width: 40, height: 40, borderRadius: 20 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
 
 
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.pink2, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: f.bold, fontSize: 21, color: c.roseD },
-  hello: { fontFamily: f.bold, fontSize: 23, lineHeight: 28, color: c.ink },
-  sub: { fontFamily: f.regular, fontSize: 14, color: c.muted },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.heroChip, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: f.bold, fontSize: 21, color: '#FFFFFF' },
+  hello: { fontFamily: f.bold, fontSize: 32, lineHeight: 38, color: '#FFFFFF', letterSpacing: -0.4 },
+  sub: { fontFamily: f.medium, fontSize: 16, color: c.onHero, marginTop: 2 },
   langBtn: {
     minWidth: 48, height: 48, paddingHorizontal: 10, borderRadius: 24, borderWidth: 1.5, borderColor: c.border,
     backgroundColor: c.card, alignItems: 'center', justifyContent: 'center',
   },
   langText: { fontFamily: f.bold, fontSize: 16, color: c.ink },
-  sos: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' },
+  // Red on the rose gradient needs a white ring to stand apart.
+  sos: {
+    width: 48, height: 48, borderRadius: 24, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2, borderColor: '#FFFFFF',
+  },
   sosText: { fontFamily: f.bold, fontSize: 14, color: '#FFFFFF', letterSpacing: 0.3 },
 
   card: {
@@ -339,7 +468,38 @@ const s = StyleSheet.create({
   metaLabel: { fontFamily: f.regular, fontSize: 14, color: c.muted },
   metaValue: { fontFamily: f.bold, fontSize: 17, color: c.ink },
 
-  talkRow: { flexDirection: 'row', gap: 10 },
+  feelCard: { gap: 12, alignItems: 'center' },
+  feelQ: { fontFamily: f.bold, fontSize: 18, color: c.ink, textAlign: 'center' },
+  faces: { flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch' },
+  face: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  faceOn: { backgroundColor: c.blush },
+  faceDim: { opacity: 0.45 },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  feelLinkText: { fontFamily: f.bold, fontSize: 15, color: c.roseD },
+
+  bento: { gap: 12 },
+  bentoRow: { flexDirection: 'row', gap: 12 },
+  gap12: { gap: 12 },
+  tile: {
+    backgroundColor: c.card, borderRadius: 20, padding: 14, gap: 6,
+    shadowColor: c.rose, shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2,
+  },
+  tileTall: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  tileDone: { backgroundColor: c.tealL },
+  tileHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tileLabel: { flex: 1, fontFamily: f.semi, fontSize: 14, color: c.muted },
+  tileValue: { fontFamily: f.bold, fontSize: 18, lineHeight: 23, color: c.ink },
+  tileSmall: { fontFamily: f.medium, fontSize: 13, color: c.muted },
+  feedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bigNum: { fontFamily: f.bold, fontSize: 30, lineHeight: 34, color: c.ink },
+  bigOf: { fontFamily: f.semi, fontSize: 16, color: c.muted },
+  plus: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.rose, alignItems: 'center', justifyContent: 'center' },
+  ironRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: 12, overflow: 'visible' },
+  dots: { flexDirection: 'row', gap: 6 },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: c.blush },
+  dotOn: { backgroundColor: c.teal },
+  doneText: { flex: 1, fontFamily: f.bold, fontSize: 16, color: c.ink },
   talk: {
     minHeight: 64, borderRadius: 18, backgroundColor: c.rose, flexDirection: 'row', gap: 10,
     alignItems: 'center', justifyContent: 'center',
@@ -367,12 +527,19 @@ const s = StyleSheet.create({
 });
 
 // Styles that carry Reanimated CSS transitions (RN's own StyleSheet types don't know them).
+const THANKS_MS = 1700;
+
 const mo = css.create({
-  rise: {
-    animationName: { from: { opacity: 0, transform: [{ translateY: 12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
-    animationDuration: '260ms',
+  // The answered question: holds a moment for the thank-you, then fades and lifts away.
+  leave: {
+    animationName: {
+      '0%': { opacity: 1, transform: [{ translateY: 0 }] },
+      '70%': { opacity: 1, transform: [{ translateY: 0 }] },
+      '100%': { opacity: 0, transform: [{ translateY: -10 }] },
+    },
+    animationDuration: `${THANKS_MS}ms`,
     animationTimingFunction: CSS_EASE_OUT,
-    animationFillMode: 'backwards',
+    animationFillMode: 'forwards',
   },
   // The feed count rolls up 6 px when it changes: under 150 ms, it is tapped many times a day.
   countIn: {
@@ -383,6 +550,6 @@ const mo = css.create({
   // Absolute and childless, so animating width re-lays-out nothing else (and keeps the round end).
   barFill: {
     position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 3, backgroundColor: c.pink3,
-    transitionProperty: 'width', transitionDuration: '200ms', transitionTimingFunction: CSS_EASE_OUT,
+    transitionProperty: 'width', transitionDuration: '450ms', transitionTimingFunction: CSS_EASE_OUT,
   },
 });

@@ -9,54 +9,50 @@ connects the mother to help. False alarms are the safe side.
 
 import re
 
-# "say" is English, "say_hi" Hindi: Sakhi answers in the language she spoke (main.L).
+# "say" is English, "say_hi" Hindi: Sakhi answers in the language she spoke (main.L). For every mother in India:
+# national numbers only, and her own trusted person (main.tell adds a button to message them).
 HELP = {
-    "mother": {
-        "say": "This could be a danger sign. Call 108 now or call your ASHA didi; I am telling her too. "
-               "Don't stay alone, tell someone at home right now.",
-        "call": [["108", "Ambulance 108"], ["asha", "ASHA didi"]],
-        "say_hi": "ये ख़तरे का निशान हो सकता है। अभी 108 पे कॉल करो या अपनी आशा दीदी को बुलाओ, मैं उनको भी बता रही हूँ। अकेली मत रहो, घर में किसी को अभी बताओ।",
-        "call_hi": [["108", "एम्बुलेंस 108"], ["asha", "आशा दीदी"]],
-    },
-    "mind": {
-        "say": "You told me this, and that took courage. You are not alone. You can talk to Tele-MANAS 14416 "
-               "right now, free and in private, and I am telling your ASHA didi.",
-        "call": [["14416", "Tele-MANAS 14416"], ["asha", "ASHA didi"], ["112", "Emergency 112"]],
-        "say_hi": "आपने ये बात मुझसे कही, ये बहुत हिम्मत की बात है। आप अकेली नहीं हो, अभी टेली-मानस 14416 पे मुफ़्त और चुपचाप बात कर सकती हो, और मैं आपकी आशा दीदी को बता रही हूँ।",
-        "call_hi": [["14416", "टेली-मानस 14416"], ["asha", "आशा दीदी"], ["112", "इमरजेंसी 112"]],
-    },
-    "baby": {
-        "say": "This could be a danger sign in your baby. Take your baby to the hospital now or call 108; "
-               "I am telling your ASHA didi too.",
-        "call": [["108", "Ambulance 108"], ["asha", "ASHA didi"]],
-        "say_hi": "बच्चे में ये ख़तरे का निशान हो सकता है। बच्चे को अभी अस्पताल ले जाओ या 108 पे कॉल करो, मैं आशा दीदी को भी बता रही हूँ।",
-        "call_hi": [["108", "एम्बुलेंस 108"], ["asha", "आशा दीदी"]],
-    },
-}
-
-# The same help for a mother who told Sakhi no ASHA visits her (or she doesn't know one). Sakhi never promises to
-# tell an ASHA who doesn't exist: she points to 108 and the nearest government hospital (main.py adds which one).
-HELP_NO_ASHA = {
     "mother": {
         "say": "This could be a danger sign. Call 108 now or go to the nearest government hospital. "
                "Don't stay alone, tell someone at home right now.",
-        "call": [["108", "Ambulance 108"]],
+        "call": [["108", "Ambulance 108"], ["102", "Mother & baby 102"]],
         "say_hi": "ये ख़तरे का निशान हो सकता है। अभी 108 पे कॉल करो या सबसे पास के सरकारी अस्पताल जाओ। अकेली मत रहो, घर में किसी को अभी बताओ।",
-        "call_hi": [["108", "एम्बुलेंस 108"]],
+        "call_hi": [["108", "एम्बुलेंस 108"], ["102", "माँ-बच्चा 102"]],
     },
     "mind": {
         "say": "You told me this, and that took courage. You are not alone. You can talk to Tele-MANAS 14416 "
-               "right now, free and in private. Tell someone close to you at home too.",
+               "right now, free and in private. Tell someone close to you too.",
         "call": [["14416", "Tele-MANAS 14416"], ["112", "Emergency 112"]],
-        "say_hi": "आपने ये बात मुझसे कही, ये बहुत हिम्मत की बात है। आप अकेली नहीं हो, अभी टेली-मानस 14416 पे मुफ़्त और चुपचाप बात कर सकती हो। घर में किसी अपने को भी अभी बताओ।",
+        "say_hi": "आपने ये बात मुझसे कही, ये बहुत हिम्मत की बात है। आप अकेली नहीं हो, अभी टेली-मानस 14416 पे मुफ़्त और चुपचाप बात कर सकती हो। किसी अपने को भी अभी बताओ।",
         "call_hi": [["14416", "टेली-मानस 14416"], ["112", "इमरजेंसी 112"]],
     },
     "baby": {
         "say": "This could be a danger sign in your baby. Take your baby to the hospital now or call 108.",
-        "call": [["108", "Ambulance 108"]],
+        "call": [["108", "Ambulance 108"], ["102", "Mother & baby 102"]],
         "say_hi": "बच्चे में ये ख़तरे का निशान हो सकता है। बच्चे को अभी अस्पताल ले जाओ या 108 पे कॉल करो।",
-        "call_hi": [["108", "एम्बुलेंस 108"]],
+        "call_hi": [["108", "एम्बुलेंस 108"], ["102", "माँ-बच्चा 102"]],
     },
+}
+
+# The message she can send her trusted person (WhatsApp or SMS, from her own phone: she sees it and sends it).
+# Written as her own words. Never her words about self-harm: only that she needs them now.
+TELL = {
+    "mother": ("This is {name}. Sakhi says I may have a danger sign after my delivery. Please call me or come now. "
+               "Ambulance: 108.",
+               "मैं {name}। सखी के हिसाब से मुझे डिलीवरी के बाद ख़तरे का निशान हो सकता है। प्लीज़ अभी फ़ोन करो या आ जाओ। "
+               "एम्बुलेंस: 108।"),
+    "baby": ("This is {name}. Sakhi says our baby may have a danger sign. Please call me or come now. Ambulance: 108.",
+             "मैं {name}। सखी के हिसाब से बच्चे में ख़तरे का निशान हो सकता है। प्लीज़ अभी फ़ोन करो या आ जाओ। एम्बुलेंस: 108।"),
+    "mind": ("This is {name}. I am going through a very hard time and I need you. Please call me or come and be with "
+             "me now.",
+             "मैं {name}। मेरा वक़्त बहुत मुश्किल चल रहा है और मुझे आपकी ज़रूरत है। प्लीज़ अभी फ़ोन करो या मेरे पास आ जाओ।"),
+    "mood": ("This is {name}. My check-in in the Sakhi app says I may have postpartum depression. It is common and it "
+             "gets better with treatment. Please talk with me, and help me see a doctor. Free helpline: Tele-MANAS 14416.",
+             "मैं {name}। सखी ऐप में मेरी मन की जाँच कहती है कि मुझे डिलीवरी के बाद का डिप्रेशन हो सकता है। ये आम है और "
+             "इलाज से ठीक होता है। प्लीज़ मुझसे बात करो, और डॉक्टर को दिखाने में मेरी मदद करो। मुफ़्त हेल्पलाइन: "
+             "टेली-मानस 14416।"),
+    "sos": ("This is {name}. I pressed the help button in the Sakhi app. Please call me right now.",
+            "मैं {name}। मैंने सखी ऐप में मदद का बटन दबाया है। प्लीज़ अभी मुझे फ़ोन करो।"),
 }
 
 # Romanised Hinglish (Whisper with language=en), Devanagari (language=hi) and

@@ -1,18 +1,21 @@
-import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { useAudioPlayer } from 'expo-audio';
+import { router, useFocusEffect } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import { getBaby, markVaccine, say, voiceUrl, type BabyInfo, type Reply, type VaccineStatus, type Visit } from './api';
+import { HospitalLink, TellRow } from './Help';
 import { c, f } from './theme';
-import { addToday, age, buzz, CSS_EASE_OUT, Icon, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday } from './ui';
+import { addToday, age, buzz, Celebrate, CSS_EASE_OUT, HeroGradient, Icon, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday, useTabSpace, useTabScroll } from './ui';
 
 // ponytail: the baby's name, sex and birth weight come with onboarding (plan/05 `babies`); until then she is "Baby".
 // The baby was born on the mother's day 0, so her age is the mother's day since delivery.
 
 // One tap sends the sign to the server as if she had said it, in English whatever she reads (safety.py's English
-// patterns cover all five; the reply comes in her screen's language): safety.py decides, raises the ASHA alert
+// patterns cover all five; the reply comes in her screen's language): safety.py decides, records the alert
 // and sends back the help text. This screen writes no advice of its own (CLAUDE.md).
 const SIGNS = [
   { label: ['Not feeding', 'दूध नहीं पी रहा'], said: 'baby is not feeding' },
@@ -26,6 +29,7 @@ const T = {
   en: {
     title: 'Baby',
     sub: (day: number) => `Age: ${age(day, 'en').n} ${age(day, 'en').unit}`,
+    thisWeek: 'Your baby this week',
     noDay: 'Tell Sakhi how many days since your delivery, and the vaccine dates will show here.',
     tell: 'Tell Sakhi',
     feeds: 'Feeds today',
@@ -42,8 +46,8 @@ const T = {
     asked: 'Were all of these given to your baby?',
     allGiven: 'Yes, all given',
     someLeft: "Some were missed / I don't know",
-    ashaWill: 'ASHA didi will check the card',
-    showCard: 'Show your vaccine card to your ASHA didi. She will check which ones are left.',
+    cardNext: 'show the card at the next visit',
+    showCard: 'Show your vaccine card at the next vaccine visit. They will check which ones are left.',
     change: 'Change',
     loadFail: "Can't show the vaccines now. Can't reach the server.",
     retry: 'Try again',
@@ -66,6 +70,7 @@ const T = {
   hi: {
     title: 'बच्चा',
     sub: (day: number) => `उम्र: ${age(day, 'hi').n} ${age(day, 'hi').unit}`,
+    thisWeek: 'इस हफ़्ते आपका बच्चा',
     noDay: 'सखी को बताओ डिलीवरी को कितने दिन हुए, फिर टीके की तारीख़ यहाँ दिखेगी।',
     tell: 'सखी को बताओ',
     feeds: 'आज दूध',
@@ -82,8 +87,8 @@ const T = {
     asked: 'क्या बच्चे को ये सब लगा?',
     allGiven: 'हाँ, सब लग गए',
     someLeft: 'कुछ रह गया / पता नहीं',
-    ashaWill: 'आशा दीदी कार्ड देखेंगी',
-    showCard: 'अपना टीका कार्ड आशा दीदी को दिखाओ। वो देख कर बताएँगी कौन सा बाकी है।',
+    cardNext: 'अगली बार कार्ड दिखाना',
+    showCard: 'अगली टीके की विज़िट पर अपना टीका कार्ड दिखाओ। वहाँ देख कर बताएँगे कौन सा बाकी है।',
     change: 'बदलो',
     loadFail: 'टीके अभी नहीं दिख रहे। सर्वर से जुड़ नहीं पा रहे।',
     retry: 'फिर से कोशिश करो',
@@ -105,7 +110,7 @@ const T = {
   },
 };
 
-// Only numbers the phone can dial; "asha" has no number in the demo (Talk does the same).
+// Offline: the one number that needs no server.
 const OFFLINE_CALLS: Record<Lang, [string, string][]> = {
   en: [['108', 'Ambulance 108']],
   hi: [['108', 'एम्बुलेंस 108']],
@@ -116,6 +121,8 @@ type Help = null | { asking: true } | { reply: Reply } | { offline: true };
 export default function Baby() {
   const lang = useLang();
   const t = T[lang];
+  const tabSpace = useTabSpace();
+  const tabScroll = useTabScroll(); // the tab bar steps aside as she scrolls down
   const hi = lang === 'hi';
   const L = hi ? 1 : 0;
   const { feeds, nappies } = useToday();
@@ -125,7 +132,7 @@ export default function Baby() {
   const scroll = useRef<ScrollViewInstance>(null);
   const rise = (i: number) => (still ? null : [mo.rise, { animationDelay: `${i * 40}ms` as const }]);
 
-  // Her vaccine visits and what she marked, from the server (the ASHA sees the same marks).
+  // Her vaccine visits and what she marked, from the server.
   const [baby, setBaby] = useState<BabyInfo | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -142,10 +149,24 @@ export default function Baby() {
   const day = baby?.day ?? null;
 
   // Shown at once; the server's answer replaces it, and a failed save puts the old mark back.
+  const [burst, setBurst] = useState(0);
+  const insets = useSafeAreaInsets();
+  // White status-bar text over the gradient, only while Baby is open.
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle('dark');
+    }, []),
+  );
+  const now = baby?.now;
+
   const mark = (stop: number, status: VaccineStatus) => {
     if (!baby) return;
     const before = baby;
-    if (status === 'given') buzz('tick');
+    if (status === 'given') {
+      buzz('tick');
+      setBurst((b) => b + 1); // a vaccine visit done: petals over the vaccines card
+    }
     setSaveFailed(false);
     setBaby({ ...baby, visits: baby.visits.map((v) => (v.day === stop ? { ...v, status } : v)) });
     markVaccine(stop, status).then(setBaby).catch(() => {
@@ -169,7 +190,6 @@ export default function Baby() {
       setHelp({ reply: r });
       const url = voiceUrl(r.audio);
       if (url) {
-        await setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
         player.replace({ uri: url });
         player.play();
       }
@@ -200,32 +220,50 @@ export default function Baby() {
   const calls = help && 'reply' in help && help.reply.call?.length ? help.reply.call : OFFLINE_CALLS[lang];
 
   return (
-    <SafeAreaView style={s.safe} edges={['top']}>
-      <ScrollView
+    <View style={s.safe}>
+      <Animated.ScrollView onScroll={tabScroll} scrollEventThrottle={16}
         ref={scroll}
-        contentContainerStyle={s.scroll}
+        contentContainerStyle={[s.scroll, { paddingBottom: tabSpace }]}
         // When help opens, bring the whole card into view, call buttons included.
         onContentSizeChange={() => showHelp && scroll.current?.scrollToEnd({ animated: !still })}
       >
-        {/* Who she is */}
-        <Animated.View style={[s.header, rise(0)]}>
-          <View style={s.avatar}>
-            <Icon name="baby" size={28} color={c.rose} />
-          </View>
-          <View style={s.fill}>
-            <Text style={s.h1} accessibilityRole="header">{t.title}</Text>
-            {day !== null && <Text style={s.sub}>{t.sub(day)}</Text>}
-          </View>
-        </Animated.View>
+        {/* Your baby this week: the rose hero, the stage and two sourced facts (app/growth.json, never our own words) */}
+        <View style={[s.heroTop, { paddingTop: insets.top + 18 }]}>
+          <HeroGradient />
+          <Animated.View style={[s.heroHead, rise(0)]}>
+            <View style={s.fill}>
+              <Text style={s.heroTitle} accessibilityRole="header">{now ? t.thisWeek : t.title}</Text>
+              {day !== null && (
+                <Text style={s.heroSub}>{now ? `${hi ? now.title_hi : now.title} · ${t.sub(day)}` : t.sub(day)}</Text>
+              )}
+            </View>
+            <BabyArt />
+          </Animated.View>
+          {now && (
+            <Animated.View style={[s.facts, rise(1)]}>
+              {(hi ? now.facts_hi : now.facts).map((fact) => (
+                <View key={fact} style={s.fact}>
+                  <View style={s.factDot} />
+                  <Text style={s.factText}>{fact}</Text>
+                </View>
+              ))}
+              <PressScale onPress={() => Linking.openURL(now.url)} role="link" style={s.heroSource}>
+                <Icon name="shield" size={14} color="#FFFFFF" />
+                <Text style={s.heroSourceText}>{now.source}</Text>
+              </PressScale>
+            </Animated.View>
+          )}
+        </View>
 
-        {/* Feeds and wet nappies today: the same counts as on Ghar */}
-        <Animated.View style={[s.counters, rise(1)]}>
+        {/* Feeds and wet nappies today: the same counts as on Ghar. They float over the hero's edge. */}
+        <Animated.View style={[s.counters, s.lift, rise(1)]}>
           <Counter label={t.feeds} n={feeds} goal={t.feedGoal} action={t.feedAdd} main onAdd={() => add('feeds', 8)} />
           <Counter label={t.nappies} n={nappies} goal={t.nappyGoal} action={t.nappyAdd} onAdd={() => add('nappies', 6)} />
         </Animated.View>
 
-        {/* Vaccines: she marks each visit in plain words; anything unsure goes to the ASHA, who reads the card */}
+        {/* Vaccines: she marks each visit in plain words; anything unsure: show the card at the next visit */}
         <Animated.View style={[s.card, s.gap10, rise(2)]}>
+          <Celebrate play={burst} />
           <View style={s.rowBetween}>
             <Text style={s.h2}>{t.vaccines}</Text>
             <Text style={s.hint}>{t.card}</Text>
@@ -287,6 +325,9 @@ export default function Baby() {
                 </PressScale>
               ))}
             </View>
+            {/* Where to go, and her trusted person (Help.tsx): the same as Talk's danger card */}
+            <HospitalLink onDark />
+            {help && 'reply' in help && help.reply.tell && <TellRow tell={help.reply.tell} onDark />}
             <PressScale onPress={close} style={s.okBtn}>
               <Text style={s.okText}>{t.ok}</Text>
             </PressScale>
@@ -335,8 +376,8 @@ export default function Baby() {
             )}
           </Animated.View>
         )}
-      </ScrollView>
-    </SafeAreaView>
+      </Animated.ScrollView>
+    </View>
   );
 }
 
@@ -352,7 +393,7 @@ function VisitRow({ v, day, hi, t, last, next, onMark }: {
   const state = v.status ?? (due ? 'ask' : 'later');
   const title =
     state === 'given' ? `${when} · ${t.done}`
-    : state === 'check' ? `${when} · ${t.ashaWill}`
+    : state === 'check' ? `${when} · ${t.cardNext}`
     : state === 'ask' ? (v.day === day ? `${when} · ${t.today}` : when)
     : day === null ? when : `${when} · ${t.inDays(v.day - day)}`;
   return (
@@ -419,7 +460,21 @@ function Counter({ label, n, goal, action, main, onAdd }: {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
-  scroll: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 24, gap: 14 },
+  scroll: { paddingHorizontal: 18, paddingBottom: 24, gap: 14 },
+  heroTop: {
+    marginHorizontal: -18, paddingHorizontal: 20, paddingBottom: 70, gap: 14, overflow: 'hidden', zIndex: 0,
+    borderBottomLeftRadius: 32, borderBottomRightRadius: 32,
+  },
+  heroHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroTitle: { fontFamily: f.bold, fontSize: 28, lineHeight: 34, color: '#FFFFFF', letterSpacing: -0.3 },
+  heroSub: { fontFamily: f.medium, fontSize: 16, color: c.onHero, marginTop: 2 },
+  facts: { gap: 10 },
+  fact: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  factDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.pink2, marginTop: 8 },
+  factText: { flex: 1, fontFamily: f.medium, fontSize: 16, lineHeight: 23, color: '#FFFFFF' },
+  heroSource: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 36 },
+  heroSourceText: { fontFamily: f.semi, fontSize: 13, color: c.onHero, textDecorationLine: 'underline' },
+  lift: { marginTop: -52 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
   gap10: { gap: 10 },
 
@@ -520,3 +575,19 @@ const mo = css.create({
     animationTimingFunction: CSS_EASE_OUT,
   },
 });
+
+// A small drawn baby for the hero: a round face, closed happy eyes, pink cheeks, one curl, wrapped in a blush blanket.
+function BabyArt() {
+  return (
+    <Svg width={96} height={96} viewBox="0 0 96 96" aria-hidden>
+      <Circle cx="48" cy="48" r="46" fill="#FFFFFF" opacity={0.16} />
+      <Ellipse cx="48" cy="74" rx="34" ry="20" fill={c.pink2} />
+      <Circle cx="48" cy="44" r="25" fill="#FFE0CC" />
+      <Path d="M46 20c4-6 12-4 10 2" stroke={c.roseD} strokeWidth={3} fill="none" strokeLinecap="round" />
+      <Path d="M37 44q4 4 8 0M51 44q4 4 8 0" stroke={c.roseD} strokeWidth={2.6} fill="none" strokeLinecap="round" />
+      <Circle cx="34" cy="51" r="4" fill={c.pink3} opacity={0.7} />
+      <Circle cx="62" cy="51" r="4" fill={c.pink3} opacity={0.7} />
+      <Path d="M44 56q4 3 8 0" stroke={c.roseD} strokeWidth={2.4} fill="none" strokeLinecap="round" />
+    </Svg>
+  );
+}

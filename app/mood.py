@@ -46,7 +46,7 @@ QUESTIONS_HI = [
     "और एक आख़िरी सवाल, सच सच बताना। क्या कभी आपके मन में ख़ुद को नुक़सान पहुँचाने का ख़याल आया है?",
 ]
 
-LIKELY = 13     # EPDS >= 13: likely depression, the ASHA is told
+LIKELY = 13     # EPDS >= 13: likely depression: Tele-MANAS, and her trusted person if she chose one
 POSSIBLE = 10   # 10-12: possible, check again in a week
 SELF_HARM = 9   # index of question 10: any answer above 0 is an alert at once
 
@@ -61,23 +61,22 @@ Use the anchors given. If the answer is unclear or off-topic, return "score": nu
 Return JSON: {"score": 0|1|2|3|null}"""
 
 
-def result(total, hi=False, tell_asha=True):
-    """(what Sakhi says, alert reason or None) at the end of the ten. The reason is for the ASHA, in English.
-    tell_asha=False (no ASHA visits her, or she chose not to share her mood): Sakhi doesn't say she is telling one."""
+def result(total, hi=False, who=None):
+    """(what Sakhi says, alert reason or None) at the end of the ten. The reason is for the record, in English.
+    who: her trusted person's name, when she agreed they may be told; the app then shows a button to message them."""
     if total >= LIKELY:
-        if not tell_asha:
-            return ("आपने बहुत हिम्मत से सब बताया। जो आप महसूस कर रही हो, वो कमज़ोरी या नज़र नहीं है, ये इलाज से "
-                    "ठीक होने वाली चीज़ है। आप कभी भी टेली-मानस 14416 पे मुफ़्त बात कर सकती हो, या पास के सरकारी "
-                    "अस्पताल में दिखा सकती हो।" if hi else "Thank you for telling me all this; that took courage. What you are "
-                    "feeling is not weakness or nazar; it gets better with treatment. You can talk to Tele-MANAS 14416 "
-                    "for free anytime, or see a doctor at the nearest government hospital.",
-                    f"Mood check score {total} of 30 (13 or more: likely postpartum depression). Please visit.")
-        return ("आपने बहुत हिम्मत से सब बताया। जो आप महसूस कर रही हो, वो कमज़ोरी या नज़र नहीं है, ये इलाज से "
-                "ठीक होने वाली चीज़ है। मैं आपकी आशा दीदी को बता रही हूँ ताकि वो आपसे मिलने आएँ, और आप कभी भी "
-                "टेली-मानस 14416 पे बात कर सकती हो।" if hi else "Thank you for telling me all this; that took courage. What you are "
-                "feeling is not weakness or nazar; it gets better with treatment. I am telling your ASHA didi so she "
-                "can come and see you, and you can talk to Tele-MANAS 14416 anytime.",
-                f"Mood check score {total} of 30 (13 or more: likely postpartum depression). Please visit.")
+        reason = f"Mood check score {total} of 30 (13 or more: likely postpartum depression)."
+        start_hi = ("आपने बहुत हिम्मत से सब बताया। जो आप महसूस कर रही हो, वो कमज़ोरी या नज़र नहीं है, ये इलाज से "
+                    "ठीक होने वाली चीज़ है। ")
+        start = ("Thank you for telling me all this; that took courage. What you are feeling is not weakness or "
+                 "nazar; it gets better with treatment. ")
+        if who:
+            return (start_hi + f"आप इसमें अकेली नहीं हो: नीचे के बटन से {who} को बताओ, और आप कभी भी टेली-मानस 14416 पे "
+                    "मुफ़्त बात कर सकती हो।" if hi else start + f"You don't have to carry this alone: tell {who} with the "
+                    "button below, and you can talk to Tele-MANAS 14416 for free anytime.", reason)
+        return (start_hi + "आप कभी भी टेली-मानस 14416 पे मुफ़्त बात कर सकती हो, या किसी डॉक्टर को दिखा सकती हो। किसी "
+                "अपने को भी बताओ।" if hi else start + "You can talk to Tele-MANAS 14416 for free anytime, or see a "
+                "doctor. Tell someone close to you too.", reason)
     if total >= POSSIBLE:
         return ("शुक्रिया, आपने सच बताया। थोड़ा मन भारी लग रहा है, इसलिए मैं एक हफ़्ते बाद फिर पूछूँगी। "
                 "तब तक किसी अपने से बात करती रहना।" if hi else "Thank you for telling me honestly. You seem a little low, so I will "

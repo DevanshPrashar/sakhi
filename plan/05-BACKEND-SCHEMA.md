@@ -1,6 +1,13 @@
 # 05 · Backend Schema: data, API, access
 Sakhi, finale build. Local only, never commit. This is also **the contract the ASHA app is built against**.
 
+> **7 Dec 2026 change:**
+> - Profile: `asha` and `place` are replaced by `person: {relation, name, phone}`, and consent is `{remember, tell_mood}`.
+> - Replies to a danger sign, a high mood score and `POST /api/sos` carry `tell: {phone, who, text}` (the message in her language, from `safety.TELL`). Danger replies also carry `hospital: true`.
+> - `/api/me` has `person` and `next_vaccine` (no `asha`, `near` or `next_visit`). `/api/timeline` has no `visit_days`.
+> - `/api/nearby` and `/api/call` are gone; Twilio is dropped.
+> - Alerts are still recorded (they drive the next greeting's follow-up and Safar).
+
 ## Database: SQLite via `app/db.py` (existing)
 **Until 8 Dec: no new tables, one optional column.** The v2 tables below come after the 8 Dec bar, in tier order (doc 01).
 

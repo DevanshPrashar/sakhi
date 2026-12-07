@@ -1,6 +1,8 @@
 # 02 · TRD: Technical Requirements Document
 Sakhi, finale build. Local only, never commit.
 
+> **7 Dec 2026 change:** Twilio, `app/phone.py`, Media Streams, the μ-law work and the ASHA app are **dropped**. The stack is the FastAPI server and the Expo app only. Alerts to her trusted person are WhatsApp (`https://wa.me/<number>?text=`) and SMS (`sms:` link) links the app opens: no SMS provider and no DLT. The UP facility list (`places.py`) is removed. The nearest hospital is a Maps search link. See 01-PRD.md for the full change.
+
 ## Locked choices
 | Field | Choice |
 |---|---|
