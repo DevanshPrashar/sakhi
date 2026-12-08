@@ -39,7 +39,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
-from . import brain, db, meals, mood, safety, voice  # noqa: E402
+from . import brain, db, knowledge, meals, mood, safety, voice  # noqa: E402
 
 HERE = Path(__file__).parent
 CARDS = json.loads((HERE / "cards.json").read_text(encoding="utf-8"))
@@ -97,7 +97,7 @@ ROUTER = """You route what a new mother (after giving birth, rural North India) 
 She speaks Hindi, Hinglish or English. Myth cards (id: topic):
 {cards}
 
-Return JSON {{"danger": true|false,
+Return JSON {{"danger": true|false, "danger_for": "mother"|"baby"|"both"|"mind"|null,
 "intent": "card"|"mood"|"elders"|"greeting"|"thanks"|"about"|"other"|"off_topic", "card": "<id>"|null}}
 If an earlier part of the conversation is given, use it only to understand what she means now ("aur kitna?",
 "uske baare mein", "aur kya?"); route what she says NOW.
@@ -105,19 +105,25 @@ If an earlier part of the conversation is given, use it only to understand what 
   severe headache or blurred vision, fits, fainting, breathlessness, chest pain, a painful swollen leg, severe
   belly pain, infected stitches, thoughts of harming herself or the baby; baby not feeding, breathing badly,
   blue, very yellow, very sleepy or limp, fits, fever.
+- danger_for: whose warning sign it is: "mother", "baby", "both", or "mind" for thoughts of harming herself or
+  the baby (even when the baby is named). null when danger is false.
 - card: her question or her family's advice is about a card's topic (also when she asks if it is right).
   Only questions about low blood, iron or "khoon badhana" -> card "food". Other questions about what to eat, her
   meals, diet, protein or energy are "other" (Sakhi answers them for her own food habits).
+  A card is only for the person its topic is about: "crying_nazar" is the mother's own crying and low mood; a baby
+  who cries a lot (nazar or not) is "other".
 - mood: she says she feels sad, low, cries, cannot sleep from worry, or asks Sakhi to ask how she is.
 - elders: she asks Sakhi to tell or explain something to her mother-in-law, Maaji or the family.
 - greeting: only a hello.
 - thanks: only thanks, ok, or goodbye.
 - about: she asks about Sakhi herself: who or what Sakhi is, Sakhi's name, what Sakhi can do, whether Sakhi is a
   doctor or a real person, or how to use Sakhi. This is never off_topic.
-- other: a question about Sakhi's subject that no card covers: her own body, healing, food, rest, periods, family
-  planning or mood after childbirth; breastfeeding; her baby's health, feeding, sleep, growth, vaccines or care.
+- other: a question about Sakhi's subject that no card covers: her own body, healing, food, drinks (tea, coffee,
+  alcohol), supplements, rest, sleep, exercise, weight, hair, skin, periods, sex, family planning or mood after
+  childbirth; her daily life as a new mother (when she can drive, travel or go back to work, pumping and storing
+  milk, a breast pump); breastfeeding; her baby's health, feeding, crying, sleep, growth, vaccines or care.
 - off_topic: anything outside that subject: other people's health, general knowledge, news, politics, money,
-  jobs, studies, recipes, cricket, films, jokes, tech, or asking Sakhi to write or do something else."""
+  jobs (going back to work as a new mother is "other"), studies, recipes, cricket, films, jokes, tech, or asking Sakhi to write or do something else."""
 
 ABOUT_HER = """Sakhi, a helper app, asked a new mother about herself. You get Sakhi's question and her answer.
 She speaks Hindi, Hinglish or English; number words count ("nau din" = 9, "ek hafta" = 7, "kal" = 1, "aaj" = 0,
@@ -134,10 +140,18 @@ GENERAL = """You are Sakhi, a gentle friend to {name}, a new mother in India, on
 birth.{about} Reply in {script}, exactly two short spoken sentences, warm and simple, no
 lists, no markdown. Give only general, widely accepted health information. Never give medicine names or doses
 and never diagnose; if it may need a doctor, say to ask {ask}.
-Answer ONLY about her own health after childbirth or her baby's health and care. If the question is about anything
-else, do not answer it: return {{"in_scope": false, "say": null}}.
+Answer ONLY about her own health after childbirth or her baby's health and care. Her daily life as a new mother is
+part of that: drinks, supplements, exercise, sleep, sex and contraception, driving, travel, going back to work,
+pumping and storing milk. If the question is about anything else, do not answer it: return {{"in_scope": false, "say": null}}.
 If an earlier part of the conversation is given, use it to understand a follow-up, and answer only what she asks now.
 Otherwise JSON: {{"in_scope": true, "say": "..."}}"""
+
+# Verified facts (WHO, ICMR-NIN, MoHFW, NHS, CDC, ABM) for a question about her food, added to GENERAL. In scope.
+FACTS = """
+Her question is about her food or nutrition while caring for her baby, so it is in scope. Answer from these verified
+facts, in your own simple words; use only what fits her question. Keep any caution a fact carries (keep it small,
+go easy, not proven) and add no benefit the facts do not state. Do not add numbers, amounts, doses or brand names:
+{facts}"""
 
 # Said, in code, to anything outside her and her baby's health. No model writes an answer to those.
 OFF_TOPIC = ("I only talk about your health and your baby's health, like food, breastfeeding, rest or how you are "
@@ -152,10 +166,10 @@ ABOUT_RE = re.compile(r"\b(who|what)\s+(are|r)\s+(you|u)\b|\byour\s+name\b|what\
                       r"|(आप|तुम)\s*कौन|कौन\s*हो|(आप|तुम)\s*क्या\s*कर\s*सकती|(आप|तुम)\s*डॉक्टर\s*हो", re.I)
 ABOUT = ("I am Sakhi, your friend. You can ask me about your health and your baby's health, food, breastfeeding, "
          "advice from home, or anything on your mind. I am not a doctor, but if you need help I will connect you "
-         "to your ASHA didi and 108.")
+         "to 108, the nearest hospital and the person you trust.")
 ABOUT_HI = ("मैं सखी हूँ, आपकी सहेली। आप मुझसे अपनी और अपने बच्चे की सेहत, खाने, दूध पिलाने, घर की सलाह या मन "
-            "की किसी भी बात के बारे में पूछ सकती हो। मैं डॉक्टर नहीं हूँ, पर ज़रूरत हो तो आशा दीदी और 108 तक "
-            "पहुँचाऊँगी।")
+            "की किसी भी बात के बारे में पूछ सकती हो। मैं डॉक्टर नहीं हूँ, पर ज़रूरत हो तो 108, सबसे पास के अस्पताल "
+            "और आपके भरोसे के इंसान तक पहुँचाऊँगी।")
 # Until she has said her name and days, every answer ends by asking again, so the question is never lost.
 ASK_AGAIN = "Now tell me, what is your name, and how many days since your delivery?"
 ASK_AGAIN_HI = "अब बताइए, आपका नाम क्या है, और डिलीवरी को कितने दिन हुए?"
@@ -261,15 +275,30 @@ def tell(sid, kind, s):
             "text": L(s, en, hi).format(name=m["name"] if m else "")}
 
 
-def danger(sid, kind, said, by):
-    raise_alert(sid, kind, said, {"mother": "Danger sign (mother)", "baby": "Danger sign (baby)",
-                                  "mind": "Thoughts of self-harm"}[kind], by)
-    help_, s = safety.HELP[kind], session(sid)
-    say, t = L(s, help_["say"], help_["say_hi"]), tell(sid, kind, s)
+REASON = {"mother": "Danger sign (mother)", "baby": "Danger sign (baby)", "mind": "Thoughts of harm (mind)"}
+
+
+def danger(sid, kinds, said, by):
+    """One help reply for every danger she named (safety.kinds): the mind's first, then her body's and the baby's
+    ("both" when it is the two of them). An alert is saved for each. The message to her trusted person is about her
+    body or the baby when there is one, and never carries her words about harm."""
+    kinds = [kinds] if isinstance(kinds, str) else list(kinds)
+    for k in kinds:
+        raise_alert(sid, k, said, REASON[k], by)
+    body = [k for k in kinds if k != "mind"]
+    body = "both" if len(body) == 2 else body[0] if body else None
+    s = session(sid)
+    help_ = safety.HELP[body or "mind"]
+    say, call = L(s, help_["say"], help_["say_hi"]), L(s, help_["call"], help_["call_hi"])
+    if body and "mind" in kinds:   # her body's help first (an ambulance can't wait), with Tele-MANAS beside it
+        too = safety.MIND_TOO
+        say = L(s, *too["before"]) + say + L(s, *too["after"])
+        call = [call[0], L(s, *too["call"])]
+    t = tell(sid, body or "mind", s)
     if t:
         say += L(s, f" Tell {t['who']} too, with the button below.", f" नीचे के बटन से {t['who']} को भी बताओ।")
-    return {"kind": "danger", "say": say, "call": L(s, help_["call"], help_["call_hi"]), "tell": t,
-            "hospital": kind in ("mother", "baby")}   # the app adds "nearest hospital" (Maps): anywhere in India
+    return {"kind": "danger", "say": say, "call": call, "tell": t,
+            "hospital": body is not None}   # the app adds "nearest hospital" (Maps): anywhere in India
 
 
 def question(s, i):
@@ -303,7 +332,9 @@ def mood_step(sid, s, said):
     if reason:
         raise_alert(sid, "mood", said, reason, "mood check")
     s["mood"] = None
-    return {"kind": "mood", "say": say, "score": total, "tell": t if reason else None}
+    # A high score: Tele-MANAS as a button too, not only in her words (she may not remember the number).
+    call = [L(s, ["14416", "Tele-MANAS 14416"], ["14416", "टेली-मानस 14416"])] if reason else None
+    return {"kind": "mood", "say": say, "score": total, "tell": t if reason else None, "call": call}
 
 
 PROBLEMS = {"bp": "high blood pressure", "low_blood": "low blood (anaemia)", "sugar": "high blood sugar (diabetes)",
@@ -335,7 +366,9 @@ def her_story(sid):
     if h := p.get("habits"):
         diet = {"veg": "is vegetarian", "egg": "is vegetarian but eats eggs", "nonveg": "eats meat, fish and eggs"}
         staple = {"roti": "roti", "rice": "rice", "both": "roti and rice"}
-        lines.append(f"She {diet[h['diet']]}, and her staple is {staple[h['staple']]}: suggest only foods she eats.")
+        lines.append(f"She {diet[h['diet']]}, and her staple is {staple[h['staple']]}: suggest only foods she eats. "
+                     "If she asks about another food, answer about it plainly: what she eats is her choice; never "
+                     "tell her she should not eat it.")
     if b:
         who = {"girl": "a girl", "boy": "a boy"}.get(b["sex"] or "")
         if who or b["name"]:
@@ -443,9 +476,9 @@ def opener(sid):
 
 def handle(sid, said):
     s = session(sid)
-    kind = safety.check(said)
-    if kind:
-        return danger(sid, kind, said, "code")
+    kinds = safety.kinds(said)
+    if kinds:
+        return danger(sid, kinds, said, "code")
     if ABOUT_RE.search(said):
         return about(s)
     m = db.mother(sid)
@@ -471,8 +504,10 @@ def handle(sid, said):
     else:
         cards = "\n".join(f"{c['id']}: {c['myth']}" for c in CARDS)
         intent = brain.ask_json(ROUTER.format(cards=cards), with_context(sid, said))
-        if intent.get("danger"):   # the model can add a danger the patterns missed; about the baby, the baby's help
-            return danger(sid, "baby" if safety.ABOUT_BABY.search(said) else "mother", said, "model")
+        if intent.get("danger"):   # the model can add a danger the patterns missed, and says whose it is
+            who = {"mind": ["mind"], "baby": ["baby"], "mother": ["mother"], "both": ["baby", "mother"]}.get(
+                intent.get("danger_for"), ["baby" if safety.ABOUT_BABY.search(said) else "mother"])
+            return danger(sid, who, said, "model")
     what = intent.get("intent")
     # A follow-up on the card she was just given ("aur kitna?") gets an answer, not the same card again.
     if what == "card" and intent.get("card") == just_answered_card(sid):
@@ -500,17 +535,28 @@ def handle(sid, said):
     if what == "thanks":
         return {"kind": "general", "say": L(s, "You're welcome. Ask me anything else.",
                                              "कोई बात नहीं। और कुछ पूछना हो तो बोलिए।")}
+    # About food: the verified facts for her (knowledge.py), chosen in code; the model only says them simply. A
+    # question with facts for it is about her food, so the router cannot call it off-topic ("Is jaggery healthier
+    # than sugar?"); the second check below still runs.
+    facts = knowledge.facts_for(knowledge.view(db.profile(sid), m), said)
+    if what == "off_topic" and facts:
+        what = "other"
     if what != "other":      # off_topic, or anything the router did not name: never answered
         return off_topic(s)
     name, day = (m["name"], m["day"]) if m else ("the mother", "a few days")
     prompt = GENERAL.format(name=name, day=day, script=SCRIPT[lang_code(s["lang"])], about=her_story(sid),
-                            ask="her doctor or the nearest government health centre")
+                            ask="her doctor or the nearest hospital")
+    if facts:
+        prompt += FACTS.format(facts=knowledge.context(facts))
     got = brain.ask_json(prompt, with_context(sid, said))
     if got.get("in_scope") is not True or not got.get("say"):   # the second check: when unsure, she declines
         return off_topic(s)
+    by = ", ".join(knowledge.orgs(facts))
     return {"kind": "general", "say": got["say"],
-            "source": {"name": L(s, "General guidance, please confirm with your doctor",
-                                 "सामान्य जानकारी, अपने डॉक्टर से ज़रूर पूछें"), "url": ""}}
+            "source": {"name": L(s, f"{by}: please confirm with your doctor" if by else
+                                 "General guidance, please confirm with your doctor",
+                                 f"{by}: अपने डॉक्टर से ज़रूर पूछें" if by else "सामान्य जानकारी, अपने डॉक्टर से ज़रूर पूछें"),
+                       "url": knowledge.SOURCES[facts[0]["sources"][0]["id"]]["url"] if facts else ""}}
 
 
 def just_answered_card(sid):
@@ -586,7 +632,9 @@ def turn(audio: UploadFile = File(...), sid: str = Form("demo"), lang: str = For
     except brain.NoKey as e:
         return {"error": f"{e}: add it to .env and restart."}
     except httpx.HTTPError as e:
-        return {"error": f"Speech-to-text failed ({type(e).__name__}). Try again."}
+        code = getattr(getattr(e, "response", None), "status_code", None)
+        print(f"[turn] speech-to-text failed: {type(e).__name__} {code or ''}", flush=True)
+        return {"error": f"Speech-to-text failed ({type(e).__name__}{f' {code}' if code else ''}). Try again."}
     if not said:
         return {"heard": "", "kind": "silence", "say": "", "audio": None}
     session(sid)["lang"] = spoke   # she spoke Hindi or English: Sakhi answers in it, from this line on

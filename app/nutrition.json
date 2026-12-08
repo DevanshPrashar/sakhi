@@ -1,0 +1,1837 @@
+{
+ "about": "Verified nutrition facts for a mother after birth, for Sakhi's answers and food plan. Each fact is in plain words (no numbers: Sakhi never says a dose or a diet target), with who it applies to, what to ask if unknown, the numbers for code only, and the exact quote and page of its source. Read from the primary documents on the date below. applies: a fact is used only when her profile matches (an unknown value matches, and 'ask' says what to find out). first_for: ranks a fact first for these profiles. lead_for: the topics for which this fact is the first one to say.",
+ "checked": "2026-12-08",
+ "sources": {
+  "who_pnc_2022": {
+   "org": "WHO",
+   "title": "WHO recommendations on maternal and newborn care for a positive postnatal experience",
+   "year": 2022,
+   "url": "https://www.who.int/publications/i/item/9789240045989",
+   "kind": "international guideline"
+  },
+  "nin_dgi_2024": {
+   "org": "ICMR-NIN",
+   "title": "Dietary Guidelines for Indians, revised edition",
+   "year": 2024,
+   "url": "https://nin.res.in/dietaryguidelines/pdfjs/locale/DGI_2024.pdf",
+   "kind": "Indian national guideline"
+  },
+  "mohfw_calcium_2014": {
+   "org": "MoHFW",
+   "title": "National Guidelines for Calcium Supplementation During Pregnancy and Lactation",
+   "year": 2014,
+   "url": "https://www.iapsm.org/pdf/Guidelines/RMNCH+A/Guidelines%20for%20Calcium%20Supplementation%20During%20Pregnancy%20and%20Lactation%202014.pdf",
+   "kind": "Indian national guideline",
+   "note": "MoHFW Maternal Health Division document; this link is the copy hosted by IAPSM"
+  },
+  "mohfw_amb_2025": {
+   "org": "MoHFW",
+   "title": "Anemia Mukt Bharat Abhiyaan: Operational Guidelines",
+   "year": 2025,
+   "url": "https://www.nhm.gov.in/New-Update-2025-26/Nutrition/AMB-guidelines/AMB-Abhiyaan-Guidelines.pdf",
+   "kind": "Indian national guideline"
+  },
+  "nhs_bf_diet": {
+   "org": "NHS",
+   "title": "Breastfeeding and diet",
+   "year": 2026,
+   "reviewed": "2026-05-15",
+   "url": "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding-and-lifestyle/diet/",
+   "kind": "UK national health service"
+  },
+  "nhs_bf_alcohol": {
+   "org": "NHS",
+   "title": "Breastfeeding and drinking alcohol",
+   "year": 2026,
+   "reviewed": "2026-05-01",
+   "url": "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding-and-lifestyle/alcohol/",
+   "kind": "UK national health service"
+  },
+  "cdc_maternal_diet": {
+   "org": "CDC",
+   "title": "Maternal Diet and Breastfeeding",
+   "year": 2026,
+   "reviewed": "2026-08-25",
+   "url": "https://www.cdc.gov/breastfeeding-special-circumstances/hcp/diet-micronutrients/maternal-diet.html",
+   "kind": "US public health agency"
+  },
+  "cdc_alcohol": {
+   "org": "CDC",
+   "title": "Alcohol and Breastfeeding",
+   "year": 2026,
+   "reviewed": "2026-04-13",
+   "url": "https://www.cdc.gov/breastfeeding-special-circumstances/hcp/vaccine-medication-drugs/alcohol.html",
+   "kind": "US public health agency"
+  },
+  "cdc_b12": {
+   "org": "CDC",
+   "title": "Vitamin B12 and Breastfeeding",
+   "year": 2026,
+   "reviewed": "2026-03-27",
+   "url": "https://www.cdc.gov/breastfeeding-special-circumstances/hcp/diet-micronutrients/vitamin-b12.html",
+   "kind": "US public health agency"
+  },
+  "abm_9_2018": {
+   "org": "Academy of Breastfeeding Medicine",
+   "title": "ABM Clinical Protocol #9: Use of Galactogogues in Initiating or Augmenting Maternal Milk Production, second revision",
+   "year": 2018,
+   "url": "https://www.bfmed.org/assets/DOCUMENTS/PROTOCOLS/9-galactogogues-protocol-english.pdf",
+   "kind": "clinical protocol (Breastfeeding Medicine)"
+  }
+ },
+ "facts": [
+  {
+   "id": "more_food_while_feeding",
+   "topics": [
+    "energy",
+    "protein",
+    "meals"
+   ],
+   "fact": "A breastfeeding mother needs more food than before: extra energy and protein every day for the first six months, and a little less extra from six to twelve months. Small, frequent meals make this easier.",
+   "applies": {
+    "feeding": [
+     "breast_only",
+     "formula_too"
+    ]
+   },
+   "ask": [
+    "feeding",
+    "baby_age"
+   ],
+   "numbers": {
+    "0-6_months": {
+     "extra_kcal": 600,
+     "extra_protein_g": 13.6
+    },
+    "7-12_months": {
+     "extra_kcal": 520,
+     "extra_protein_g": 10.6
+    }
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 32 (Guideline 2)",
+     "quote": "During the first six months of lactation, an additional 600 calories of energy and 13.6g of proteins are required in the daily diet. In the next six months, additional requirements are 520 calories of energy and 10.6g of protein."
+    },
+    {
+     "id": "cdc_maternal_diet",
+     "where": "Caloric intake",
+     "quote": "An additional 330 to 400 kilocalories (kcal) per day is recommended for well-nourished, breastfeeding mothers"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "meals",
+    "energy"
+   ]
+  },
+  {
+   "id": "daily_food_groups",
+   "topics": [
+    "meals",
+    "energy",
+    "protein"
+   ],
+   "fact": "Every day she needs cereals and millets, pulses, green leafy vegetables, other vegetables, fruit, a few nuts, milk or curd, and a little oil or ghee. Part of the pulses can be swapped for egg, fish or meat if she eats them, and some of the cereal should be millets like ragi, bajra or jowar.",
+   "applies": {
+    "feeding": [
+     "breast_only",
+     "formula_too"
+    ]
+   },
+   "ask": [
+    "feeding",
+    "baby_age",
+    "diet"
+   ],
+   "numbers": {
+    "0-6_months": {
+     "cereals_millets_g": 260,
+     "pulses_g": 85,
+     "green_leafy_g": 150,
+     "vegetables_g": 200,
+     "roots_tubers_g": 100,
+     "fruits_g": 150,
+     "nuts_g": 40,
+     "milk_curd_ml": 400,
+     "fats_oils_g": 35,
+     "kcal": 2245,
+     "protein_g": 77
+    },
+    "7-12_months": {
+     "cereals_millets_g": 250,
+     "pulses_g": 85,
+     "green_leafy_g": 150,
+     "vegetables_g": 200,
+     "roots_tubers_g": 100,
+     "fruits_g": 150,
+     "nuts_g": 40,
+     "milk_curd_ml": 400,
+     "fats_oils_g": 35,
+     "kcal": 2200,
+     "protein_g": 78
+    },
+    "millets_share_of_cereals": "20-30%",
+    "pulses_swap_for_meat_g": 30,
+    "note": "raw weights for a normal-BMI woman, as in the table"
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 146 (Table: suggested food groups), row 'Lactating women'",
+     "quote": "Lactating women 0–6 mo 260 85 150 200 100 150 40 400 35 ~2245 77 / 7–12 mo 250 85 150 200 100 150 40 400 35 ~2200 78 (cereals/millets g, pulses & beans g, GLV g, vegetables g, roots & tubers g, fruits g, nuts g, milk/curd ml, fats & oils g, kcal, protein g). ^ For non-vegetarians, 30g of pulses may be substituted with meat. ** 20% to 30% of Cereals (weight in raw) should be from millets for adults."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "meals",
+    "energy"
+   ]
+  },
+  {
+   "id": "protein_variety",
+   "topics": [
+    "protein",
+    "meals",
+    "vegetarian",
+    "nonveg"
+   ],
+   "fact": "For protein, eat a variety every day: dal and other pulses, nuts, milk and curd, and eggs or fish if she eats them.",
+   "applies": {},
+   "ask": [
+    "diet"
+   ],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 37 (Guideline 2, points to register)",
+     "quote": "Include a variety of pulses, nuts, fish as well as milk and eggs as part of the daily diet to ensure adequate intake of protein, minerals, vitamins, essential fatty acids and essential amino acids (protein)."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "no_protein_powder",
+   "topics": [
+    "protein",
+    "supplements"
+   ],
+   "fact": "Protein powders are not needed: a varied home diet gives enough protein, and powders can carry added sugar and additives.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 76 (Guideline 3)",
+     "quote": "Taking protein supplements on top of normal meal (balanced diet) intake is not going to build more muscle."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 76",
+     "quote": "Protein powders may also contain added sugars, non-caloric sweeteners and additives such as artificial flavoring."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "medicines_only_from_doctor",
+   "topics": [
+    "supplements",
+    "medicines"
+   ],
+   "fact": "While breastfeeding, she should take medicines and supplements only when a doctor advises them.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 42 (Guideline 2)",
+     "quote": "During pregnancy and lactation period, medicines can be taken only on physician's advice."
+    },
+    {
+     "id": "who_pnc_2022",
+     "where": "PDF p. 110, Recommendation 21 (Not recommended)",
+     "quote": "Vitamin A supplementation in postpartum women for the prevention of maternal and infant morbidity and mortality is not recommended."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "fluids",
+   "topics": [
+    "water",
+    "constipation"
+   ],
+   "fact": "Drink plenty through the day: water, milk, buttermilk and other drinks all count. Keeping a glass of water nearby at each feed helps.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "fluids_litres_min": 2
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 35 (Guideline 2)",
+     "quote": "Dietary care: It is advised to consume plenty of fluids (over 2 litres per day). This amount of fluid includes water and other beverages."
+    },
+    {
+     "id": "nhs_bf_diet",
+     "where": "page text",
+     "quote": "drinking plenty of fluids – have a drink beside you when you settle down to breastfeed: water, low fat milk or diluted pure fruit juice are all good choices"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "water"
+   ]
+  },
+  {
+   "id": "fibre_for_constipation",
+   "topics": [
+    "constipation"
+   ],
+   "fact": "Fibre from vegetables, fruit, whole grains, pulses and nuts, with enough water and a daily walk, helps prevent constipation after birth, which also spares stitches.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "who_pnc_2022",
+     "where": "PDF p. 92, Recommendation 12 (Recommended)",
+     "quote": "Dietary advice and information to prevent constipation during the postnatal period should include promoting a healthy balanced diet with adequate intake of water and dietary fibre (found in vegetables, fruit, nuts and whole grains)"
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 35",
+     "quote": "Intake of these fibre containing foods and enough fluids prevents constipation."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {
+    "problems": [
+     "tear"
+    ],
+    "birth": [
+     "operation"
+    ]
+   },
+   "lead_for": [
+    "constipation"
+   ]
+  },
+  {
+   "id": "iron_tablet_six_months",
+   "topics": [
+    "iron",
+    "supplements",
+    "energy"
+   ],
+   "fact": "In India every mother is given an iron-folic acid tablet to take daily from delivery until six months after; she should keep taking it.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "days": 180,
+    "per_tablet_iron_mg": 60,
+    "per_tablet_folic_acid_mcg": 500,
+    "say_dose": false
+   },
+   "sources": [
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 50 (Lactating mother: dose and regime)",
+     "quote": "Daily one Red-IFA tablet for 180 days starting from delivery upto 6 months post partum (Each sugar coated tablet contains 60 mg elemental Iron + 500 mcg Folic Acid )"
+    },
+    {
+     "id": "who_pnc_2022",
+     "where": "PDF p. 110, Recommendation 20 (Context-specific)",
+     "quote": "Oral iron supplementation, either alone or in combination with folic acid supplementation, may be provided to postpartum women for 6–12 weeks following childbirth for reducing the risk of anaemia in settings where gestational anaemia is of public health concern."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 32",
+     "quote": "lactating women are advised to take daily supplements of iron and folic acid."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {
+    "problems": [
+     "low_blood",
+     "bleeding"
+    ]
+   },
+   "lead_for": []
+  },
+  {
+   "id": "iron_tablet_how",
+   "topics": [
+    "iron",
+    "supplements",
+    "tea",
+    "calcium"
+   ],
+   "fact": "Take the iron tablet after a meal or at bedtime, not with tea or coffee, and not at the same time as the calcium tablet.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "mohfw_calcium_2014",
+     "where": "PDF p. 17 (3.2 Protocol)",
+     "quote": "Calcium and Iron Folic Acid (IFA) tablets should not be taken together since calcium inhibits iron absorption. IFA tablets should be taken preferably two hours after a meal."
+    },
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 51 (side effects)",
+     "quote": "Nausea Take the tablet after meals or at bedtime. Encourage adequate hydration."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 36",
+     "quote": "Tea should be avoided before, during or soon after a meal or while taking IFA supplements."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "iron_tablet_side_effects",
+   "topics": [
+    "iron",
+    "supplements",
+    "constipation"
+   ],
+   "fact": "Mild nausea, stomach upset or constipation from iron tablets usually settles in a few weeks. She should not stop them for this; more fibre, water and walking help.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 51 (3.1 Management of side effects)",
+     "quote": "It is advisable not to discontinue iron supplementation in case of such mild discomfort. ... Constipation Increase fluid intake, dietary fiber (fruits, vegetables, whole grains), and physical activity."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "iron_rich_foods",
+   "topics": [
+    "iron",
+    "energy",
+    "meals"
+   ],
+   "fact": "Iron-rich Indian foods: ragi, bajra, amaranth (rajgira), pulses like rajma, chana, moth and horse gram, and green leaves like amaranth, mustard and spinach. Meat, fish and poultry give iron the body absorbs best.",
+   "applies": {},
+   "ask": [
+    "diet"
+   ],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 97-98 (7.4 Nutritional sources; Iron rich foods)",
+     "quote": "Iron in the diet comes from heme sources (animal foods) which are more readily absorbed, and non-heme sources (plant foods) which are less bioavailable. ... Traditional millets such as bajra and finger millet (ragi) offer significant iron content"
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 36",
+     "quote": "Iron bio-availability is poor from plant foods but is good from flesh foods such as meat, fish and poultry products. Plant food items such as green leafy vegetables, pulses and dry fruits contain iron."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {
+    "problems": [
+     "low_blood",
+     "bleeding"
+    ]
+   },
+   "lead_for": [
+    "iron"
+   ]
+  },
+  {
+   "id": "vitamin_c_with_iron",
+   "topics": [
+    "iron",
+    "meals"
+   ],
+   "fact": "Eat a vitamin C food with iron-rich meals, like amla, guava, lemon or orange: it helps the body take in the iron.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 97 (7.5 Enhancers)",
+     "quote": "Vitamin C (ascorbic acid) increases non-heme iron absorption several-fold when consumed in the same meal (e.g., citrus fruits, guava, amla). These foods should be eaten along with meals for better absorption of iron."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 36",
+     "quote": "Consumption of rich sources of vitamin C fruits like guava, pineapple and citrus fruits (lemon, orange) improve iron absorption from plant foods"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {
+    "problems": [
+     "low_blood",
+     "bleeding"
+    ]
+   },
+   "lead_for": []
+  },
+  {
+   "id": "tea_away_from_meals",
+   "topics": [
+    "tea",
+    "coffee",
+    "iron",
+    "caffeine"
+   ],
+   "fact": "Keep tea and coffee away from meals and the iron tablet: they block iron from food.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 36",
+     "quote": "Beverages (like tea) bind dietary iron and make it unavailable. Tea should be avoided before, during or soon after a meal or while taking IFA supplements."
+    },
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 98 (Dietary inhibitors)",
+     "quote": "Polyphenols (tea, coffee)"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {
+    "problems": [
+     "low_blood",
+     "bleeding"
+    ]
+   },
+   "lead_for": []
+  },
+  {
+   "id": "soak_sprout_ferment",
+   "topics": [
+    "iron",
+    "meals",
+    "ferment"
+   ],
+   "fact": "Soaking, sprouting and fermenting (idli, dosa, sprouts) make the iron in grains, millets and pulses easier to absorb.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 97 (7.5 Enhancers)",
+     "quote": "Food processing methods - fermentation (e.g., dosa, idli batter), germination, and soaking reduce phytates and enhance bioavailable iron in millets and legumes."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "ferment"
+   ]
+  },
+  {
+   "id": "home_food_is_enough",
+   "topics": [
+    "meals",
+    "supplements",
+    "ordering_in"
+   ],
+   "fact": "Costly or trending 'health foods' are not better than regular home food: local, seasonal foods are just as nutritious and cheaper.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 93",
+     "quote": "Costly and trending “healthy foods” are not necessarily better sources of iron than regular home-based diets. ... Locally available and seasonal foods are often equally nutritious and more affordable."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "calcium_tablets",
+   "topics": [
+    "calcium",
+    "supplements"
+   ],
+   "fact": "The government programme gives calcium tablets until six months after delivery: one with a daytime meal and one with the night meal, never on an empty stomach and never together with the iron tablet.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "per_tablet_calcium_mg": 500,
+    "per_tablet_vitamin_d3_iu": 250,
+    "tablets_per_day": 2,
+    "months_postpartum": 6,
+    "say_dose": false
+   },
+   "sources": [
+    {
+     "id": "mohfw_calcium_2014",
+     "where": "PDF p. 17 (3.2 Protocol)",
+     "quote": "Oral swallowable calcium tablets to be taken twice a day (total 1g calcium/day) starting from 14 weeks of pregnancy up to six months post-partum. One calcium tablet should be taken with the morning/afternoon meal and the second tablet with the evening/night meal. ... Calcium tablets should not be taken empty stomach since it causes gastritis."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "calcium_need_and_foods",
+   "topics": [
+    "calcium",
+    "meals"
+   ],
+   "fact": "A breastfeeding mother needs a lot of calcium, and most Indian women get too little from food. Milk, curd, buttermilk, paneer, ragi, til and chaulai help.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "rda_mg_2014": 1200
+   },
+   "sources": [
+    {
+     "id": "mohfw_calcium_2014",
+     "where": "PDF p. 16",
+     "quote": "The daily recommended dietary allowances (RDA) for calcium in pregnancy and lactation is 1200 mg per day. The National Nutrition Monitoring Bureau (NNMB) - 2012 data from 10 Indian states shows that the daily calcium intake during pregnancy and lactation for Indian women is less that 30% of RDA"
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 59",
+     "quote": "Milk, curd, sesame seeds, ragi and GLVs like amaranth are good sources of calcium."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "calcium"
+   ]
+  },
+  {
+   "id": "no_food_taboos",
+   "topics": [
+    "beliefs",
+    "meals"
+   ],
+   "fact": "There is no need to avoid any food because of food beliefs or taboos after delivery.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 35 (Guideline 2)",
+     "quote": "There is no need to avoid consumption of any specific foods that may be based on wrong food beliefs and taboos."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "beliefs"
+   ]
+  },
+  {
+   "id": "avoid_junk",
+   "topics": [
+    "ordering_in",
+    "processed",
+    "meals"
+   ],
+   "fact": "Go easy on foods high in sugar, fat or salt and on highly processed food; when ordering in, choose dal, roti or rice, sabzi, curd and grilled or tandoori dishes over fried and sweet ones.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 37 (Guideline 2, points to register)",
+     "quote": "High sugar, high fat, high salt (HFSS) foods should be avoided."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 28",
+     "quote": "Sugar should be less than 5% of the total energy per day."
+    }
+   ],
+   "strength": "guideline (the ordering-in examples are Sakhi's applying it)",
+   "first_for": {
+    "problems": [
+     "sugar",
+     "bp"
+    ],
+    "who_cooks": [
+     "order_in"
+    ]
+   },
+   "lead_for": [
+    "ordering_in",
+    "processed"
+   ]
+  },
+  {
+   "id": "no_alcohol_tobacco_india",
+   "topics": [
+    "alcohol",
+    "tobacco"
+   ],
+   "fact": "Avoid alcohol and tobacco (smoking or chewing) while breastfeeding.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 42 (Guideline 2)",
+     "quote": "A lactating mother should avoid addictive substances like tobacco (smoking and chewing), alcohol and psychotropic drugs."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "alcohol_if_she_drinks",
+   "topics": [
+    "alcohol"
+   ],
+   "fact": "Not drinking is safest. If she has an occasional single drink, waiting at least two hours before breastfeeding lets it clear from the milk; pumping and throwing milk away does not speed this up. Never sleep with the baby in the bed after drinking.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "wait_hours_per_drink": 2
+   },
+   "sources": [
+    {
+     "id": "cdc_alcohol",
+     "where": "What to know",
+     "quote": "Not drinking alcohol is the safest option for breastfeeding mothers. ... To be safest, the mother can wait at least 2 hours after a single drink before nursing."
+    },
+    {
+     "id": "cdc_alcohol",
+     "where": "Breastfeeding and alcohol",
+     "quote": "Expressing or pumping then discarding milk after drinking alcohol does not reduce the amount of alcohol in the mother's milk more quickly."
+    },
+    {
+     "id": "nhs_bf_alcohol",
+     "where": "page text",
+     "quote": "But an occasional drink is unlikely to harm your baby especially if you wait at least 2 hours after having a drink before feeding."
+    },
+    {
+     "id": "nhs_bf_alcohol",
+     "where": "page text",
+     "quote": "Never share a bed or sofa with your baby if you have drunk any alcohol."
+    }
+   ],
+   "strength": "international guidance; ICMR-NIN says avoid (see no_alcohol_tobacco_india)",
+   "first_for": {},
+   "lead_for": [
+    "alcohol"
+   ]
+  },
+  {
+   "id": "caffeine_moderate",
+   "topics": [
+    "caffeine",
+    "coffee",
+    "tea"
+   ],
+   "fact": "A little tea or coffee is fine while breastfeeding: keep it moderate, and less if the baby is a newborn or was born early, as they clear caffeine slowly. Too much can make a baby fussy and sleep badly.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "nhs_max_mg_per_day": 200,
+    "cdc_moderate_mg_per_day": 300,
+    "sakhi_uses_mg": 200,
+    "examples_mg": {
+     "coffee_mug": 90,
+     "tea": 55,
+     "green_tea": 38,
+     "cola": 37
+    }
+   },
+   "sources": [
+    {
+     "id": "nhs_bf_diet",
+     "where": "page text",
+     "quote": "If you're breastfeeding, it's recommended that you have no more than 200mg a day."
+    },
+    {
+     "id": "cdc_maternal_diet",
+     "where": "Foods to avoid or limit: Caffeine",
+     "quote": "A low to moderate amount is about 300 milligrams or less per day, which is about 2 to 3 cups of coffee."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "coffee",
+    "tea",
+    "caffeine"
+   ]
+  },
+  {
+   "id": "fish_low_mercury",
+   "topics": [
+    "fish"
+   ],
+   "fact": "Fish is good food while breastfeeding: eat it a couple of times a week if she likes it, choose low-mercury fish, and limit shark, swordfish and marlin.",
+   "applies": {
+    "diet": [
+     "nonveg"
+    ]
+   },
+   "ask": [],
+   "numbers": {
+    "fish_portions_per_week_min": 2,
+    "oily_fish_portions_per_week_max": 2,
+    "shark_swordfish_marlin_per_week_max": 1,
+    "portion_g": 140
+   },
+   "sources": [
+    {
+     "id": "nhs_bf_diet",
+     "where": "page text",
+     "quote": "Aim to eat at least 2 portions of fish a week, one of which should be oily. ... All adults should also eat no more than 1 portion a week of shark, swordfish or marlin."
+    },
+    {
+     "id": "cdc_maternal_diet",
+     "where": "Foods to avoid or limit: Seafood",
+     "quote": "Most fish contain mercury that can pass from mother to infant through breast milk."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "b12_vegetarian",
+   "topics": [
+    "vegetarian",
+    "vegan",
+    "b12",
+    "supplements"
+   ],
+   "fact": "Vitamin B12 comes only from animal foods: milk, curd, eggs, fish and meat. A mother who eats no animal foods at all may need B12 from her doctor, because her baby gets B12 only through her milk.",
+   "applies": {
+    "diet": [
+     "veg",
+     "vegan"
+    ]
+   },
+   "ask": [
+    "diet"
+   ],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "cdc_b12",
+     "where": "page text",
+     "quote": "Breastfeeding mothers on a strict vegetarian or vegan diet should ask their health care provider about taking a supplement that contains the appropriate amount of vitamin B12."
+    },
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 97",
+     "quote": "Vitamin B12: is derived from foods from animal origin, including fish, meat, poultry, eggs, and dairy products. Plant foods do not naturally contain vitamin B12."
+    },
+    {
+     "id": "cdc_maternal_diet",
+     "where": "Vegan or vegetarian diet",
+     "quote": "Breastfed infants of women who do not consume any animal products may have very limited amounts of vitamin B12."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 30 (Guideline 2)",
+     "quote": "B12 can be sourced from yoghurt or curd, eggs and flesh foods."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "no_special_diet",
+   "topics": [
+    "meals",
+    "beliefs"
+   ],
+   "fact": "She does not need a special diet to breastfeed: a balanced, varied diet is enough.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nhs_bf_diet",
+     "where": "page text",
+     "quote": "You do not need to follow a special diet while you're breastfeeding."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "peanuts_ok",
+   "topics": [
+    "allergy",
+    "nuts"
+   ],
+   "fact": "She can eat peanuts and nuts while breastfeeding unless she herself is allergic to them.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nhs_bf_diet",
+     "where": "page text",
+     "quote": "If you'd like to eat peanuts or foods containing peanuts, such as peanut butter, while breastfeeding, you can do so as part of a healthy, balanced diet (unless, of course, you're allergic to them)."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "milk_supply_feed_often",
+   "topics": [
+    "milk_supply",
+    "galactagogues"
+   ],
+   "fact": "Milk supply builds with frequent feeding on demand and emptying the breast well. No herb or medicine is proven to raise supply, and fenugreek can cause allergic reactions; low supply needs a doctor to look for a cause.",
+   "applies": {
+    "feeding": [
+     "breast_only",
+     "formula_too"
+    ]
+   },
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "abm_9_2018",
+     "where": "PDF p. 5, Practice recommendations 1-3",
+     "quote": "Galactogogues will not increase the milk supply if there is infrequent or inadequate breast drainage. ... current research of both pharmaceutical and herbal galactogogues is still relatively inconclusive and all agents have potential adverse effects. Therefore, ABM cannot recommend any specific galactogogue at this time."
+    },
+    {
+     "id": "abm_9_2018",
+     "where": "PDF p. 5",
+     "quote": "There are several reports of severe maternal allergic reactions to fenugreek."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 42",
+     "quote": "Infant should be breastfed frequently and on demand, to establish and maintain adequate breast milk supply."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "galactagogues",
+    "milk_supply"
+   ]
+  },
+  {
+   "id": "keep_feeding_when_ill",
+   "topics": [
+    "illness"
+   ],
+   "fact": "A mother who is unwell should usually keep breastfeeding unless her doctor says otherwise.",
+   "applies": {
+    "feeding": [
+     "breast_only",
+     "formula_too"
+    ]
+   },
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 42 (Guideline 2)",
+     "quote": "Lactating mothers with any disease should continue breastfeeding unless medically advised."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "move_a_little_daily",
+   "topics": [
+    "activity"
+   ],
+   "fact": "Gentle activity like walking most days is good after birth: start small and build up slowly. After a caesarean, return to exercise gradually and with a health worker's advice.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "activity_minutes_per_week": 150,
+    "walking_minutes_per_day": "20-25"
+   },
+   "sources": [
+    {
+     "id": "who_pnc_2022",
+     "where": "PDF p. 111, Recommendations 22-23 (Recommended)",
+     "quote": "All postpartum women without contraindication should: undertake regular physical activity throughout the postpartum period; do at least 150 minutes of physical activity throughout the week for substantial health benefits ... return to physical activity gradually after childbirth, and in consultation with a health worker, in particular in the case of caesarean birth"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "activity"
+   ]
+  },
+  {
+   "id": "millets_whole_grains",
+   "topics": [
+    "millets",
+    "meals",
+    "energy"
+   ],
+   "fact": "Make at least half her grains whole grains, and swap some rice or wheat for millets like ragi, jowar and bajra: they carry more vitamins, minerals and fibre.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "millet_share_of_cereals_pct": [
+     20,
+     30
+    ]
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 23 (Guideline 1)",
+     "quote": "At least half of the recommended cereals should be whole grains such as millets, which are rich sources of micronutrients such as vitamins and minerals, and also provide antioxidants, phytonutrients, fibre and bioactive compounds"
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 28 (Table 1.6, note)",
+     "quote": "20% to 30% of Cereals (weight in raw) should be from millets for adults."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "millets"
+   ]
+  },
+  {
+   "id": "green_leaves_every_meal",
+   "topics": [
+    "greens",
+    "meals",
+    "iron"
+   ],
+   "fact": "Have vegetables and green leaves in every meal: palak, methi, chaulai, sarson, drumstick leaves, mint and coriander. Methi or palak roti and vegetable idli or dosa are easy ways.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "vegetables_g_per_day_min": 400,
+    "glv_g_per_day": 150
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 67 (Guideline 6, points to register)",
+     "quote": "To achieve consumption of atleast 400g of vegetables per day, include fresh vegetables and green leafy vegetables in every meal."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 33 (Figure 2.2)",
+     "quote": "Green leafy vegetables Eg. Spinach, amaranth, fenugreek, mustard, mint, coriander, drumstick leaves, etc."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 34 (Do's)",
+     "quote": "Add green leafy vegetables and other vegetables in your daily diet (Ex. fenugreek (methi) roti, spinach (palak) roti, vegetable idli, vegetable dosa)."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "greens"
+   ]
+  },
+  {
+   "id": "folate_foods",
+   "topics": [
+    "greens",
+    "iron",
+    "meals"
+   ],
+   "fact": "Green leaves, dals and beans, and nuts are good sources of folate, which the body needs to make blood.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 36",
+     "quote": "Folic acid is essential for the synthesis of hemoglobin and prevention of anemia. ... Green leafy vegetables, legumes, nuts and liver are good sources of folate."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "grain_with_dal",
+   "topics": [
+    "protein",
+    "meals",
+    "vegetarian",
+    "millets"
+   ],
+   "fact": "Eating a grain with a dal together, like dal-chawal, khichdi, roti with dal, or idli, gives better quality protein than either alone. Milk and curd add more.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "cereal_to_pulse_ratio": "3:1"
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 78 (Guideline 8, points to register)",
+     "quote": "Combining cereals with pulses in the ratio of 3:1 will improve the quality of protein in a meal. Vegetarians can meet their quality protein needs by taking recommended level of pulses, beans, peas & milk/curd."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 32",
+     "quote": "Good quality protein is derived from an appropriate combination of cereals and pulses (3:1) and animal source foods such as milk, fish and flesh foods."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {
+    "diet": [
+     "veg",
+     "vegan"
+    ]
+   },
+   "lead_for": []
+  },
+  {
+   "id": "iron_from_eggs_meat",
+   "topics": [
+    "iron",
+    "protein",
+    "nonveg"
+   ],
+   "fact": "If she eats eggs, chicken, fish or meat, these give iron that the body takes in far better than iron from plants; liver is especially rich.",
+   "applies": {
+    "diet": [
+     "egg",
+     "nonveg"
+    ]
+   },
+   "ask": [
+    "diet"
+   ],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 36",
+     "quote": "Iron bio-availability is poor from plant foods but is good from flesh foods such as meat, fish and poultry products."
+    },
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 99 (Iron rich foods: Poultry/Animal)",
+     "quote": "Iron Rich Foods Chicken Liver Goat, spleen Goat, Lung Sheep, spleen Beef, spleen Pork Spleen Fish (variants)"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "nonveg"
+   ]
+  },
+  {
+   "id": "iron_seeds_dry_fruit",
+   "topics": [
+    "iron",
+    "nuts",
+    "seeds",
+    "dry_fruit"
+   ],
+   "fact": "Seeds like halim (garden cress), til and niger seeds, and dry fruits like dates and raisins also give iron; have them with a vitamin C fruit like amla or guava.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 99 (Iron rich foods: Nuts and oil seeds; Fruits)",
+     "quote": "Iron Rich Foods Niger seeds, grey, black Garden cress, seed Gingelly seeds, white, brown Jaggery ... Iron Rich Foods Tamarind, pulp Raisins, dried Dates"
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 32",
+     "quote": "Foods such as beans, dry fruits, eggs and flesh foods are good sources of iron. Bioavailability of iron can be improved by using fermented and sprouted grains and foods rich in vitamin C such as guava, oranges along with meals."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "dry_fruit"
+   ]
+  },
+  {
+   "id": "jaggery_is_sugar",
+   "topics": [
+    "jaggery",
+    "processed",
+    "iron"
+   ],
+   "fact": "Jaggery and honey count as added sugar, just like white sugar. Jaggery has a little iron, but it is not a way to fix low iron: keep it small.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "added_sugar_max_pct_energy": 5
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 111 (Guideline 15)",
+     "quote": "Added sugars refer to sugars and sugar syrups added to foods and drinks during processing and preparation and they include sucrose (table sugar), jaggery, honey, glucose, fructose, dextrose etc. Adding sugar over and above what is naturally/ inherently present in foods increases the total calorie intake, but adds no nutritive value."
+    },
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 99 (Iron rich foods: Nuts and oil seeds)",
+     "quote": "Iron Rich Foods Niger seeds, grey, black Garden cress, seed Gingelly seeds, white, brown Jaggery"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "jaggery"
+   ]
+  },
+  {
+   "id": "omega3_seeds_greens",
+   "topics": [
+    "seeds",
+    "fish",
+    "vegetarian",
+    "nuts"
+   ],
+   "fact": "For the good fats a baby's brain needs, eat flax seeds (alsi), methi seeds, til, walnuts, soyabean and green leaves a few times a week; fatty fish if she eats fish.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "seeds_times_per_week_min": 3
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 30 (Guideline 2)",
+     "quote": "Fatty fish is a good source of LCn-3PUFA. Vegetarian can get their LCn-3PUFA from green leafy vegetables, seeds and nuts."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 73 (Guideline 7, points to register)",
+     "quote": "Include foods rich in alpha-linolenic (ALA)/n-3 PUFA such as nuts & seeds, soyabeans, grains/millets, green leafy vegetables and fenugreek seeds."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 19",
+     "quote": "Foods such as fenugreek seeds, amaranth seeds, flax seeds, chia seeds and basil seeds have health promoting effects and can be consumed at least three to four times a week."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {
+    "diet": [
+     "veg",
+     "vegan",
+     "egg"
+    ]
+   },
+   "lead_for": [
+    "seeds"
+   ]
+  },
+  {
+   "id": "ghee_oil_moderation",
+   "topics": [
+    "ghee_oil",
+    "processed"
+   ],
+   "fact": "Use ghee and butter in small amounts, and oil in moderation, changing between oils; avoid vanaspati, and never re-use oil that has been heated for frying.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "visible_fat_g_per_day_sedentary_woman": 20
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 73 (Guideline 7, points to register)",
+     "quote": "Limit the use of high saturated-fat containing oils/fats such as ghee, butter etc. ... Avoid using partially hydrogenated fats (vanaspati) as the cooking medium as they may contain trans-fats and saturated fats. Repeated heating of cooking oils generates harmful oxidative (polar) compounds and hence must be avoided."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 8 (contents, Guideline 7)",
+     "quote": "Use oils/fats in moderation; choose a variety of oil seeds, nuts, nutricereals"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "ghee_oil"
+   ]
+  },
+  {
+   "id": "traditional_laddoos",
+   "topics": [
+    "laddoo",
+    "ghee_oil",
+    "dry_fruit",
+    "jaggery"
+   ],
+   "fact": "Laddoos and panjiri made with nuts, seeds and dry fruits give good nutrients, but they are also rich in ghee and sugar or jaggery: keep them small, alongside regular meals, not in place of them.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 32",
+     "quote": "Nuts, oil seeds and sea foods would provide essential fatty acids in addition to micronutrients and fibre."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 73 (Guideline 7, points to register)",
+     "quote": "Limit the use of high saturated-fat containing oils/fats such as ghee, butter etc."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 111 (Guideline 15)",
+     "quote": "Added sugars refer to sugars and sugar syrups added to foods and drinks during processing and preparation and they include sucrose (table sugar), jaggery, honey"
+    }
+   ],
+   "strength": "derived from general guidance (no source assesses these foods directly)",
+   "first_for": {},
+   "lead_for": [
+    "laddoo"
+   ]
+  },
+  {
+   "id": "methi_as_food",
+   "topics": [
+    "methi",
+    "galactagogues",
+    "greens",
+    "seeds"
+   ],
+   "fact": "Methi leaves and seeds are good food: the leaves give iron and folate, the seeds good fats. They are not proven to raise milk supply.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 98 (Green leafy vegetables)",
+     "quote": "Iron Rich Foods Gogu leaves, red, green; Amaranth Beet Greens Fenugreek Leaves Pumpkin leaves Garden cress"
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 73 (Guideline 7, points to register)",
+     "quote": "Include foods rich in alpha-linolenic (ALA)/n-3 PUFA such as nuts & seeds, soyabeans, grains/millets, green leafy vegetables and fenugreek seeds."
+    },
+    {
+     "id": "abm_9_2018",
+     "where": "PDF p. 5, Practice recommendations 1-3",
+     "quote": "current research of both pharmaceutical and herbal galactogogues is still relatively inconclusive and all agents have potential adverse effects. Therefore, ABM cannot recommend any specific galactogogue at this time."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "methi"
+   ]
+  },
+  {
+   "id": "salt_iodised_less",
+   "topics": [
+    "salt",
+    "processed"
+   ],
+   "fact": "Use iodised salt, but not much of it: go easy on pickles, papad, namkeen, chips and sauces, and eat plenty of vegetables and fruit.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "salt_g_per_day_max": 5
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 93 (Guideline 11, points to register)",
+     "quote": "Use iodized salt Restrict the intake of added salt (sodium chloride) to a maximum of 5g per day. ... Restrict intake of processed and preserved foods such as snack foods, sauces, ketchup, biscuits, chips, cheese and salted fish."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 30 (Guideline 2)",
+     "quote": "Iodine is not an issue now as iodine fortified salt is available."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "salt"
+   ]
+  },
+  {
+   "id": "sunlight_vitamin_d",
+   "topics": [
+    "vitamin_d",
+    "calcium"
+   ],
+   "fact": "A little time in direct sunlight every day helps her body make vitamin D, which she needs with calcium for strong bones.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "sunlight_minutes_min": 15
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 30 (Guideline 2)",
+     "quote": "Regular physical activity and exposure to sunlight are important for appropriate utilization of nutrients and for vitamin D."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 32",
+     "quote": "Calcium and vitamin D are essential (during pregnancy and lactation) for proper formation of bones and teeth of the offspring, for secretion of breast milk that is rich in these nutrients and to prevent osteoporosis in the mother."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 34 (Do's)",
+     "quote": "Expose yourself to direct sunlight for at least 15 minutes to get sufficient vitamin D."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "vitamin_d"
+   ]
+  },
+  {
+   "id": "good_drinks",
+   "topics": [
+    "water",
+    "drinks"
+   ],
+   "fact": "Buttermilk, lemon water, coconut water and plain water are good drinks; skip soft drinks and packaged juices, and eat whole fruit rather than juice.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 107 (Guideline 14)",
+     "quote": "Beverages like buttermilk, lemon water, whole fruit juice (without added sugar) and coconut water are excellent alternatives to synthetic drinks. Consumption of soft drinks or commercially available fruit juices increases one's sugar and salt intake and hence must be avoided."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 109 (Guideline 14, points to register)",
+     "quote": "Consume fresh fruits rather than in juice form."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "drinks"
+   ]
+  },
+  {
+   "id": "health_drinks_not_needed",
+   "topics": [
+    "health_drinks",
+    "supplements",
+    "processed"
+   ],
+   "fact": "Packaged health drinks and mother's nutrition powders are not needed: adding vitamins to a processed food does not make it healthy, and many carry added sugar. Milk and home food do the job.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 116 (Guideline 15, points to register)",
+     "quote": "Restrict consumption of HFSS and UPF foods: sauces, cheese, mayonnaise, jams, fruit pulps, juices, carbonated beverages, biscuits, cookies, cakes, pastries, breakfast cereals, cool drinks, health drinks, packaged fruit juices, etc. ... Enriching and fortifying UPFs with nutrients does not make them wholesome or healthy."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 78 (Guideline 8, points to register)",
+     "quote": "Protein powders are unnecessary for normal healthy life."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "health_drinks"
+   ]
+  },
+  {
+   "id": "fresh_food_leftovers",
+   "topics": [
+    "leftovers",
+    "food_safety"
+   ],
+   "fact": "Eat cooked food within a few hours. Keep leftovers in the fridge and reheat them well; keep raw and cooked food apart.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "eat_within_hours": [
+     4,
+     6
+    ]
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 97 (Guideline 12, points to register)",
+     "quote": "Store raw and cooked foods separately and properly to prevent cross-contamination. Refrigerate perishable food items. ... Consume cooked foods within 4–6 hours of preparation. If left at room temperature, reheat thoroughly before consuming."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "leftovers"
+   ]
+  },
+  {
+   "id": "food_hygiene",
+   "topics": [
+    "food_safety"
+   ],
+   "fact": "Wash hands before cooking or eating, wash fruit and vegetables well, and cook eggs and meat through.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 97 (Guideline 12, points to register)",
+     "quote": "Wash hands with soap and water before touching food, utensils or cooking. ... Wash vegetables and fruits thoroughly before use. Wash the surface of eggs thoroughly before preserving and before preparation. Wash and cook meat thoroughly."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "food_safety"
+   ]
+  },
+  {
+   "id": "cook_to_keep_nutrients",
+   "topics": [
+    "cooking"
+   ],
+   "fact": "To keep the goodness in: wash vegetables before cutting, not after; cook in just enough water and use it; prefer pressure cooking or steaming to deep frying; and skip baking soda in dal.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 105 (Guideline 13, points to register)",
+     "quote": "Do not wash vegetables and fruits after cutting or peeling. Do not soak the cut vegetables in water. Do not cook in excess water and discard it after cooking. Use only enough water for cooking. Always cover cooked foods with lids. Prefer pressure/steam cooking instead of deep frying/roasting. Consume more sprouted or fermented foods. Do not use baking soda while cooking pulses and vegetables as it adds to the sodium content (just like salt) of foods."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "cooking"
+   ]
+  },
+  {
+   "id": "weight_slowly",
+   "topics": [
+    "weight",
+    "activity"
+   ],
+   "fact": "Many women gain weight after childbirth from less activity and extra food. If she wants to lose weight, go slowly: more vegetables, fruit and dal, whole grains, less sugar and fried food, and a daily walk. Crash diets can harm her health, and while breastfeeding she still needs the extra food.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 85 (Guideline 9, points to register)",
+     "quote": "There is a tendency to gain weight mostly around 20 years of age; and among women after childbirth because of less physical activity and excess calorie intake. ... Slow and steady reduction in body weight is advisable. Extreme approaches for weight loss may lead to health hazards. Cut down consumption of sugar, salt, excess refined oil, deep fried foods and refined foods. Avoid soft drinks and alcohol. Increase consumption of fruits, vegetables and pulses. Prefer whole grains and millets to refined grains / ultra-processed foods."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 32",
+     "quote": "There is an additional demand for calories, proteins and micronutrients during the lactation period, in order to maintain the health of the mother and for optimum breast milk production."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "weight"
+   ]
+  },
+  {
+   "id": "curd_and_fermented",
+   "topics": [
+    "dairy",
+    "b12",
+    "meals",
+    "ferment"
+   ],
+   "fact": "Curd, buttermilk and fermented foods like idli and dosa are good everyday foods: curd gives calcium, protein and B12.",
+   "applies": {
+    "diet": [
+     "veg",
+     "egg",
+     "nonveg"
+    ]
+   },
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 30 (Guideline 2)",
+     "quote": "B12 can be sourced from yoghurt or curd, eggs and flesh foods."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 105 (Guideline 13, points to register)",
+     "quote": "Consume more sprouted or fermented foods."
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 33 (Figure 2.2)",
+     "quote": "Milk, curd & butter milk (For calcium, protein)"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "dairy"
+   ]
+  },
+  {
+   "id": "fruit_daily",
+   "topics": [
+    "fruit",
+    "meals"
+   ],
+   "fact": "Eat seasonal fruit every day: guava, amla, orange, papaya, mango, banana. Guava, amla and citrus also help her take in iron.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "fruit_g_per_day": 150
+   },
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 33 (Figure 2.2)",
+     "quote": "Guava, mangoes, banana, pears, orange, grapes and other fruits (For vitamins, minerals, bioactive substances, fibre, potassium)"
+    },
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 65",
+     "quote": "Vitamin C is abundantly available in fresh citrus fruits, guava, amla and certain vegetables such as tomatoes. ... It also promotes iron absorption."
+    },
+    {
+     "id": "mohfw_amb_2025",
+     "where": "PDF p. 99 (Folic acid rich foods: Fruits)",
+     "quote": "Folic Acid Rich Foods Mango, ripe, Variants Papaya, ripe Guava Jackfruit, ripe Dates"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": [
+    "fruit"
+   ]
+  }
+ ],
+ "ask": [
+  {
+   "id": "feeding",
+   "from": "profile.feeding",
+   "en": "Is your baby having only your milk, or formula too?",
+   "hi": "क्या बच्चा सिर्फ़ आपका दूध पी रहा है, या ऊपर का दूध भी?",
+   "options": {
+    "breast_only": [
+     "Only my milk",
+     "सिर्फ़ मेरा दूध"
+    ],
+    "formula_too": [
+     "Formula too",
+     "ऊपर का दूध भी"
+    ]
+   }
+  },
+  {
+   "id": "baby_age",
+   "from": "mother.day",
+   "en": "How old is your baby?",
+   "hi": "बच्चा कितने दिन या महीने का है?"
+  },
+  {
+   "id": "diet",
+   "from": "profile.habits.diet",
+   "en": "What do you eat: vegetarian, with eggs, or also fish and meat?",
+   "hi": "आप क्या खाती हो: शाकाहारी, अंडा भी, या मछली और मांस भी?",
+   "options": {
+    "veg": [
+     "Vegetarian",
+     "शाकाहारी"
+    ],
+    "egg": [
+     "With eggs",
+     "अंडा भी"
+    ],
+    "nonveg": [
+     "Fish and meat too",
+     "मछली और मांस भी"
+    ],
+    "vegan": [
+     "No milk or animal food",
+     "दूध या कोई पशु आहार नहीं"
+    ]
+   }
+  },
+  {
+   "id": "who_cooks",
+   "from": "profile.habits.cooks",
+   "en": "Who makes most of your meals: you, family, a cook, or do you mostly order in?",
+   "hi": "आपका खाना ज़्यादातर कौन बनाता है: आप, घर वाले, कुक, या आप बाहर से मँगवाती हो?",
+   "options": {
+    "self": [
+     "I cook",
+     "मैं बनाती हूँ"
+    ],
+    "family": [
+     "Family",
+     "घर वाले"
+    ],
+    "cook": [
+     "A cook",
+     "कुक"
+    ],
+    "order_in": [
+     "Mostly order in",
+     "ज़्यादातर बाहर से"
+    ]
+   }
+  },
+  {
+   "id": "iron_tablet",
+   "from": "profile.habits.iron_tablet",
+   "en": "Are you taking the iron tablet the hospital gave you?",
+   "hi": "क्या आप अस्पताल से मिली आयरन की गोली ले रही हो?",
+   "options": {
+    "yes": [
+     "Yes",
+     "हाँ"
+    ],
+    "no": [
+     "No",
+     "नहीं"
+    ],
+    "unsure": [
+     "Not sure",
+     "पता नहीं"
+    ]
+   }
+  },
+  {
+   "id": "tea_coffee",
+   "from": "profile.habits.tea_coffee",
+   "en": "How many cups of tea or coffee do you have in a day?",
+   "hi": "आप दिन में कितने कप चाय या कॉफ़ी पीती हो?",
+   "options": {
+    "0": [
+     "None",
+     "नहीं पीती"
+    ],
+    "1-2": [
+     "1 or 2",
+     "1 या 2"
+    ],
+    "3+": [
+     "3 or more",
+     "3 या ज़्यादा"
+    ]
+   }
+  },
+  {
+   "id": "avoid_foods",
+   "from": "profile.habits.avoid",
+   "en": "Is there any food you can't or don't eat: an allergy, milk that upsets you, or fasting days?",
+   "hi": "कोई खाना जो आप नहीं खा सकतीं या नहीं खातीं: कोई एलर्जी, दूध से परेशानी, या व्रत के दिन?"
+  }
+ ],
+ "conflicts": [
+  {
+   "topic": "extra energy while breastfeeding",
+   "sources": [
+    "nin_dgi_2024",
+    "cdc_maternal_diet"
+   ],
+   "differ": "ICMR-NIN: +600 kcal/day (0-6 months), +520 (7-12). CDC: +330 to 400 kcal/day for well-nourished US mothers.",
+   "sakhi_uses": "ICMR-NIN: it is set for Indian women and diets."
+  },
+  {
+   "topic": "caffeine limit",
+   "sources": [
+    "nhs_bf_diet",
+    "cdc_maternal_diet"
+   ],
+   "differ": "NHS: no more than 200 mg a day. CDC: about 300 mg or less is low to moderate.",
+   "sakhi_uses": "The lower, 200 mg, for any plan or check; Sakhi never says a number."
+  },
+  {
+   "topic": "alcohol",
+   "sources": [
+    "nin_dgi_2024",
+    "cdc_alcohol",
+    "nhs_bf_alcohol"
+   ],
+   "differ": "ICMR-NIN: avoid alcohol. CDC and NHS: not drinking is safest; an occasional single drink with a 2-hour wait is unlikely to harm.",
+   "sakhi_uses": "Says not drinking is safest first; if she asks about an occasional drink, the 2-hour wait and never bed-sharing after drinking."
+  },
+  {
+   "topic": "jaggery",
+   "sources": [
+    "mohfw_amb_2025",
+    "nin_dgi_2024"
+   ],
+   "differ": "MoHFW AMB lists jaggery among iron-rich foods; ICMR-NIN counts jaggery as added sugar, like table sugar and honey.",
+   "sakhi_uses": "Both: a little iron, but added sugar; never offered as a way to raise iron."
+  }
+ ],
+ "gaps": [
+  "Diet after gestational diabetes, with high BP, or with thyroid: no primary source read yet (MoHFW GDM guideline 2018 to read).",
+  "Traditional postpartum foods (gond or dry-fruit laddoo, panjiri, ajwain water, dry ginger): no Indian guideline assesses them directly; 'traditional_laddoos' is built from ICMR-NIN's general advice on nuts, ghee and sugar. Ajwain: nothing found.",
+  "Vitamin D: ICMR-NIN advises sunlight only; a supplement dose for Indian mothers not found in what was read.",
+  "NCBI LactMed (fenugreek, shatavari, caffeine) blocked automated reading: to check by hand."
+ ]
+}

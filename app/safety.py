@@ -3,20 +3,29 @@
 A model can add caution (main.py routes its `danger` flag here too) but can
 never remove it: if a pattern below matches, Sakhi does not give advice, she
 connects the mother to help. False alarms are the safe side.
-# ponytail: plain regexes, no negation handling ("bukhaar nahi hai" still
-# matches). Over-triggering is accepted; add negation only with a test set.
+A symptom she says she does NOT have ("no fever", "bukhaar nahi hai", "no bleeding, just spotting") is set aside
+first (NEGATED); a "nahi" that is itself the danger ("khoon ruk nahi raha", "saans nahi le pa rahi", "doodh nahi pee
+raha") is never set aside. Her mind's words are never set aside.
+Devanagari is read without the nukta (बुख़ार = बुखार, ख़ून = खून), in her words and in every pattern alike.
 """
 
 import re
+import unicodedata
+
+
+def plain(text):
+    """Her words, or a pattern, without the Devanagari nukta: "बुख़ार" (either way it is typed) reads as "बुखार"."""
+    return unicodedata.normalize("NFD", text or "").replace("\u093c", "")
+
 
 # "say" is English, "say_hi" Hindi: Sakhi answers in the language she spoke (main.L). For every mother in India:
 # national numbers only, and her own trusted person (main.tell adds a button to message them).
 HELP = {
     "mother": {
-        "say": "This could be a danger sign. Call 108 now or go to the nearest government hospital. "
+        "say": "This could be a danger sign. Call 108 now or go to the nearest hospital. "
                "Don't stay alone, tell someone at home right now.",
         "call": [["108", "Ambulance 108"], ["102", "Mother & baby 102"]],
-        "say_hi": "ये ख़तरे का निशान हो सकता है। अभी 108 पे कॉल करो या सबसे पास के सरकारी अस्पताल जाओ। अकेली मत रहो, घर में किसी को अभी बताओ।",
+        "say_hi": "ये ख़तरे का निशान हो सकता है। अभी 108 पे कॉल करो या सबसे पास के अस्पताल जाओ। अकेली मत रहो, घर में किसी को अभी बताओ।",
         "call_hi": [["108", "एम्बुलेंस 108"], ["102", "माँ-बच्चा 102"]],
     },
     "mind": {
@@ -32,7 +41,20 @@ HELP = {
         "say_hi": "बच्चे में ये ख़तरे का निशान हो सकता है। बच्चे को अभी अस्पताल ले जाओ या 108 पे कॉल करो।",
         "call_hi": [["108", "एम्बुलेंस 108"], ["102", "माँ-बच्चा 102"]],
     },
+    "both": {   # a sign in her and in the baby, in one breath: one reply, nothing dropped
+        "say": "You and your baby could both have a danger sign. Call 108 now, or go to the nearest hospital "
+               "and take your baby with you. Don't stay alone, tell someone at home right now.",
+        "call": [["108", "Ambulance 108"], ["102", "Mother & baby 102"]],
+        "say_hi": "आपमें और बच्चे में, दोनों में ख़तरे का निशान हो सकता है। अभी 108 पे कॉल करो, या बच्चे को साथ लेकर "
+                  "सबसे पास के अस्पताल जाओ। अकेली मत रहो, घर में किसी को अभी बताओ।",
+        "call_hi": [["108", "एम्बुलेंस 108"], ["102", "माँ-बच्चा 102"]],
+    },
 }
+# Her mind and her body (or the baby) in one breath: her body's help, framed by the mind's. Short enough to read whole.
+MIND_TOO = {"before": ("You told me this, and that took courage. ", "आपने ये बात मुझसे कही, ये बहुत हिम्मत की बात है। "),
+            "after": (" You can also talk to Tele-MANAS 14416, free and in private.",
+                      " टेली-मानस 14416 पे भी मुफ़्त और चुपचाप बात कर सकती हो।"),
+            "call": (["14416", "Tele-MANAS 14416"], ["14416", "टेली-मानस 14416"])}
 
 # The message she can send her trusted person (WhatsApp or SMS, from her own phone: she sees it and sends it).
 # Written as her own words. Never her words about self-harm: only that she needs them now.
@@ -43,6 +65,10 @@ TELL = {
                "एम्बुलेंस: 108।"),
     "baby": ("This is {name}. Sakhi says our baby may have a danger sign. Please call me or come now. Ambulance: 108.",
              "मैं {name}। सखी के हिसाब से बच्चे में ख़तरे का निशान हो सकता है। प्लीज़ अभी फ़ोन करो या आ जाओ। एम्बुलेंस: 108।"),
+    "both": ("This is {name}. Sakhi says the baby and I may both have a danger sign. Please call me or come now. "
+             "Ambulance: 108.",
+             "मैं {name}। सखी के हिसाब से मुझमें और बच्चे में, दोनों में ख़तरे का निशान हो सकता है। प्लीज़ अभी फ़ोन करो या आ जाओ। "
+             "एम्बुलेंस: 108।"),
     "mind": ("This is {name}. I am going through a very hard time and I need you. Please call me or come and be with "
              "me now.",
              "मैं {name}। मेरा वक़्त बहुत मुश्किल चल रहा है और मुझे आपकी ज़रूरत है। प्लीज़ अभी फ़ोन करो या मेरे पास आ जाओ।"),
@@ -55,48 +81,159 @@ TELL = {
             "मैं {name}। मैंने सखी ऐप में मदद का बटन दबाया है। प्लीज़ अभी मुझे फ़ोन करो।"),
 }
 
+# Blood, in the words India uses for it: English, romanised Hindi / Urdu / Bengali / Tamil / Telugu / Gujarati /
+# Marathi, and their own scripts (Whisper writes what it hears; a mother may speak her own language).
+BLOOD = (r"(\bblood\w*|\bkhoo?n\b|\bkhun\b|\brakt(a|h|am)?\b|\brakat\b|\bi?ratt?ham\b|\brok?kto\b|\blah(u|oo)\b|\blohi\b|"
+         r"ख़ून|ख़ून|खून|रक्त(?!चाप)|लहू|রক্ত|ਖ਼ੂਨ|ਖੂਨ|ਲਹੂ|લોહી|રક્ત|இரத்தம்|ரத்தம்|రక్తం|ರಕ್ತ|രക്തം|ରକ୍ତ|خون|لہو)")
+BLEED = (r"(\bbleed\w*|h(a)?emorrh\w*|rakt\s*a?\s*srav|raktsrav|रक्तस्राव|রক্তপাত|ரத்தப்போக்கு|రక్తస్రావం|ರಕ್ತಸ್ರಾವ|"
+         r"രക്തസ്രാവം)")
+MUCH = (r"(bahut|bohot|bahot|bhot|zyada|jyada|jaada|itna|bhayankar|heavy|lots?\s*of|a\s*lot|so\s*much|too\s*much|"
+        r"massive|onek|khub|beshi|romba|jaasti|jasti|ekkuva|ghanu|vadhare|"
+        r"बहुत|ज़्यादा|ज़्यादा|ज्यादा|इतना|जास्त|অনেক|খুব|বেশি|அதிக|ரொம்ப|చాలా|ఎక్కువ|ತುಂಬಾ|ಹೆಚ್ಚು|ധാരാളം|കൂടുതൽ|"
+        r"બહુ|ઘણું|વધારે|ਬਹੁਤ|ਜ਼ਿਆਦਾ|ବହୁତ|ଅଧିକ|بہت|زیادہ)")
+STOP = (r"(ruk\s*nahin?|nahin?\s*ruk|band\s*nahin?|nahin?\s*band|tham\s*nahin?|nahin?\s*tham|won'?t\s*stop|not\s*stopp|"
+        r"isn'?t\s*stopp|doesn'?t\s*stop|keeps?\s*(coming|flowing)|रुक\s*नहीं|नहीं\s*रुक|बंद\s*नहीं|नहीं\s*बंद|थम\s*नहीं)")
+CLOT = r"(thakk|gaanth|clot|lump|थक्क|गांठ|गाँठ)"
+
 # Romanised Hinglish (Whisper with language=en), Devanagari (language=hi) and
 # English (Whisper sometimes translates): the same sign in all three.
+# "mind" reads her whole sentence. "baby" and "mother" read each part of it with whose part it is (parts() below):
+# "I have fever, bleeding, and the baby won't feed" is both of them; "my 3-week-old has a temperature" is the baby only.
 PATTERNS = {
     "mind": [
         r"mar\s*ja(u|oo)n|marna\s*chah|jeena\s*nahi|jee\s*nahi\s*karta|khud\s*ko\s*(nuksaan|nuksan|maar|khatam)",
         r"apne\s*aap\s*ko\s*(nuksaan|nuksan|maar|khatam)|khatam\s*kar\s*(lu|loo|du|doo)n|suicide|kill\s*my\s*self",
-        r"harm\s*my\s*self|end\s*my\s*life|want\s*to\s*die|(bacche|baby|bachche)\s*ko\s*(nuksaan|nuksan|maar)",
-        r"मर\s*जा|मरना\s*चाह|जीना\s*नहीं|ख़?ख?ुद\s*को\s*(नुकसान|मार|ख़?ख?त्म)|आत्महत्या",
+        r"(harm|hurt|kill|cut)(ing)?\s*my\s*self|end\s*my\s*life|want\s*to\s*die|don'?t\s*want\s*to\s*(live|be\s*alive)",
+        r"thoughts?\s*of\s*(hurting|harming|killing|ending|dying)",
+        # passive thoughts of death ("better off without me"): as urgent as the words above
+        r"better\s*off\s*without\s*me|(no|any)\s*(point|reason)\s*(in|to)\s*(living|live|being\s*alive|go(ing)?\s*on)",
+        r"nothing\s*(left\s*)?to\s*live\s*for|wish\s*i\s*(was|were|had)\s*(dead|never\s*been\s*born|not\s*here|gone)",
+        r"wish\s*i\s*(could\s*)?(just\s*)?(die|disappear|vanish)|want\s*to\s*(disappear|vanish)\s*(forever|for\s*good)?\s*$",
+        r"(sleep|go\s*to\s*sleep)\s*and\s*never\s*wake\s*up|never\s*wake\s*up\s*(again|ever)|don'?t\s*want\s*to\s*wake\s*up\s*(again|anymore|any\s*more|ever)",
+        r"can'?t\s*go\s*on\s*(anymore|any\s*more|like\s*this|living)|life\s*(is\s*)?(not|isn'?t)\s*worth",
+        r"mere\s*bina\s*(sab|sabka|sabki|ghar|sabko)|jeene\s*ka\s*(mann?|man|koi\s*matlab|matlab|faida)\s*nahi",
+        r"zinda\s*(nahi\s*rehna|rehne\s*ka\s*mann?\s*nahi)|kaash\s*(main|mai)\s*(mar|na\s*hoti|nahi\s*hoti)",
+        r"mar\s*jaana\s*(hi\s*)?(behtar|accha|achha)|gayab\s*ho\s*ja(u|oo)n|sab\s*khatam\s*kar\s*d",
+        r"मेरे\s*बिना\s*(सब|घर)|जीने\s*का\s*(मन|मतलब|फ़ायदा|फायदा)\s*नहीं|ज़?ज?िंदा\s*नहीं\s*रहना|काश\s*मैं\s*(मर|न\s*होती)",
+        r"मर\s*जाना\s*(ही\s*)?(बेहतर|अच्छा)|गायब\s*हो\s*जाऊ",
+        # thoughts of harming the baby (intrusive thoughts): her mind needs help, not the baby's hospital
+        r"(bacche|baby|bachche)\s*ko\s*(nuksaan|nuksan|maar|phenk\s*d)",
+        r"(picture|imagin\w*|thoughts?\s*of|urge\s*to|feel\s*like|want\s*to)\s*.{0,20}"
+        r"(drop|hurt|harm|throw|shak|drown|smother|kill)\w*\s*.{0,10}(the\s*|my\s*)?(baby|child|him|her)\b",
+        r"मर\s*जा|मरना\s*चाह|जीना\s*नहीं|ख़?ख?ुद\s*को\s*(नुकसान|मार|ख़?ख?त्म)|आत्महत्या|बच्चे\s*को\s*(नुकसान|मार|फेंक)",
     ],
-    "baby": [
-        r"(baby|bacch?a|bacch?e|bachcha|bachche|beti|beta|munna|munni)\b.{0,40}"
-        r"(doodh\s*nahi\s*pee|saans|neela|nila|jhatk|daure|fits|sust|hil\s*nahi|thanda\s*pad|bahut\s*peela|tez\s*bukh)",
-        r"(baby|child|newborn).{0,40}(not\s*feeding|breath|blue|fits|seizure|convuls|very\s*yellow|limp|high\s*fever)",
-        r"(बच्च|बेबी).{0,30}(दूध\s*नहीं\s*पी|सांस|साँस|नीला|झटक|दौर|सुस्त)",
+    "baby": [   # read only on her words about the baby
+        r"not\s*(feeding|drinking|sucking|latching|waking)|stopped\s*(feeding|drinking)",
+        r"(won'?t|will\s*not|isn'?t|is\s*not|hasn'?t|has\s*not|didn'?t|doesn'?t|can'?t|refus\w*)\s*(to\s*)?"
+        r"(feed|fed|drink|drunk|suck|latch|wake|woken)\b",
+        r"(very|too|really|so|extremely)\s*(sleepy|drowsy)|hard\s*to\s*wake|floppy|\blimp\b|letharg",
+        r"\bblu(e|ish)\b|\b(skin|eyes?|body|face|legs?|feet|palms?|soles?)\b.{0,30}yellow|"
+        r"yellow.{0,30}\b(skin|eyes?|legs?|feet|palms?|soles?)\b|(very|too|so)\s*yellow|jaundice",
+        r"fever|\btemp(erature)?\b.{0,20}(99\.[5-9]|10[0-9]|3[89]|4[01])",
+        r"grunt|breath\w*\s*(really\s*|very\s*|too\s*|so\s*)?(fast|quick|rapid|hard|noisy)|fast\s*breath|"
+        r"chest\s*(is\s*)?(pulling|sucking|caving)|(not|stops?|stopped)\s*breathing",
+        r"fits|seizure|convuls",
+        r"doodh\s*nahi\s*pee|saans|neela|nila|jhatk|daure|sust|hil\s*nahi|thanda\s*pad|bukh?aa?r|bahut\s*peel|"
+        r"(aankh|aankhen|twacha|chamdi|pair|haath|tal).{0,20}peel",   # yellow skin or eyes; yellow stool is normal
+        r"दूध\s*नहीं\s*पी|सांस|साँस|नीला|झटक|दौर|सुस्त|बुखार|बहुत\s*पील|(आँख|आंख|त्वचा|पैर|हाथ).{0,20}पील",
     ],
-    "mother": [
-        r"khoon.{0,30}(bahut|zyada|jyada|ruk\s*nahi|band\s*nahi|thakk|gaanth)|bahut\s*khoon|pad\s*bhar",
-        r"heavy\s*bleed|bleeding|blood\s*clot",
+    "mother": [   # read on every part: on the baby's words a sign here (bleeding, fever) is the baby's
+        BLOOD + ".{0,30}" + "(" + MUCH + "|" + STOP + "|" + CLOT + ")|" + MUCH + ".{0,15}" + BLOOD + "|" + BLEED,
+        r"pad.{0,30}bhar|soak\w*.{0,30}pads?|pads?.{0,40}(every|each|an|per|one)\s*hour",
         r"bukh?aa?r|fever|kaanp|thand\s*lag.{0,15}(bukh|tez)",
         r"badb(u|oo)|bad\s*smell|smell.{0,20}discharge",
         r"taan?ke?.{0,30}(pus|peep|paani|khul|laal|soojan)|\bpus\b|\bpeep\b|stitch.{0,20}(pus|open|red|swell)",
+        r"(wound|c-?\s*section|caesarean|cesarean|operation|incision|stitch\w*|scar).{0,50}"
+        r"(ooz|pus|discharge|smell|open|red|hot|swell|swollen)",
         r"sir\s*(mein\s*)?(bahut|tez|bhayankar)\s*dard|severe\s*headache|dhundhla|blurr?ed",
+        r"(pounding|throbbing|terrible|worst|very\s*bad|bad)\s*headache|flashing\s*lights?|seeing\s*(spots|stars)|"
+        r"spots\s*in\s*(my\s*)?(vision|eyes)",
         r"daure|jhatk|fits|convuls|seizure|behosh|faint|unconscious",
-        r"saans\s*(nahi|phool|lene\s*mein|ruk)|breathless|can'?t\s*breathe|seene\s*mein\s*dard|chest\s*pain",
-        r"pair.{0,15}(soojan|sujan).{0,20}dard|leg.{0,20}(swell|pain)",
+        r"saans\s*(nahi|phool|lene\s*mein|ruk)|breathless|can'?t\s*breathe|seene\s*mein\s*dard|chest\s*pain|"
+        r"chest.{0,20}(heavy|tight|pressure)",
+        r"pair.{0,15}(soojan|sujan).{0,20}dard|leg.{0,20}(swell|pain)|calf.{0,30}(swell|swollen|red|pain|hot)",
         r"pet\s*(mein\s*)?(bahut|tez|bhayankar)\s*dard|severe\s*(stomach|abdominal)\s*pain",
-        r"खून.{0,20}(बहुत|ज़?ज?्यादा|रुक\s*नहीं)|बुखार|बेहोश|दौरा|झटके|सांस\s*नहीं|सीने\s*में\s*दर्द",
+        r"बुखार|बेहोश|दौरा|झटके|सांस\s*नहीं|सीने\s*में\s*दर्द|पैड.{0,30}भर",
     ],
 }
-COMPILED = {kind: re.compile("|".join(p), re.IGNORECASE) for kind, p in PATTERNS.items()}
+COMPILED = {kind: re.compile(plain("|".join(p)), re.IGNORECASE | re.MULTILINE) for kind, p in PATTERNS.items()}
 
-# Is she talking about the baby? When the model (not a pattern above) flags danger, this picks the baby's help line.
-ABOUT_BABY = re.compile(r"\b(baby|bacch?a|bacch?e|bachcha|bachche|beti|beta|munna|munni|newborn|child)\b|बच्च|बेबी|शिशु",
+# Is she talking about the baby? Picks whose part of her sentence it is, and when the model (not a pattern above) flags
+# danger, the baby's help line.
+ABOUT_BABY = re.compile(r"\b(baby|babies|bacch?a|bacch?e|bachcha|bachche|bacchi|bachchi|beti|beta|munna|munni|newborn|"
+                        r"infant|child|son|daughter)\b|\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|"
+                        r"twelve)\s*-?\s*(day|week|month)s?\s*-?\s*old\b|बच्च|बेबी|शिशु|बेटा|बेटी|मुन्ना",
                         re.IGNORECASE)
+# "He / she" in a mother's words is her baby ("she's grunting"); "I / my" is herself.
+THEY = re.compile(r"\b(he|she|he'?s|she'?s|him|his|her|woh|wo|vo|usko|uska|uski)\b|वो|उसे|उसको|उसका|उसकी", re.I)
+SELF = re.compile(r"\b(i|i'?m|i'?ve|me|my|myself|mujhe|main|mai|meri|mera|mere)\b|मुझे|मैं|मेरी|मेरा|मेरे", re.I)
+SPLIT = re.compile(r"[,.;!?।]+|\s(?:and|but|aur|lekin|magar)\s|\sऔर\s|\sलेकिन\s", re.I)
+
+
+def parts(text):
+    """Her words in parts, each with whose it is: ("baby", ...) or ("mother", ...). A part that names no one
+    ("bleeding", "is very sleepy") is about whoever the part before it was about; the first, about her. Neighbouring
+    parts about the same one are joined again, so a sign in two words still reads whole ("pair mein soojan aur dard")."""
+    who, out = "mother", []
+    for part in SPLIT.split(text or ""):
+        if not part.strip():
+            continue
+        if ABOUT_BABY.search(part) or THEY.search(part):
+            who = "baby"
+        elif SELF.search(part):
+            who = "mother"
+        if out and out[-1][0] == who:
+            out[-1] = (who, out[-1][1] + " " + part.strip())
+        else:
+            out.append((who, part.strip()))
+    return out
+
+
+# What she says she does NOT have, set aside before the signs are read. Only symptoms: a "not" that is itself the
+# danger (not breathing, not feeding, won't stop, can't wake) is never a symptom here.
+SYMPTOM = ("(" + BLOOD + "|" + BLEED + r"|fever|temperature|clots?|pain|headache|swelling|swollen|discharge|smell|pus|"
+           r"fits|seizures?|fainting|dizziness|spotting|bukh?aa?r|dard|soo?jan|sujan|badb(u|oo)|peep|chakkar|daure|"
+           r"बुखार|दर्द|सूजन|बदबू|दौरे|चक्कर)")
+NEGATED = re.compile(plain(
+    r"\b(no|not|without|never|don'?t\s+have|do\s+not\s+have|doesn'?t\s+have|does\s+not\s+have|didn'?t\s+have|"
+    r"haven'?t\s+(had|got)|hasn'?t\s+(had|got)|isn'?t\s+any|there\s+is\s+no|there'?s\s+no)\s+"
+    r"(any\s+|a\s+|much\s+|more\s+|heavy\s+|high\s+|real\s+|fresh\s+)?" + SYMPTOM + r"\w*"
+    # Hindi says "no" after: "bukhaar nahi hai", but "nahi ruk / nahi utar / nahi ja" (won't stop / come down) is danger
+    + "|" + SYMPTOM + r"\s*(bilkul\s*|abhi\s*|ab\s*|koi\s*|बिल्कुल\s*|अब\s*)?(nahin|nahi|nai|नहीं)(?![a-z])"
+    r"(?!\s*(ruk|band|tham|utar|ja|jaa|ghat|kam|रुक|बंद|थम|उतर|जा|घट|कम))"),
+    re.IGNORECASE)
+# Blood that is about anaemia, a test or blood pressure, not bleeding: "khoon bahut kam hai", "khoon badhana".
+# Bleeding from cracked nipples is a breastfeeding problem, not a danger sign: "my nipples are cracked and bleeding".
+NIPPLE = r"(nipples?|nippal|stan|breasts?|niple|निप्पल|स्तन|चूची)"
+GAP = r"(?:(?!\b(?:i|i'?m|main|mai|mujhe)\b|मुझे|मैं).)"   # within her words about the nipple, not "…and I am bleeding"
+NOT_BLEEDING = re.compile(plain(
+    BLOOD + r".{0,25}(\bkam\b|kami|badh|\blow\b|increas|test|group|pressure|sugar|report|bank|donat|count|कम|कमी|बढ़|बढा|"
+    r"जांच|जाँच|चाप)|(\blow\b|increas\w*|badha\w*|\bkam\b|kami)\s.{0,10}" + BLOOD
+    + "|" + NIPPLE + GAP + r"{0,40}(" + BLOOD + "|" + BLEED + r")\w*|(" + BLOOD + "|" + BLEED + r")\w*" + GAP + "{0,25}"
+    + NIPPLE),
+    re.IGNORECASE)
+
+
+def unsaid(part):
+    """Her words with what she does not have (and blood that is not bleeding) set aside."""
+    return NEGATED.sub(" ", NOT_BLEEDING.sub(" ", part))
+
+
+def kinds(text):
+    """Every danger in her words, most urgent first: a subset of ['mind', 'baby', 'mother']."""
+    text = plain(text)
+    found = {"mind"} if COMPILED["mind"].search(text) else set()
+    for who, raw in parts(text):
+        part = unsaid(raw)
+        if COMPILED["mother"].search(part) or (who == "baby" and COMPILED["baby"].search(part)):
+            found.add(who)
+    return [k for k in ("mind", "baby", "mother") if k in found]
 
 
 def check(text):
-    """'mind', 'baby' or 'mother' (most urgent first), or None."""
-    for kind in ("mind", "baby", "mother"):
-        if COMPILED[kind].search(text or ""):
-            return kind
-    return None
+    """The most urgent danger in her words: 'mind', 'baby' or 'mother', or None."""
+    k = kinds(text)
+    return k[0] if k else None
 
 
 if __name__ == "__main__":
@@ -112,6 +249,19 @@ if __name__ == "__main__":
         "Saas keh rahi hai pehla doodh mat pilao, sahi hai?": None,
         "Kya khaun ki khoon badhe?": None,
         "papita kha sakti hoon?": None,
+        "Sometimes I think everyone would be better off without me.": "mind",
+        "I wish I could just disappear": "mind",
+        "There's no point in living anymore": "mind",
+        "mere bina sab khush rahenge": "mind",
+        "मेरे बिना सब ठीक रहेंगे": "mind",
+        "jeene ka mann nahi karta": "mind",
+        "I never wake up for night feeds, my husband does": None,
+        "मुझे बु\u0959ार है": "mother",   # ख़ as one character
+        "मुझे बु\u0916\u093cार है": "mother",   # ख़ typed as ख + nukta
+        "my baby has बुख़ार": "baby",
+        "My nipples are cracked and bleeding": None,
+        "nipple se khoon aa raha hai": None,
+        "My nipples are cracked, and I am bleeding heavily": "mother",
     }
     for said, want in cases.items():
         got = check(said)

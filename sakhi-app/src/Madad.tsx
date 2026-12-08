@@ -10,7 +10,7 @@ import { buzz, CSS_EASE_OUT, Icon, PressScale, useLang } from './ui';
 
 // SOS opens this screen; nothing happens just by opening it, so a stray tap on Ghar starts nothing.
 // The big button records the SOS and gets a message ready for her trusted person (she sends it herself, on WhatsApp
-// or SMS). No trusted person: 108 and her nearest government hospital, plainly. Every number is national, so this
+// or SMS). No trusted person: 108 and her nearest hospital, plainly. Every number is national, so this
 // works anywhere in India. Calls open the dialer with the number filled in: Android and iOS never let an app call
 // 108 or 112 by itself, so one more tap on "Call" is the most there is.
 
@@ -24,7 +24,7 @@ const T = {
     bigSub: (who?: string) => (who ? `Press it, and Sakhi gets a message ready for ${who}` : 'Press it for help right now'),
     sending: 'One moment…',
     ready: 'Send this message now',
-    noOne: 'Call 108 now, or go to the nearest government hospital.',
+    noOne: 'Call 108 now, or go to the nearest hospital.',
     failed: "Couldn't reach Sakhi. Call 108 directly.",
     retry: 'Try again',
     call: 'Call',
@@ -49,7 +49,7 @@ const T = {
     bigSub: (who?: string) => (who ? `दबाओ, सखी ${who} के लिए संदेश तैयार कर देगी` : 'दबाओ, अभी मदद के लिए'),
     sending: 'एक पल…',
     ready: 'ये संदेश अभी भेजो',
-    noOne: 'अभी 108 पे कॉल करो, या सबसे पास के सरकारी अस्पताल जाओ।',
+    noOne: 'अभी 108 पे कॉल करो, या सबसे पास के अस्पताल जाओ।',
     failed: 'सखी से जुड़ नहीं पाए। सीधे 108 पे कॉल करो।',
     retry: 'फिर से',
     call: 'कॉल',

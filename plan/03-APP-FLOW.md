@@ -4,7 +4,7 @@ Sakhi, finale build. Local only, never commit.
 > **7 Dec 2026 change:**
 > - The phone-call flow and the ASHA app screens below are **dropped**.
 > - The first run's place (pincode) and ASHA questions are replaced by one question: **"Who should Sakhi tell if you need help?"** (relation, name, number; may skip).
-> - A danger card, a high mood score and SOS show **"Tell <name>"** (WhatsApp, SMS) and **"Nearest government hospital"** (Maps).
+> - A danger card, a high mood score and SOS show **"Tell <name>"** (WhatsApp, SMS) and **"Nearest hospital"** (Maps, any kind).
 > - Ghar shows the **next vaccine visit**, not an ASHA visit. Safar has no ASHA visits.
 Screens follow the v2 design (canvas page **v2 · Full**: https://claude.ai/artifact/E4AcLk5Ug8mcEEEao2cxgH). **Behaviour on each screen may change later.** When it does, update this file first.
 Tier tags (T1 / T2 / T3) match doc 01. Untagged = needed for the 8 Dec bar or already exists.

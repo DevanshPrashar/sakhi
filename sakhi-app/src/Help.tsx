@@ -1,5 +1,5 @@
 // Help that works anywhere in India: a ready message to her trusted person (WhatsApp or SMS, sent from her own phone,
-// so she sees every word first) and her nearest government hospital in the phone's maps. Used by Talk (a danger
+// so she sees every word first) and her nearest hospital in the phone's maps. Used by Talk (a danger
 // sign, a high mood score) and Madad (SOS). The words of the message come from the server (safety.TELL).
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { HOSPITAL_MAPS, smsUrl, whatsappUrl, type Tell } from './api';
@@ -7,8 +7,8 @@ import { c, f } from './theme';
 import { Icon, PressScale, useLang } from './ui';
 
 const T = {
-  en: { tell: (who: string) => `Tell ${who}`, sms: 'SMS', hospital: 'Nearest government hospital' },
-  hi: { tell: (who: string) => `${who} को बताओ`, sms: 'SMS', hospital: 'सबसे पास का सरकारी अस्पताल' },
+  en: { tell: (who: string) => `Tell ${who}`, sms: 'SMS', hospital: 'Nearest hospital' },
+  hi: { tell: (who: string) => `${who} को बताओ`, sms: 'SMS', hospital: 'सबसे पास का अस्पताल' },
 };
 
 // `onDark`: on the red danger card, white outlines instead of teal.

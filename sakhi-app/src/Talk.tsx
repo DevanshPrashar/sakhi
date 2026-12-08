@@ -288,6 +288,7 @@ export default function Talk() {
   };
 
   const lastSakhi = [...msgs].reverse().find((m) => m.who === 'sakhi') as Extract<Msg, { who: 'sakhi' }> | undefined;
+  const dangerShown = lastSakhi?.kind === 'danger' && mode !== 'listening' && mode !== 'thinking';
   const lastMaa = [...msgs].reverse().find((m) => m.who === 'maa' || m.who === 'note');
   // A mood question is on screen: she can stop the check ("baad mein"); nothing is scored, Sakhi asks another day.
   const inMood = lastSakhi?.kind === 'mood' && mode !== 'thinking';
@@ -332,8 +333,11 @@ export default function Talk() {
       {view === 'orb' ? (
         // ---- Voice view: the orb, a caption, and one button ----
         <View style={s.voice}>
-          <View style={s.orbArea}>
-            <Orb level={level} mode={mode} reduced={reduced} onPress={mic} label={t.hint[mode]} />
+          {/* A danger reply is read whole: the orb steps back (60%) to give its words and buttons the room */}
+          <View style={[s.orbArea, dangerShown && s.orbAreaDanger]}>
+            <Animated.View style={[mo.orbFit, dangerShown && mo.orbFitDanger]}>
+              <Orb level={level} mode={mode} reduced={reduced} onPress={mic} label={t.hint[mode]} />
+            </Animated.View>
           </View>
 
           <View style={s.caption} accessibilityLiveRegion="polite">
@@ -346,7 +350,8 @@ export default function Talk() {
               </>
             ) : lastSakhi ? (
               <Animated.View key={lastSakhi.id} style={[s.captionInner, mo.arrive]}>
-                <Text style={[s.captionMain, lastSakhi.kind === 'danger' && { color: c.redInk }]} numberOfLines={5}>
+                <Text style={[s.captionMain, lastSakhi.kind === 'danger' && s.captionDanger]}
+                  numberOfLines={lastSakhi.kind === 'danger' ? undefined : 5}>
                   {lastSakhi.text}
                 </Text>
                 {lastSakhi.kind === 'danger' && (
@@ -517,9 +522,11 @@ const s = StyleSheet.create({
   // Voice view
   voice: { flex: 1, alignItems: 'center', paddingHorizontal: 24 },
   orbArea: { flex: 1, minHeight: 300, alignItems: 'center', justifyContent: 'center' },
+  orbAreaDanger: { flexGrow: 0, flexShrink: 0, minHeight: 168, height: 168 },
   caption: { minHeight: 132, width: '100%', alignItems: 'center', justifyContent: 'flex-start', gap: 6 },
   captionInner: { alignItems: 'center', gap: 12, width: '100%' },
   captionMain: { fontFamily: f.medium, fontSize: 20, lineHeight: 29, color: c.ink, textAlign: 'center' },
+  captionDanger: { color: c.redInk, fontSize: 18, lineHeight: 26 },
   captionSmall: { fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.muted, textAlign: 'center' },
   voiceDock: { alignItems: 'center', gap: 8, paddingTop: 8, paddingBottom: 12 },
   mic: {
@@ -590,6 +597,12 @@ const s = StyleSheet.create({
 });
 
 const mo = css.create({
+  // The orb steps back for a danger reply: 280 -> 168 px of room, 200 ms.
+  orbFit: {
+    transform: [{ scale: 1 }], marginVertical: 0,
+    transitionProperty: ['transform', 'marginVertical'], transitionDuration: '200ms', transitionTimingFunction: CSS_EASE_OUT,
+  },
+  orbFitDanger: { transform: [{ scale: 0.6 }], marginVertical: -56 },
   // A new message (or a new caption) rises 10 px and fades in, 220 ms.
   arrive: {
     animationName: { from: { opacity: 0, transform: [{ translateY: 10 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },

@@ -7,6 +7,7 @@ missing, and main.py turns that into "key not set" on screen.
 import json
 import os
 import re
+import time
 
 import httpx
 
@@ -34,6 +35,23 @@ def _headers():
     return {"Authorization": f"Bearer {key}"}
 
 
+def _post(url, **kw):
+    """POST to Groq. On its rate limit (429) or a passing server error (5xx), wait a moment and try again, twice at
+    most and never more than 8 s a wait: she is waiting for Sakhi, so after that the error goes up as before."""
+    for attempt in range(3):
+        r = httpx.post(url, headers=_headers(), timeout=60, **kw)
+        if r.status_code != 429 and r.status_code < 500 or attempt == 2:
+            break
+        try:
+            wait = float(r.headers.get("retry-after") or 2)
+        except ValueError:
+            wait = 2
+        print(f"[groq] {r.status_code}, trying again in {min(wait, 8):.0f}s", flush=True)
+        time.sleep(min(wait, 8))
+    r.raise_for_status()
+    return r
+
+
 def transcribe(audio, filename="speech.webm"):
     """(her words, "hi" or "en"): the language detected from her speech. Hindi that Whisper writes in Urdu script
     is asked again as Hindi, so the danger patterns (Devanagari and Latin) can read it."""
@@ -41,10 +59,7 @@ def transcribe(audio, filename="speech.webm"):
         data = {"model": STT_MODEL, "prompt": HINT, "response_format": "verbose_json", "temperature": "0"}
         if language:
             data["language"] = language
-        r = httpx.post(f"{GROQ}/audio/transcriptions", headers=_headers(), timeout=60,
-                       files={"file": (filename, audio)}, data=data)
-        r.raise_for_status()
-        return r.json()
+        return _post(f"{GROQ}/audio/transcriptions", files={"file": (filename, audio)}, data=data).json()
 
     got = ask()
     heard = (got.get("language") or "").lower()
@@ -56,9 +71,8 @@ def transcribe(audio, filename="speech.webm"):
 
 def ask_json(system, user):
     """One JSON object back, temperature 0."""
-    r = httpx.post(f"{GROQ}/chat/completions", headers=_headers(), timeout=60, json={
+    r = _post(f"{GROQ}/chat/completions", json={
         "model": LLM_MODEL, "temperature": 0, "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
     })
-    r.raise_for_status()
     return json.loads(r.json()["choices"][0]["message"]["content"])

@@ -97,7 +97,7 @@
   },
   {
     "id": "crying_nazar",
-    "myth": "Baar baar rona aana, udaasi, kamzori ya nazar hai",
+    "myth": "Maa ko khud baar baar rona aana, udaasi, kamzori ya nazar hai",
     "say": "Feeling low and crying in the first two weeks after delivery is very common; it is not weakness or nazar. If it lasts more than two weeks or feels very heavy, it is an illness that can be treated, and you can talk to Tele-MANAS 14416 for free.",
     "say_hi": "डिलीवरी के बाद पहले दो हफ़्ते मन भारी होना और रोना आना बहुत आम है, ये कमज़ोरी या नज़र नहीं है। अगर दो हफ़्ते से ज़्यादा रहे या बहुत भारी लगे, तो ये इलाज वाली बीमारी है, और आप टेली-मानस 14416 पे मुफ़्त बात कर सकती हो।",
     "source": "MoHFW: Tele-MANAS",
@@ -106,8 +106,8 @@
   {
     "id": "food",
     "myth": "Kya khaun? Khoon aur taakat ke liye kya khana chahiye",
-    "say": "To build your blood, eat ragi, roasted chana with jaggery, greens like spinach or mustard leaves, and dal every day. Have lemon or amla with it so the iron is absorbed well, and don't drink tea with your meals.",
-    "say_hi": "ख़ून बढ़ाने के लिए रागी, भुना चना और गुड़, पालक या सरसों जैसे हरे पत्ते, और दाल रोज़ खाओ। साथ में नींबू या आँवला लो ताकि आयरन अच्छे से लगे, और खाने के साथ चाय मत पियो।",
+    "say": "To build your blood, eat ragi, roasted chana, greens like spinach or mustard leaves, and dal every day. Have lemon or amla with it so the iron is absorbed well, and don't drink tea with your meals.",
+    "say_hi": "ख़ून बढ़ाने के लिए रागी, भुना चना, पालक या सरसों जैसे हरे पत्ते, और दाल रोज़ खाओ। साथ में नींबू या आँवला लो ताकि आयरन अच्छे से लगे, और खाने के साथ चाय मत पियो।",
     "source": "ICMR-NIN: Dietary Guidelines for Indians; MoHFW: Anemia Mukt Bharat",
     "url": "https://www.nin.res.in"
   }

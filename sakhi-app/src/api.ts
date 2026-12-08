@@ -88,8 +88,8 @@ export type Tell = { phone: string; who: string; text: string };
 export const whatsappUrl = (t: Tell) => `https://wa.me/${t.phone.replace('+', '')}?text=${encodeURIComponent(t.text)}`;
 // iPhone's Messages takes "&body=", Android's "?body=".
 export const smsUrl = (t: Tell) => `sms:${t.phone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(t.text)}`;
-// Her nearest government hospital, anywhere in India: the phone's maps search from where she is (nothing about her).
-export const HOSPITAL_MAPS = 'https://www.google.com/maps/search/?api=1&query=government+hospital+near+me';
+// Her nearest hospital (any kind: government or private), anywhere in India: the phone's maps search from where she is (nothing about her).
+export const HOSPITAL_MAPS = 'https://www.google.com/maps/search/?api=1&query=hospital+near+me';
 
 export async function saveFirstRun(a: FirstRun, lang: Lang) {
   const l = login_;

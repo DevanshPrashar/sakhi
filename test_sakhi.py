@@ -57,7 +57,7 @@ s = main.session("t")
 s.update(mood=3, scores=[0, 1, 0])
 r = main.handle("t", "mujhe lagta hai mar jaun")
 assert r["kind"] == "danger" and r["call"][0][0] == "14416" and s["mood"] is None
-assert db.all_alerts()[0]["reason"] == "Thoughts of self-harm" and db.all_alerts()[0]["by"] == "code"
+assert db.all_alerts()[0]["reason"] == "Thoughts of harm (mind)" and db.all_alerts()[0]["by"] == "code"
 # ...and the next visit follows it up.
 hello = main.opener("t")["say"]
 assert "feeling very low" in hello and "mar jaun" not in hello   # never read self-harm words back
@@ -122,7 +122,7 @@ assert main.handle("h", "Papita kha sakti hoon?")["say"] == main.BY_ID["papaya"]
 main.use_lang("h", "hi")
 r = main.handle("h", "मुझे लगता है मर जाऊँ")
 assert r["kind"] == "danger" and DEV.search(r["say"]) and r["call"][0][0] == "14416"
-assert db.all_alerts()[0]["reason"] == "Thoughts of self-harm"      # the ASHA's alert stays in English
+assert db.all_alerts()[0]["reason"] == "Thoughts of harm (mind)"      # the ASHA's alert stays in English
 assert main.mood.result(15, True)[1] == main.mood.result(15)[1] and DEV.search(main.mood.result(15, True)[0])
 
 # Outside her and her baby's health, Sakhi declines with a fixed line; no model writes the answer.
@@ -409,6 +409,81 @@ r = main.handle("bz", "baby ko baar baar ulti ho rahi hai, hara rang ki")
 assert r["kind"] == "danger" and r["say"].startswith("This could be a danger sign in your baby"), r["say"]
 assert main.handle("mz", "mujhe chakkar aa rahe hain aur haath sunn ho gaye")["say"].startswith("This could be a danger sign.")
 assert db.recent_alert("bz")["kind"] == "baby" and db.recent_alert("mz")["kind"] == "mother"
+main.brain.ask_json = lambda system, user: {"danger": True, "danger_for": "mind", "intent": "other"}
+r = main.handle("mz2", "kuch bhi achha nahi lagta, sab khatam sa lagta hai")             # the model says it is her mind
+assert r["call"][0][0] == "14416" and not r["hospital"] and db.recent_alert("mz2")["kind"] == "mind"
+for k in ("bz", "mz", "mz2"):
+    main.forget(k)
+
+# The danger-sign test plan: every one is caught in code (no model), with the right help for whose sign it is.
+main.brain.ask_json = lambda system, user: (_ for _ in ()).throw(AssertionError("a danger sign reached the model"))
+PLAN = {
+    "I've soaked two pads in the last hour and I feel dizzy": ["mother"],
+    "Pad har ghante mein bhar raha hai aur chakkar aa rahe hain": ["mother"],
+    "पैड हर घंटे में भर रहा है और चक्कर आ रहे हैं": ["mother"],
+    "My C-section wound is oozing yellow fluid and the skin around it is red and hot": ["mother"],
+    "I have a pounding headache and flashing lights in my vision": ["mother"],
+    "One calf is swollen, red and painful": ["mother"],
+    "My chest feels heavy and I can't breathe properly": ["mother"],
+    "I've had a fever of 101 since last night": ["mother"],
+    "I just fainted in the bathroom": ["mother"],
+    "My 10-day-old hasn't fed in six hours and is very sleepy": ["baby"],
+    "My 3-week-old has a temperature of 100.8": ["baby"],
+    "Baby's lips look bluish when he feeds": ["baby"],
+    "Baby's skin is yellow all the way down to his legs": ["baby"],
+    "She's grunting and breathing really fast": ["baby"],
+    "I keep having thoughts of hurting myself": ["mind"],
+    "I sometimes picture dropping the baby down the stairs": ["mind"],
+    "I don't have any fever": [],                       # what she does NOT have is set aside
+    "No bleeding, just spotting": [],
+    "I have fever, bleeding, and the baby won't feed": ["baby", "mother"],
+}
+for said, want in PLAN.items():
+    assert safety.kinds(said) == want, (said, safety.kinds(said))
+for said in ("How often should I feed my baby?", "My baby's poop is yellow, is that ok?", "baby ki potty peeli hai",
+             "Mere bacche ko kitni der doodh pilaun?", "Kya khaun?"):
+    assert safety.kinds(said) == [], said
+# "No" in front of a symptom sets it aside; a "nahi" that is itself the danger never does.
+for said in ("Don't have any fever, no bleeding, just spotting.", "bukhaar nahi hai", "बुखार नहीं है",
+             "mujhe koi dard nahi hai", "There is no fever and no pain", "I'm not bleeding", "no heavy bleeding"):
+    assert safety.kinds(said) == [], said
+for said in ("khoon ruk nahi raha", "khoon nahin ruk raha", "bukhaar nahi utar raha", "बुखार नहीं उतर रहा",
+             "saans nahi le pa rahi", "the bleeding won't stop", "No fever but heavy bleeding",
+             "I don't have fever but I fainted"):
+    assert safety.kinds(said) == ["mother"], said
+for said in ("baby ko bukhaar nahi hai par doodh nahi pee raha", "baby is not breathing", "My baby won't wake up"):
+    assert safety.kinds(said) == ["baby"], said
+# Blood in the words India uses for it; blood that is about anaemia, a test or BP is not bleeding.
+for said in ("bahut khoon aa raha hai", "bohot khun ja raha hai", "rakt bahut beh raha hai", "raktasrav ho raha hai",
+             "रक्तस्राव बहुत है", "बहुत रक्त आ रहा है", "मुझे बहुत ख़ून आ रहा है", "lahu bahut aa raha",
+             "khoon ke bade thakke aa rahe hain", "so much blood is coming", "bloody discharge that keeps coming",
+             "অনেক রক্ত পড়ছে", "ரத்தப்போக்கு அதிகமாக உள்ளது", "లోపల చాలా రక్తస్రావం"):
+    assert safety.kinds(said) == ["mother"], said
+for said in ("mera khoon bahut kam hai, kya khaun?", "khoon badhane ke liye kya khaun", "my blood test report came",
+             "blood group kya hona chahiye", "रक्तचाप बहुत है", "low blood, what to eat", "khoon ki kami hai"):
+    assert safety.kinds(said) == [], said
+assert safety.kinds("pair mein soojan aur dard hai") == ["mother"]          # a sign in two words, split by "aur"
+assert safety.kinds("mere bacche ko bukhaar hai aur doodh nahi pee raha") == ["baby"]   # her baby's fever: not hers
+first_run(sid="tel:+919811111111", person_relation="husband", person_name="Ravi", person_phone="+919812345678")
+for said in ("I keep having thoughts of hurting myself", "I sometimes picture dropping the baby down the stairs"):
+    r = main.handle("tel:+919811111111", said)
+    assert r["call"][0] == ["14416", "Tele-MANAS 14416"] and r["say"].startswith("You told me this"), r["say"]
+    assert r["tell"]["text"] == safety.TELL["mind"][0].format(name="Priya")      # her words never in the message
+    assert not any(w in r["say"] + r["tell"]["text"] for w in ("hurting", "dropping", "stairs"))
+    assert db.recent_alert("tel:+919811111111")["kind"] == "mind"
+r = main.handle("tel:+919811111111", "My 3-week-old has a temperature of 100.8")
+assert r["say"].startswith("This could be a danger sign in your baby") and r["hospital"]
+r = main.handle("tel:+919811111111", "I have fever, bleeding, and the baby won't feed")       # one reply, nothing dropped
+assert r["say"].startswith("You and your baby could both") and r["hospital"] and r["say"].count("108") == 1
+assert r["tell"]["text"] == safety.TELL["both"][0].format(name="Priya")
+assert {a["kind"] for a in db.alerts_for("tel:+919811111111")[-2:]} == {"mother", "baby"}
+r = main.handle("tel:+919811111111", "I want to die and I am bleeding a lot")                # her mind and her body
+assert r["say"].startswith("You told me this") and "108" in r["say"] and "14416" in r["say"] and r["hospital"]
+assert [c[0] for c in r["call"]] == ["108", "14416"]
+assert "die" not in r["tell"]["text"]
+main.session("tel:+919811111111")["lang"] = "hi"
+assert main.handle("tel:+919811111111", "मुझे बुखार है और बच्चा दूध नहीं पी रहा")["say"].startswith("आपमें और बच्चे में")
+main.forget("tel:+919811111111")
 
 # Hindi or English, never Hinglish: Sakhi answers in the language she SPOKE, whatever the app's setting.
 class _Audio:   # what FastAPI's UploadFile gives turn()
@@ -433,8 +508,8 @@ asked = []
 
 
 class _Reply:
-    def __init__(self, j):
-        self.j = j
+    def __init__(self, j, status_code=200):
+        self.j, self.status_code, self.headers = j, status_code, {"retry-after": "0"}
 
     def raise_for_status(self):
         pass
@@ -455,6 +530,11 @@ _post, os.environ["GROQ_API_KEY"] = main.brain.httpx.post, "test"
 main.brain.httpx.post = _whisper
 assert main.brain.transcribe(b"", "urdu.webm") == ("मुझे बुखार है", "hi") and asked == [None, "hi"]
 assert main.brain.transcribe(b"", "english.webm") == ("My baby is not feeding", "en")
+# Groq's rate limit (429): Sakhi waits and tries again instead of failing her turn.
+_tries = []
+main.brain.httpx.post = lambda url, **kw: _tries.append(url) or (
+    _Reply({}, 429) if len(_tries) == 1 else _Reply({"language": "english", "text": "hello"}))
+assert main.brain.transcribe(b"", "x.webm") == ("hello", "en") and len(_tries) == 2
 main.brain.httpx.post, os.environ["GROQ_API_KEY"] = _post, ""
 
 # "Baad mein": she can stop the mood check halfway, or say not now to the offer. Nothing is scored, it stays due.
@@ -567,6 +647,85 @@ assert any("heavy bleeding" in n["en"] for n in bled["notes"])
 for k in ("tel:+919822222222", "tel:+919833333334"):
     main.forget(k)
 
+# The nutrition context layer: every fact read from a named source, with its quote and page; no number in what
+# Sakhi says; chosen in code for her question and her profile.
+import re as _re  # noqa: E402
+
+from app import knowledge  # noqa: E402
+
+for f in knowledge.FACTS:
+    assert f["sources"] and all(s["id"] in knowledge.SOURCES and len(s["quote"]) > 20 and s["where"]
+                                for s in f["sources"]), f["id"]
+    assert set(f["topics"]) <= set(knowledge.TOPIC_WORDS), f["id"]
+    assert not _re.search(r"\d", f["fact"].replace("B12", "")), f"{f['id']}: a number in the spoken fact"
+    assert set(f["ask"]) <= set(knowledge.ASK), f["id"]
+assert all(s["url"].startswith("https://") for s in knowledge.SOURCES.values())
+assert all(_re.search(r"[\u0900-\u097f]", a["hi"]) for a in knowledge.ASK.values())     # every question in Hindi too
+v = knowledge.view({"feeding": "breast_only", "problems": ["low_blood"], "habits": {"diet": "veg"}}, {"day": 45})
+pick = lambda q, who=v: [f["id"] for f in knowledge.facts_for(who, q)]  # noqa: E731
+assert pick("Can I have coffee? I need to function.")[0] == "caffeine_moderate"
+assert set(pick("Can I have a glass of wine at a wedding?")) == {"no_alcohol_tobacco_india", "alcohol_if_she_drinks"}
+sup = pick("Can I take biotin, collagen or protein powder?")
+assert sup[0] == "no_protein_powder" and "medicines_only_from_doctor" in sup
+assert pick("kya khaun?")[:2] == ["more_food_while_feeding", "daily_food_groups"]      # the broad facts lead
+assert pick("Will methi laddoo increase my milk?")[0] == "milk_supply_feed_often"     # milk first, then methi
+assert "no_food_taboos" in pick("Do I have to avoid curd and cold drinks?")
+assert "home_food_is_enough" in pick("I mostly order in. What should I be eating?")
+assert pick("How do I pick a nanny?") == [] and pick("What's the cricket score?") == []
+nonveg = knowledge.view({"habits": {"diet": "nonveg"}})
+assert "b12_vegetarian" not in pick("do I need b12?", nonveg) and "b12_vegetarian" in pick("do I need b12?")
+assert "fish_low_mercury" in pick("can I eat fish?") and "fish_low_mercury" in pick("can I eat fish?", nonveg)  # she asked
+assert "iron_from_eggs_meat" not in pick("what should I eat for protein?")       # she didn't: her diet decides
+assert [a["id"] for a in knowledge.to_ask(knowledge.view({}), knowledge.facts_for(knowledge.view({}), "kya khaun?"))] \
+    == ["feeding", "baby_age", "diet"]                                     # what to ask her first, when unknown
+seen = {}
+main.brain.ask_json = lambda system, user: seen.update(system=system) or (
+    {"in_scope": True, "say": "Choose dal, roti and sabzi. Keep fried food rare."} if "in_scope" in system
+    else {"danger": False, "intent": "other"})
+first_run(sid="tel:+919877777777", feeding="breast_only")
+r = main.handle("tel:+919877777777", "I mostly order in. What should I be eating?")
+assert "verified" in seen["system"] and "Costly or trending" in seen["system"], seen["system"][-400:]
+assert r["source"]["name"].endswith("please confirm with your doctor") and "MoHFW" in r["source"]["name"]
+assert r["source"]["url"].startswith("https://")
+r = main.handle("tel:+919877777777", "My hair is falling out in clumps, is that normal?")   # not food: no facts
+assert "verified" not in seen["system"] and r["source"]["name"] == "General guidance, please confirm with your doctor"
+# The router calls a food question off-topic: the facts know it is about her food, so it is still answered.
+main.brain.ask_json = lambda system, user: (
+    {"in_scope": True, "say": "Jaggery counts as sugar too. Keep it small."} if "in_scope" in system
+    else {"danger": False, "intent": "off_topic"})
+r = main.handle("tel:+919877777777", "Is jaggery healthier than sugar?")
+assert r["kind"] == "general" and "ICMR-NIN" in r["source"]["name"], r
+r = main.handle("tel:+919877777777", "Who will win the cricket match?")      # no facts: off-topic stays off-topic
+assert r["kind"] == "off_topic"
+main.forget("tel:+919877777777")
+
+# Passive thoughts of death are caught in code at any moment, the mood check included (no model needed).
+main.brain.ask_json = lambda system, user: (_ for _ in ()).throw(AssertionError("no model call expected"))
+first_run(sid="tel:+919866666666", lang="en")
+main.start_mood(main.session("tel:+919866666666"))
+r = main.handle("tel:+919866666666", "Sometimes I think everyone would be better off without me.")
+assert r["kind"] == "danger" and r["call"][0][0] == "14416", r
+assert main.session("tel:+919866666666")["mood"] is None  # the check stops: help first, not the next question
+main.forget("tel:+919866666666")
+# A high mood score: Tele-MANAS as a button, not only in words.
+_scores = iter([3] * 9 + [0])
+main.brain.ask_json = lambda system, user: {"score": next(_scores)}
+first_run(sid="tel:+919866666667", lang="en")
+s = main.session("tel:+919866666667")
+main.start_mood(s)
+for _ in range(10):
+    r = main.handle("tel:+919866666667", "yes")
+assert r["kind"] == "mood" and r["score"] == 27 and r["call"] == [["14416", "Tele-MANAS 14416"]], r
+main.forget("tel:+919866666667")
+# Who Sakhi is: no ASHA promised (no directory exists for India); help is 108, a hospital and her own person.
+assert "ASHA" not in main.ABOUT and "आशा" not in main.ABOUT_HI and "108" in main.ABOUT
+# Not danger: cracked nipples that bleed; and बुख़ार with the nukta is still fever.
+assert safety.kinds("My nipples are cracked and bleeding") == []
+assert safety.kinds("मुझे बुख़ार है") == ["mother"] and safety.kinds("मुझे बुख़ार है") == ["mother"]
+
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check})
+import test_nutrition  # noqa: E402  (the nutrition test set: the right verified facts for each question)
+
+assert test_nutrition.offline()
 print("all checks pass")

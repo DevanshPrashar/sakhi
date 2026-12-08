@@ -24,7 +24,7 @@ Sakhi, finale build. Local only, never commit.
 | What Sakhi says when the call opens | `opener(sid)` in `app/main.py` |
 | Conversation state (mood step, language) | `session(sid)` in `app/main.py` |
 | Speech to text / JSON from the model | `brain.transcribe`, `brain.ask_json` in `app/brain.py` |
-| Danger signs | `safety.check` in `app/safety.py` (runs inside `respond`) |
+| Danger signs | `safety.kinds` in `app/safety.py`: every sign in her words, each part read as hers or the baby's (runs inside `respond`) |
 | Voice + disk cache | `voice.prepare`, `voice.stream`, `voice.cached` in `app/voice.py` |
 | Memory and alerts | `db.*` in `app/db.py` |
 

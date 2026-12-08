@@ -7,7 +7,7 @@ Sakhi, finale build. Written 5 Dec 2026. **Local only: never commit** (`plan/` i
 > - **No ASHA dependency.** There is no ASHA or centre number per locality for India. In its place:
 >   - her **trusted person**, chosen in the first run (husband, mother, mother-in-law, sister, friend, doctor, or an ASHA if one visits). A danger sign, a high mood score or SOS gets a message ready for them, which she sends herself on WhatsApp or SMS.
 >   - **national helplines:** 108, 102, 112, Tele-MANAS 14416, women's helpline 181;
->   - **the nearest government hospital** through a Maps search, which works anywhere.
+>   - **the nearest hospital** (any kind) through a Maps search, which works anywhere.
 >   The ASHA dashboard and ASHA app leave the pitch.
 > - **What makes Sakhi different:** voice-first in Hindi or English; danger signs caught in code; postpartum depression handled with the mood check, Tele-MANAS and her person; sourced answers instead of myths and Google worry.
 > - **8 Dec checkpoint, new bars.**
