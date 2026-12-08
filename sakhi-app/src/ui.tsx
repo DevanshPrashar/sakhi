@@ -2,7 +2,7 @@
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
@@ -11,7 +11,7 @@ import Animated, {
   css, cubicBezier, Easing, makeMutable, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue,
   withDelay, withSpring, withTiming, type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { c, f } from './theme';
 
@@ -40,10 +40,24 @@ export const useLang = langStore.useValue;
 
 // ---- Today's counts: Ghar and Baby show the same feeds and wet nappies ----
 // ponytail: in memory until POST /api/log (plan/05, T2) keeps them on the server.
-export type Today = { feeds: number; nappies: number };
-const todayStore = store<Today>({ feeds: 0, nappies: 0 });
-export const addToday = (k: keyof Today) => todayStore.set({ ...todayStore.get(), [k]: todayStore.get()[k] + 1 });
+export type Today = { feeds: number; nappies: number; lastFeed: number | null };
+const todayStore = store<Today>({ feeds: 0, nappies: 0, lastFeed: null });
+export const addToday = (k: 'feeds' | 'nappies') => {
+  const now = todayStore.get();
+  todayStore.set({ ...now, [k]: now[k] + 1, ...(k === 'feeds' ? { lastFeed: Date.now() } : {}) });
+};
 export const useToday = todayStore.useValue;
+
+// Which choice she ate, per meal time, today: the plan on Ghar and a meal's own page share it.
+// ponytail: on this phone for today only, until a meals log (plan/05 `logs`) keeps them.
+const eatenStore = store<Record<string, string>>({});
+export const useEaten = eatenStore.useValue;
+export const setEaten = (slot: string, meal: string | null) => {
+  const next = { ...eatenStore.get() };
+  if (meal) next[slot] = meal;
+  else delete next[slot];
+  eatenStore.set(next);
+};
 
 // Numbers a call button may dial directly (the server's danger replies name them).
 export const TEL = new Set(['108', '102', '112', '14416', '181']);
@@ -141,13 +155,11 @@ const glass = StyleSheet.create({
   },
 });
 
-// The floating tab bar covers the bottom of each tab: its scroll content ends this far up, so nothing hides under it.
-export const TAB_BAR_H = 64;
+// The docked tab bar (68 high, plus the safe area) covers the bottom of each tab, and the Sakhi mic rises 14 above
+// it: scroll content ends this far up, so nothing hides under them (the spec's 104 px).
+export const TAB_BAR_H = 68;
 export function useTabSpace() {
-  const bottom = useSafeAreaInsets().bottom;
-  // Web: the floating bar. iPhone: the native bar floats over the content (its Sakhi button sits beside it). Android:
-  // the native bar sits below the content, so only the floating orb needs room.
-  return Platform.OS === 'web' ? bottom + 12 + TAB_BAR_H + 16 : Platform.OS === 'ios' ? bottom + 56 + 24 : 90;
+  return useSafeAreaInsets().bottom + TAB_BAR_H + 36;
 }
 
 // The tab bar steps aside while she reads: scrolling down slides it away, scrolling up (or reaching the top) brings
@@ -240,7 +252,7 @@ export function Tick({ on, color = c.teal, size = 14 }: { on: boolean; color?: s
 
 const press = css.create({
   tick: {
-    width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: c.pink3, alignItems: 'center', justifyContent: 'center',
+    width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: c.rose, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'transparent',
     transitionProperty: ['backgroundColor', 'borderColor'], transitionDuration: '180ms', transitionTimingFunction: CSS_EASE_OUT,
   },
@@ -289,7 +301,8 @@ export function HeroGradient({ glow = true, round }: { glow?: boolean; round?: b
   );
 }
 
-// White status-bar text while a screen with the rose hero is open; dark again when she leaves it.
+// White status-bar text while a screen with a dark gradient is open (Login, the first run); dark again after.
+// Tab screens use the plain cream header (Hero) and keep the dark status bar.
 export function useLightStatusBar() {
   useFocusEffect(
     useCallback(() => {
@@ -299,15 +312,14 @@ export function useLightStatusBar() {
   );
 }
 
-// ---- A tab's rose hero: the gradient up under the status bar, a big white title, one line under it, and
-// whatever the screen puts below (a search box). `overlap`: room at the bottom for the next card to float over. ----
-export function Hero({ title, sub, right, children, overlap = true }: {
+// ---- A tab's header (Direction D): plain cream, no banner. Title 24 bold, one line under it, `right` (buttons),
+// and whatever the screen puts below (a search box). ----
+export function Hero({ title, sub, right = <HeaderActions />, children }: {
   title: string; sub?: string; right?: ReactNode; children?: ReactNode; overlap?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[hero.top, { paddingTop: insets.top + 18, paddingBottom: overlap ? 64 : 18 }]}>
-      <HeroGradient />
+    <View style={[hero.top, { paddingTop: insets.top + 12 }]}>
       <Rise i={0} style={hero.head}>
         <View style={hero.fill}>
           <Text style={hero.title} accessibilityRole="header">{title}</Text>
@@ -319,20 +331,56 @@ export function Hero({ title, sub, right, children, overlap = true }: {
     </View>
   );
 }
+// The language switch: one pill, हिं | EN, the language in use on white. A tap anywhere on it switches.
+export function LangPill() {
+  const hi = useLang() === 'hi';
+  return (
+    <PressScale onPress={() => setLang(hi ? 'en' : 'hi')} label={hi ? 'See in English' : 'हिंदी में देखो'} style={hero.lang}>
+      <View style={[hero.seg, hi && hero.segOn]}>
+        <Text style={[hero.langText, hi && hero.langOn]}>हिं</Text>
+      </View>
+      <View style={[hero.seg, !hi && hero.segOn]}>
+        <Text style={[hero.langText, !hi && hero.langOn]}>EN</Text>
+      </View>
+    </PressScale>
+  );
+}
+
+// The header's right side on every tab (Direction D): the language pill and a compact SOS (Madad).
+export function HeaderActions() {
+  const hi = useLang() === 'hi';
+  return (
+    <View style={hero.actions}>
+      <LangPill />
+      <PressScale onPress={() => router.push('/madad')} label={hi ? 'मदद, इमरजेंसी' : 'Help, emergency'} style={hero.sos}>
+        <Text style={hero.sosText}>SOS</Text>
+      </PressScale>
+    </View>
+  );
+}
+
 const hero = StyleSheet.create({
-  top: {
-    paddingHorizontal: 20, gap: 14, overflow: 'hidden', zIndex: 0,
-    borderBottomLeftRadius: 32, borderBottomRightRadius: 32,
-  },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  top: { paddingHorizontal: 16, paddingBottom: 12, gap: 12, backgroundColor: c.bg },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   fill: { flex: 1 },
-  title: { fontFamily: f.bold, fontSize: 30, lineHeight: 38, color: '#FFFFFF', letterSpacing: -0.3 },
-  sub: { fontFamily: f.medium, fontSize: 16, color: c.onHero, marginTop: 2 },
+  title: { fontFamily: f.bold, fontSize: 24, lineHeight: 30, color: c.ink, letterSpacing: -0.48 },
+  sub: { fontFamily: f.medium, fontSize: 13, lineHeight: 18, color: c.muted, marginTop: 2 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lang: {
+    height: 36, padding: 3, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: c.sand,
+    flexDirection: 'row', alignItems: 'center',
+  },
+  seg: { minWidth: 34, height: 28, borderRadius: 14, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: c.card, borderWidth: 1, borderColor: c.border },
+  langText: { fontFamily: f.semi, fontSize: 13, color: c.muted },
+  langOn: { color: c.ink, fontFamily: f.bold },
+  sos: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' },
+  sosText: { fontFamily: f.bold, fontSize: 12, color: '#FFFFFF', letterSpacing: 0.4 },
 });
 
 // ---- How she feels: five drawn faces, very low (1) to very good (5). Colour and mouth both change, so the face reads
 // without colour too. Drawn in SVG like the icons: no emoji (plan/04). ----
-const FACE_TINT = ['#D9C2CF', '#EFC3D3', '#F6D7E2', '#F3A9C6', c.rose];
+const FACE_TINT = [c.switchOff, c.pink2, c.sand, c.pink3, c.rose];
 const FACE_INK = [c.muted, c.roseD, c.roseD, c.roseD, '#FFFFFF'];
 export function FaceIcon({ face, size }: { face: 1 | 2 | 3 | 4 | 5; size: number }) {
   const k = (face - 3) / 2; // -1 sad ... +1 happy: the mouth's curve
@@ -347,18 +395,12 @@ export function FaceIcon({ face, size }: { face: 1 | 2 | 3 | 4 | 5; size: number
   );
 }
 
-// ---- A soft illustrated icon for a tile: a blush disc, a warm blob behind, and the stroke icon on top ----
+// ---- An icon in a soft round container (Direction D: plain, no decoration): clay tint or sage tint ----
 export function TileArt({ name, size = 48, tone = 'rose' }: { name: IconName; size?: number; tone?: 'rose' | 'teal' }) {
-  const [bg, blob, ink] = tone === 'teal' ? [c.tealL, '#C4E6E0', c.tealInk] : [c.blush, c.pink2, c.rose];
+  const [bg, ink] = tone === 'teal' ? [c.tealL, c.tealInk] : [c.blush, c.roseD];
   return (
-    <View style={{ width: size, height: size }}>
-      <Svg width={size} height={size} viewBox="0 0 48 48" style={StyleSheet.absoluteFill} aria-hidden>
-        <Circle cx="24" cy="24" r="24" fill={bg} />
-        <Circle cx="33" cy="15" r="11" fill={blob} opacity={0.8} />
-      </Svg>
-      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-        <Icon name={name} size={size * 0.5} color={ink} />
-      </View>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={name} size={size * 0.5} color={ink} />
     </View>
   );
 }
@@ -369,7 +411,7 @@ export function TileArt({ name, size = 48, tone = 'rose' }: { name: IconName; si
 const PETALS = Array.from({ length: 16 }, (_, i) => ({
   angle: (i / 16) * Math.PI * 2 + (i % 2) * 0.2,
   dist: 70 + (i % 4) * 22,
-  color: [c.rose, c.pink3, c.pink2, '#F7C948'][i % 4],
+  color: [c.rose, c.pink3, c.gold, c.sage][i % 4],
   spin: (i % 2 ? 1 : -1) * (120 + i * 12),
 }));
 export function Celebrate({ play }: { play: number }) {
@@ -416,17 +458,40 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   chevron: 'm9 18 6-6-6-6',
+  swap: 'M4 8h15l-4-4M20 16H5l4 4',
+  bowl: 'M3 11h18a9 9 0 0 1-18 0zM9 7.5c0-1.5 1.5-1.5 1.5-3M13.5 7.5c0-1.5 1.5-1.5 1.5-3',
   back: 'M15 18l-6-6 6-6',
   shield: 'M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6zM8.5 12l2.5 2.5 4.5-5',
   bookmark: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z',
+  book: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM20 17v4H6.5A2.5 2.5 0 0 1 4 19.5',
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   baby: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0',
   calendar: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18',
   chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
   heart: 'M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z',
   pin: 'M12 22s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  volume: 'M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14',
+  volumeOff: 'M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6',
+  replay: 'M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5',
 };
 export type IconName = keyof typeof PATHS;
+
+// A soft round glow: the colour in the middle, fading to nothing at the edge (a blur without a blur filter). It fills
+// its parent: Login's opening, the welcome's halo, the wash behind Talk's orb.
+export function Glow({ color, opacity }: { color: string; opacity: number }) {
+  const id = `glow${color.replace(/[^a-zA-Z0-9]/g, '')}${Math.round(opacity * 100)}`;
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 100 100" aria-hidden>
+      <Defs>
+        <RadialGradient id={id} cx="50" cy="50" r="50" gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={color} stopOpacity={opacity} />
+          <Stop offset="1" stopColor={color} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx="50" cy="50" r="50" fill={`url(#${id})`} />
+    </Svg>
+  );
+}
 
 export function Icon({ name, size, color, fill }: { name: IconName; size: number; color: string; fill?: string }) {
   return (

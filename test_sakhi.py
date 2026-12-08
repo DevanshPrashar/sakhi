@@ -798,6 +798,133 @@ assert "ASHA" not in main.ABOUT and "आशा" not in main.ABOUT_HI and "108" i
 assert safety.kinds("My nipples are cracked and bleeding") == []
 assert safety.kinds("मुझे बुख़ार है") == ["mother"] and safety.kinds("मुझे बुख़ार है") == ["mother"]
 
+# Her own diet plan (8 Dec): Sakhi asks what is at home, keeps it in her profile, and makes Ghar's plan from it.
+assert main.MY_PLAN.search("can you personalize my diet to avoid those crashes")
+assert main.MY_PLAN.search("mera diet plan bana do") and main.MY_PLAN.search("मेरा खाने का प्लान बनाओ")
+assert not main.MY_PLAN.search("Is ragi good for me?")
+assert main.MY_PLAN.search("Not this, okay, forget it. Make a food planner for me.")
+main.brain.ask_json = lambda system, user: (_ for _ in ()).throw(AssertionError("no model call expected"))
+first_run(sid="tel:+919877777777", lang="en", problems=["low_blood"])
+r = main.handle("tel:+919877777777", "I feel crashes after feeding, low energy. Can you personalize my diet?")
+assert r["kind"] == "general" and "what food you have at home" in r["say"] and "eggs, or meat" in r["say"], r
+assert r["say"].startswith(main.meals.NOTES["always"]["en"]) and r["source"]["name"].startswith("ICMR-NIN")
+read = {}
+
+
+def kitchen_model(system, user):
+    read["system"] = system
+    return {"have": ["atta", "dal", "rice", "palak", "milk", "greens", "banana"], "diet": None, "staple": None,
+            "same": False, "everything": False, "answer": True}
+
+
+main.brain.ask_json = kitchen_model
+r = main.handle("tel:+919877777777", "ghar mein atta, dal, chawal, palak, doodh aur kele hain")
+assert "ragi: ragi (nachni" in read["system"] and r["kind"] == "general" and r.get("plan"), r
+h = db.profile("tel:+919877777777")["habits"]
+assert h["have"] == ["atta", "rice", "dal", "milk", "greens", "banana"] and h["diet"] == "veg" and h["staple"] == "both", h
+plan = main.food_plan("tel:+919877777777")
+assert [k["id"] for k in plan["kitchen"]] == h["have"] and plan["slots"][1]["home"], plan["slots"][1]
+meal = {o["id"]: o for slot in main.meals.SLOTS for o in slot["options"]}
+for slot in plan["slots"]:   # vegetarian (nothing else in her kitchen); from her kitchen where a slot says so
+    assert all(meal[o["id"]]["diet"] == "veg" for o in slot["options"]), slot
+    assert not slot["home"] or all(main.meals.can_make(meal[o["id"]], main.meals.stocked(h["have"])) for o in slot["options"])
+assert sum(slot["home"] for slot in plan["slots"]) >= 5, [(x["id"], x["home"]) for x in plan["slots"]]
+assert "Right now (" in r["say"] and "Home screen" in r["say"], r["say"]
+# "What should I eat right now?" asks for her kitchen too, until she has told it this week; "for constipation" doesn't.
+assert main.WHAT_EAT.search("What should I eat right now?") and main.WHAT_EAT.search("abhi kya khaun?")
+assert main.WHAT_EAT.search("मुझे क्या खाना चाहिए?") and not main.WHAT_EAT.search("Is ragi good for me?")
+first_run(sid="tel:+919877777778", lang="en")
+main.brain.ask_json = lambda system, user: (_ for _ in ()).throw(AssertionError("no model call expected"))
+assert "what food you have at home" in main.handle("tel:+919877777778", "What should I eat right now?")["say"]
+main.brain.ask_json = lambda system, user: {"intent": "other"} if "route" in system else {"in_scope": True, "say": "fibre"}
+assert main.handle("tel:+919877777778", "what should I eat for constipation?")["say"] == "fibre"
+main.forget("tel:+919877777778")
+# The router's "plan" a week after she told Sakhi her kitchen: asked again. Within the week: answered from it.
+assert "apple_pear" not in [o["id"] for x in plan["slots"] for o in x["options"]]   # her bananas are not apples
+main.brain.ask_json = lambda system, user: {"intent": "plan"} if "route" in system else {"in_scope": True, "say": "ok"}
+r = main.handle("tel:+919877777777", "What should I eat through the day?")
+assert r["say"] == "ok" and "kitchen" not in main.session("tel:+919877777777"), r
+db.set_profile("tel:+919877777777", db.profile("tel:+919877777777") | {"habits": h | {"have_on": "2026-01-01"}})
+main.brain.ask_json = lambda system, user: {"intent": "plan"}
+# Asked again: what she said last time, and no diet question (she has a diet now).
+r = main.handle("tel:+919877777777", "What should I eat through the day?")
+assert "Last time you had wheat flour (atta), rice, dal, milk, green leafy sabzi and bananas" in r["say"], r["say"]
+assert "eggs, or meat" not in r["say"]
+main.brain.ask_json = lambda system, user: {"have": [], "same": True, "answer": True}
+main.handle("tel:+919877777777", "haan wahi hai")
+assert db.profile("tel:+919877777777")["habits"]["have"] == h["have"]
+# Not an answer to "what is at home?": her words go the normal way; a danger sign is first, always.
+main.ask_kitchen("tel:+919877777777", main.session("tel:+919877777777"))
+assert main.handle("tel:+919877777777", "I have a high fever")["kind"] == "danger"
+assert "kitchen" not in main.session("tel:+919877777777")
+# The food plan's own form keeps her kitchen.
+main.set_habits(sid="tel:+919877777777", diet="egg", staple="roti")
+assert db.profile("tel:+919877777777")["habits"]["have"] == h["have"]
+# The planner's form: her kitchen ticked by hand. Known ids only, and only what her diet includes.
+plan = main.set_habits(sid="tel:+919877777777", diet="veg", staple="both", have="atta,egg,dal,bogus,meat,curd")
+assert db.profile("tel:+919877777777")["habits"]["have"] == ["atta", "dal", "curd"]
+assert [k["id"] for k in plan["kitchen"]] == ["atta", "dal", "curd"] and len(plan["pantry"]) == 7
+assert {x["id"] for g in plan["pantry"] for x in g["items"]} == set(main.meals.KITCHEN)
+assert main.set_habits(sid="tel:+919877777777", diet="veg", staple="both", have="")["kitchen"] == []   # none ticked: every food
+# Her own items: filed under a kitchen id by the model (once), the section's food if it can't say; the plan uses them.
+main.brain.ask_json = lambda system, user: {"items": [{"name": "Lauki", "as": "vegetables"}, {"name": "toor", "as": "dal"},
+                                                       {"name": "kaju", "as": "bogus"}]}
+plan = main.set_habits(sid="tel:+919877777777", diet="veg", staple="both", have="atta,rice",
+                       extra='[{"name":"Lauki","group":"veg"},{"name":"toor","group":"dals"},{"name":"kaju","group":"nuts"},'
+                             '{"name":"lauki","group":"veg"},{"name":"","group":"veg"},{"name":"x","group":"nope"}]')
+own = db.profile("tel:+919877777777")["habits"]["extra"]
+assert own == [{"name": "Lauki", "group": "veg", "as": "vegetables"}, {"name": "toor", "group": "dals", "as": "dal"},
+               {"name": "kaju", "group": "nuts", "as": None}], own
+assert [k["en"] for k in plan["kitchen"] if k.get("own")] == ["Lauki", "toor", "kaju"]
+assert plan["slots"][5]["home"], plan["slots"][5]   # dinner: roti or rice with dal and sabzi, from atta, rice, toor, lauki
+main.brain.ask_json = lambda system, user: (_ for _ in ()).throw(AssertionError("filed before: no model call"))
+main.set_habits(sid="tel:+919877777777", diet="veg", staple="both", have="atta,rice", extra='[{"name":"lauki","group":"veg"}]')
+main.brain.ask_json = lambda system, user: (_ for _ in ()).throw(main.httpx.ConnectError("down"))
+main.set_habits(sid="tel:+919877777777", diet="veg", staple="both", extra='[{"name":"tinda","group":"veg"}]')
+assert db.profile("tel:+919877777777")["habits"]["extra"] == [{"name": "tinda", "group": "veg", "as": "vegetables"}]
+# A recipe: written from her kitchen, checked in code; a non-veg or sugary or "good for milk" recipe never reaches her.
+asked = []
+
+
+def cook(system, user):
+    asked.append(system)
+    return [{"name": "Egg curry", "steps": ["Boil the eggs.", "Make the gravy."]},
+            {"name": "Lauki dal", "steps": ["Wash the toor dal.", "Cook it with lauki.", "Add tadka."], "uses": ["toor", "lauki"],
+             "minutes": 30}][len(asked) - 1]
+
+
+main.brain.ask_json = cook
+r = main.recipe(sid="tel:+919877777777", meal="roti_dal_sabzi", lang="en")
+assert r["name"] == "Lauki dal" and r["minutes"] == 30 and len(asked) == 2 and "tinda" in asked[0] and "vegetarian" in asked[0], r
+assert main.recipe(sid="tel:+919877777777", meal="roti_dal_sabzi", lang="en") == r and len(asked) == 2   # cached
+assert not main.recipe_ok({"name": "Dal", "steps": ["Cook dal.", "It is good for milk supply."]}, "veg", set())
+assert not main.recipe_ok({"name": "Sheera", "steps": ["Roast suji.", "Add sugar."]}, "veg", {"sugar"})
+assert main.recipe_ok({"name": "Omelette", "steps": ["Beat 2 eggs.", "Cook on a tawa."]}, "egg", set())
+assert not main.recipe_ok({"name": "Chicken curry", "steps": ["Wash the chicken.", "Cook."]}, "egg", set())
+main.brain.ask_json = lambda system, user: {"name": "x", "steps": ["only one"]}
+assert "error" in main.recipe(sid="tel:+919877777777", meal="khichdi", lang="hi")
+assert main.recipe(sid="tel:+919877777777", meal="nope", lang="en").status_code == 400
+
+# Every meal has a short name in both languages (the food plan's timeline shows it), and the plan sends it.
+assert all(o["name"] and o["name_hi"] and len(o["name"]) <= 30 for sl in main.meals.SLOTS for o in sl["options"])
+assert all("name_hi" in o for sl in main.meals.plan({"diet": "nonveg", "staple": "both"}, {}, 3)["slots"] for o in sl["options"])
+# A meal's own page: a sourced line for every mark, in both languages; her kitchen; her own note first.
+for slot in main.meals.SLOTS:
+    for o in slot["options"]:
+        pg = main.meal_page(sid="tel:+919877777777", id=o["id"])
+        assert [g["tag"] for g in pg["gives"]] == [t for t in ("energy", "protein", "iron", "calcium", "vitamins") if t in o["tags"]], o["id"]
+        assert all(g["en"] and g["hi"] and g["source"] and all(x["url"].startswith("https://") for x in g["source"])
+                   for g in pg["gives"]), o["id"]
+        assert not _re.search(r"[0-9]", " ".join(g["en"] for g in pg["gives"])), "no numbers on a meal page"
+assert main.meal_page(sid="tel:+919877777777", id="nope").status_code == 404
+pg = main.meals.page("rice_thali", {"have": ["rice", "moong", "curd"], "extra": [{"name": "Kulthi", "group": "dals", "as": "dal"}]},
+                {"birth": "operation", "problems": ["low_blood"]}, main.fact_sources)
+assert {u["en"] for u in pg["uses"]} == {"rice", "moong", "Kulthi", "curd"}, pg["uses"]   # moong is a dal; Kulthi filed as one
+assert pg["tip"] == main.meals.NOTES["operation"]                            # protein meal: the operation note first
+assert main.meals.page("milk_dates", {}, {"problems": ["low_blood"]}, main.fact_sources)["tip"] == main.meals.NOTES["low_blood"]
+assert main.meals.page("milk_dates", {}, {}, main.fact_sources)["tip"] == main.meals.NOTES["always"]
+main.forget("tel:+919877777777")
+
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check, "HURT": safety.HURT, "plain": safety.plain})
 import test_nutrition  # noqa: E402  (the nutrition test set: the right verified facts for each question)

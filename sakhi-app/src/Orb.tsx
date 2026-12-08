@@ -7,7 +7,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { c } from './theme';
-import { CSS_EASE_OUT } from './ui';
+import { CSS_EASE_OUT, Glow } from './ui';
 
 export type OrbMode = 'idle' | 'listening' | 'thinking' | 'speaking';
 
@@ -16,7 +16,8 @@ export type OrbMode = 'idle' | 'listening' | 'thinking' | 'speaking';
 // - the state: CSS loops say idle (breathe), thinking (shimmer), speaking (pulse). Nothing loops for decoration.
 const SIZE = 280;
 
-const HALO: Record<OrbMode, string> = { idle: c.blush, listening: c.tealL, thinking: c.line, speaking: c.blush };
+// The halo's tint says the state quietly; the header says it in words. All warm (the listening design is rose).
+const HALO: Record<OrbMode, string> = { idle: c.blush, listening: c.blush, thinking: c.sand, speaking: c.blush };
 
 export function Orb({
   level, mode, reduced, onPress, label, size = SIZE,
@@ -31,6 +32,7 @@ export function Orb({
   // Smooth the raw level so the orb swells and settles instead of jittering.
   const smooth = useDerivedValue(() => withSpring(reduced ? 0 : level.get(), { duration: 220, dampingRatio: 1 }));
   const halo = useAnimatedStyle(() => ({ transform: [{ scale: 1 + smooth.get() * 0.32 }], opacity: 0.7 + smooth.get() * 0.3 }));
+  const ring = useAnimatedStyle(() => ({ transform: [{ scale: 1 + smooth.get() * 0.12 }], opacity: 0.55 + smooth.get() * 0.45 }));
   const blobs = useAnimatedStyle(() => ({ transform: [{ scale: 1 + smooth.get() * 0.2 }] }));
   const core = useAnimatedStyle(() => ({ transform: [{ scale: 1 + smooth.get() * 0.07 }] }));
 
@@ -44,20 +46,27 @@ export function Orb({
       {/* Opening: the orb grows in from 60% (once, when the screen opens) */}
       <Animated.View style={[s.stage, !reduced && mo.enter]}>
         <Animated.View style={[s.layer, s.halo, { backgroundColor: HALO[mode] }, mo.tint, halo]} />
+        {/* A thin ring around it all, breathing out a little with the voice */}
+        <Animated.View style={[s.layer, s.ring, ring]} />
 
-        {/* Two soft blobs drift around the centre: the orb looks alive, not like a button */}
+        {/* Three soft, uneven blobs turn slowly around the centre: the orb looks alive, not like a button */}
         <Animated.View style={[s.layer, blobs]}>
           <Animated.View style={[s.layer, !reduced && mo.spinA]}>
-            <View style={[s.blob, { backgroundColor: c.pink3, transform: [{ translateX: 22 }] }]} />
+            <View style={[s.blob, s.blobA]} />
           </Animated.View>
           <Animated.View style={[s.layer, !reduced && mo.spinB]}>
-            <View style={[s.blob, { backgroundColor: c.pink2, transform: [{ translateX: -20 }, { translateY: 10 }] }]} />
+            <View style={[s.blob, s.blobB]} />
+          </Animated.View>
+          <Animated.View style={[s.layer, !reduced && mo.spinA]}>
+            <View style={[s.blob, s.blobC]} />
           </Animated.View>
         </Animated.View>
 
         <Animated.View style={[s.layer, core]}>
           <Animated.View style={[s.core, loop]}>
-            <View style={s.shine} />
+            <View style={s.shine} pointerEvents="none">
+              <Glow color="#FFFFFF" opacity={0.42} />
+            </View>
           </Animated.View>
         </Animated.View>
       </Animated.View>
@@ -71,13 +80,18 @@ const s = StyleSheet.create({
   stage: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
   layer: { position: 'absolute', width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
   halo: { width: 240, height: 240, borderRadius: 120 },
-  blob: { width: 170, height: 170, borderRadius: 85, opacity: 0.55 },
+  ring: { width: 262, height: 262, borderRadius: 131, borderWidth: 1.5, borderColor: c.pink3 },
+  // Uneven corners make each blob a soft, organic shape; turning, they seem to change shape.
+  blob: { width: 186, height: 172, borderTopLeftRadius: 96, borderTopRightRadius: 70, borderBottomRightRadius: 104, borderBottomLeftRadius: 78 },
+  blobA: { backgroundColor: c.heroB, opacity: 0.26, transform: [{ translateX: 18 }, { translateY: -6 }] },
+  blobB: { backgroundColor: c.heroC, opacity: 0.42, transform: [{ translateX: -18 }, { translateY: 10 }, { rotate: '40deg' }] },
+  blobC: { backgroundColor: c.pink3, opacity: 0.35, transform: [{ translateY: 16 }, { rotate: '-70deg' }] },
   core: {
-    width: 148, height: 148, borderRadius: 74, backgroundColor: c.rose, overflow: 'hidden',
+    width: 136, height: 136, borderRadius: 68, backgroundColor: c.heroB, overflow: 'hidden',
     shadowColor: c.roseD, shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 8,
   },
-  // A soft light patch on the top-left, so the core reads as a sphere without a gradient.
-  shine: { position: 'absolute', top: 18, left: 26, width: 54, height: 40, borderRadius: 27, backgroundColor: 'rgba(255,255,255,0.22)' },
+  // A soft light on the top-left, so the core reads as a sphere.
+  shine: { position: 'absolute', top: -6, left: -2, width: 96, height: 96 },
 });
 
 const mo = css.create({

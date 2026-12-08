@@ -162,21 +162,6 @@ export type Me = {
 
 export const me = async () => get<Me>(await withSid('/api/me'));
 
-// Mere sawaal: her answered questions, newest first (GET /api/history).
-export type Answer = {
-  id: number;
-  at: string;
-  day: number | null;
-  said: string;
-  say: string;
-  kind: 'card' | 'general';
-  card: string | null;
-  source: { name: string; url: string } | null;
-  audio: string | null;
-};
-
-export const history = async () => (await get<{ items: Answer[] }>(await withSid('/api/history'))).items;
-
 // Every call says the screen's language. Spoken turns are then answered in whatever she actually spoke
 // (the server detects it); typed words and the greeting use this one.
 export async function hello(): Promise<Reply> {
@@ -274,15 +259,23 @@ export type MealSlot = {
   title: string;
   title_hi: string;
   options: Meal[]; // "this, or that": she eats any one
+  home: boolean; // every choice can be made from what she told Sakhi is at home
 };
-export type Meal = { id: string; en: string; hi: string; tags: Nutrient[] };
+export type Meal = { id: string; name: string; name_hi: string; en: string; hi: string; tags: Nutrient[] }; // name: short ("Warm milk"); en: the portion
 export type Meals3 = 'breakfast' | 'lunch' | 'dinner';
 export type Times = Record<Meals3, number>; // her hours, 24 h
+// One food she may have at home (meals.json "kitchen"). diet: shown only to a mother who eats it.
+export type PantryItem = { id: string; en: string; hi: string; diet?: Diet };
+export type PantryGroup = { id: string; en: string; hi: string; items: PantryItem[] };
+// A food she typed in herself, in a kitchen section. The server files it under a known food (as) for the plan.
+export type OwnItem = { name: string; group: string; as?: string | null };
 export type Plan = {
-  habits: { diet: Diet; staple: Staple; times: Times } | null; // null: ask what she eats first
+  habits: { diet: Diet; staple: Staple; times: Times; have?: string[]; extra?: OwnItem[] } | null; // null: ask first
+  pantry: PantryGroup[]; // what may be in her kitchen, by group, for the planner's form
   times: Record<Meals3, { h: number; en: string; hi: string }[]>; // the hours she can pick, with their labels
   slots: MealSlot[];
   notes: { en: string; hi: string }[];
+  kitchen: { id: string; en: string; hi: string; own?: boolean }[]; // what she has at home; [] until she says
   source: string;
   url: string;
 };
@@ -291,6 +284,26 @@ export async function plan(): Promise<Plan> {
   return get<Plan>(`/api/plan?sid=${encodeURIComponent(await sid())}`);
 }
 
+// A cooking idea for one meal of her plan, from her own kitchen, in her language (POST /api/recipe). Checked on the
+// server; error: a line to show in its place.
+export type Recipe = { meal: string; name: string; steps: string[]; uses: string[]; minutes: number | null; error?: undefined };
+export async function recipe(meal: string, lang: Lang): Promise<Recipe | { error: string }> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('meal', meal);
+  f.append('lang', lang);
+  return post<Recipe | { error: string }>('/api/recipe', f);
+}
+
+// One meal's own page (GET /api/meal): what it gives, one sourced line per mark; what of her kitchen it uses; her note.
+export type MealPage = Meal & {
+  slot: { id: string; title: string; title_hi: string; time: string; time_hi: string };
+  gives: { tag: Nutrient; en: string; hi: string; source: { name: string; url: string }[] }[];
+  uses: { en: string; hi: string }[];
+  tip: { en: string; hi: string };
+};
+export const mealPage = async (id: string) => get<MealPage>(`${await withSid('/api/meal')}&id=${encodeURIComponent(id)}`);
+
 // "Change": every meal moves on to its next choices (kept on the server).
 export async function changePlan(): Promise<Plan> {
   const f = new FormData();
@@ -298,11 +311,14 @@ export async function changePlan(): Promise<Plan> {
   return post<Plan>('/api/plan/change', f);
 }
 
-export async function setHabits(diet: Diet, staple: Staple, times: Times): Promise<Plan> {
+// have: the kitchen ids she ticked (none ticked: the plan uses every food). extra: the foods she typed in herself.
+export async function setHabits(diet: Diet, staple: Staple, times: Times, have: string[], extra: OwnItem[]): Promise<Plan> {
   const f = new FormData();
   f.append('sid', await sid());
   f.append('diet', diet);
   f.append('staple', staple);
+  f.append('have', have.join(','));
+  f.append('extra', JSON.stringify(extra.map(({ name, group }) => ({ name, group }))));
   for (const [k, h] of Object.entries(times)) f.append(k, String(h));
   return post<Plan>('/api/habits', f);
 }

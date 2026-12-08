@@ -4,7 +4,7 @@ import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { currentLogin, logOut, saveFirstRun, type FirstRun as Answers, type Relation } from './api';
 import { c, f } from './theme';
-import { buzz, CSS_EASE_OUT, HeroGradient, Icon, type IconName, type Lang, NO_RING, PressScale, Tick, useLang, useLightStatusBar } from './ui';
+import { buzz, CSS_EASE_OUT, Icon, type IconName, type Lang, NO_RING, PressScale, Tick, useLang } from './ui';
 
 // The first run (plan/03): eight questions, one per screen (* = she may skip), then her consent, then
 // "Sab taiyaar" with "Badlo" on each answer. Back works on every step and keeps her answers.
@@ -38,7 +38,7 @@ const MOBILE = /^[6-9]\d{9}$/;
 const T = {
   en: {
     back: 'Back',
-    of: (i: number, n: number) => `${i} / ${n}`,
+    of: (i: number, n: number) => `Step ${i} of ${n}`,
     next: 'Continue',
     skip: 'Skip',
     days: {
@@ -146,7 +146,7 @@ const T = {
   },
   hi: {
     back: 'पीछे',
-    of: (i: number, n: number) => `${i} / ${n}`,
+    of: (i: number, n: number) => `${n} में से ${i}`,
     next: 'आगे चलो',
     skip: 'छोड़ दो',
     days: {
@@ -327,7 +327,6 @@ export default function FirstRun() {
   const t = T[lang];
   const still = useReducedMotion();
   const insets = useSafeAreaInsets();
-  useLightStatusBar();
   const login = currentLogin();
   const [d, setD] = useState<Draft>(() => ({
     n: login?.day != null ? String(login.day) : '', // Sakhi knows her days from a phone call
@@ -393,30 +392,28 @@ export default function FirstRun() {
 
   return (
     <SafeAreaView style={s.safe} edges={['bottom']}>
-      {/* The rose header: back, how far she is, and the question in big white type with its picture */}
+      {/* The header (the onboarding design): back, "Step 3 of 8" over a segmented bar, then the question, centred */}
       <View style={[s.head, { paddingTop: insets.top + 8 }]}>
-        <HeroGradient />
         <View style={s.top}>
           <PressScale onPress={back} label={t.back} style={s.backBtn}>
-            <Icon name="back" size={24} color="#FFFFFF" />
+            <Icon name="back" size={22} color={c.ink} />
           </PressScale>
-          {q >= 0 && (
-            <View style={s.progress} accessible accessibilityLabel={t.of(q + 1, QUESTIONS.length)}>
-              <View style={s.track}>
-                <Animated.View style={[mo.fill, { width: `${((q + 1) / QUESTIONS.length) * 100}%` as `${number}%` }]} />
-              </View>
-              <Text style={s.count}>{t.of(q + 1, QUESTIONS.length)}</Text>
-            </View>
-          )}
+          <Text style={s.count} accessibilityLiveRegion="polite">{q >= 0 ? t.of(q + 1, QUESTIONS.length) : ''}</Text>
+          <View style={s.spacer} />
         </View>
-        <Animated.View key={step} style={[s.qRow, still ? null : mo.rise]}>
-          <View style={s.fill}>
-            <Text style={s.q} accessibilityRole="header">{head.q}</Text>
-            <Text style={s.why}>{head.why}</Text>
+        {q >= 0 && (
+          <View style={s.segments} accessible accessibilityLabel={t.of(q + 1, QUESTIONS.length)}>
+            {QUESTIONS.map((_, i) => (
+              <Animated.View key={i} style={[mo.seg, i <= q && mo.segOn]} />
+            ))}
           </View>
+        )}
+        <Animated.View key={step} style={[s.qBlock, still ? null : mo.rise]}>
           <View style={s.badge}>
-            <Icon name={STEP_ICON[step]} size={30} color={c.rose} />
+            <Icon name={STEP_ICON[step]} size={28} color={c.rose} />
           </View>
+          <Text style={s.q} accessibilityRole="header">{head.q}</Text>
+          <Text style={s.why}>{head.why}</Text>
         </Animated.View>
       </View>
 
@@ -788,24 +785,18 @@ function Option({ text: [title, sub], on, onPress }: { text: string[]; on: boole
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
-  head: {
-    paddingHorizontal: 8, paddingBottom: 22, gap: 6, overflow: 'hidden', zIndex: 0,
-    borderBottomLeftRadius: 28, borderBottomRightRadius: 28,
-  },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, minHeight: 56 },
-  backBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.heroChip },
-  progress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 8 },
-  track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: c.heroChip, overflow: 'hidden' },
-  count: { fontFamily: f.bold, fontSize: 15, color: '#FFFFFF', minWidth: 36, textAlign: 'right' },
-  qRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 12 },
-  badge: {
-    width: 64, height: 64, borderRadius: 32, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center',
-    shadowColor: c.roseD, shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5,
-  },
+  head: { paddingHorizontal: 16, paddingBottom: 8, gap: 14, backgroundColor: c.bg },
+  top: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
+  backBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.sand },
+  count: { flex: 1, fontFamily: f.semi, fontSize: 14, color: c.muted, textAlign: 'center' },
+  spacer: { width: 44 },
+  segments: { flexDirection: 'row', gap: 6, paddingHorizontal: 4 },
+  qBlock: { alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingTop: 6 },
+  badge: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.blush, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
 
   scroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 20 },
-  q: { fontFamily: f.bold, fontSize: 28, lineHeight: 36, color: '#FFFFFF', letterSpacing: -0.3 },
-  why: { fontFamily: f.medium, fontSize: 16, lineHeight: 23, color: c.onHero, marginTop: 6 },
+  q: { fontFamily: f.bold, fontSize: 24, lineHeight: 32, color: c.ink, letterSpacing: -0.3, textAlign: 'center' },
+  why: { fontFamily: f.regular, fontSize: 15, lineHeight: 22, color: c.muted, textAlign: 'center' },
   body: { gap: 12 },
   pair: { flexDirection: 'row', gap: 12 },
 
@@ -891,11 +882,12 @@ const mo = css.create({
     animationTimingFunction: CSS_EASE_OUT,
     animationFillMode: 'backwards',
   },
-  // The progress bar's white fill: absolute and childless, so its width can glide (420 ms) without re-laying-out.
-  fill: {
-    position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 4, backgroundColor: '#FFFFFF',
-    transitionProperty: 'width', transitionDuration: '420ms', transitionTimingFunction: CSS_EASE_OUT,
+  // The progress: one segment per question, each turning rose as she reaches it (200 ms).
+  seg: {
+    flex: 1, height: 6, borderRadius: 3, backgroundColor: c.border,
+    transitionProperty: 'backgroundColor', transitionDuration: '200ms', transitionTimingFunction: CSS_EASE_OUT,
   },
+  segOn: { backgroundColor: c.rose },
   option: {
     flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingHorizontal: 18, paddingVertical: 14,
     borderRadius: 16, borderWidth: 2, borderColor: c.border, backgroundColor: c.card,

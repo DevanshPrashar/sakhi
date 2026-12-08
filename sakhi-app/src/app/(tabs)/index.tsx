@@ -10,7 +10,7 @@ export default function Index() {
         if (to === 'talk') router.navigate('/talk');
         if (to === 'sos') router.push('/madad');
         if (to === 'mood') router.navigate({ pathname: '/talk', params: { ask: 'mood' } });
-        if (to === 'baby' || to === 'safar' || to === 'sawaal') router.navigate(`/${to}`); // a tile opens its tab
+        if (to === 'baby' || to === 'safar') router.navigate(`/${to}`); // a tile opens its tab
       }}
     />
   );

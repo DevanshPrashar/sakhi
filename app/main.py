@@ -109,6 +109,32 @@ YES = re.compile(r"^\W*(haan|ha|haa|ji|jee|ji\s*haan|theek\s*hai|thik\s*hai|pooc
                  r"chalo|haan\s*ji)\b"
                  # Devanagari: \b is unreliable after a vowel sign, so "not followed by a Devanagari letter"
                  r"|^[\s,.!?।]*(हाँ|हां|जी|ठीक\s*है|पूछो|पूछिए|ज़रूर|जरूर|बिल्कुल|चलो|ओके|हा)(?![\u0900-\u097f])", re.I)
+# She asks for her own diet or food plan (8 Dec, "can you personalise my diet?"): Sakhi asks what is in her kitchen,
+# keeps it in her profile (habits["have"]) and makes Ghar's food plan from it (meals.py). The router's "plan" too.
+MY_PLAN = re.compile(r"personali[sz]\w*.{0,30}(diet|food|meals?|plan|chart|khana)|"
+                     r"\b(diet|meal|food|khane\s*ka|khana)\s*(plan|planner|chart)\b|plan\s+(my|mera|meri|mere)\s+(diet|meals?|food|khana)|"
+                     r"(my|mera|meri)\s+(own\s+)?diet\b|diet\s+(bana|bata|set)|"
+                     r"(डाइट|खाने\s*का)\s*(प्लान|चार्ट)|(मेरी|मेरा)\s*डाइट", re.I)
+# "What should I eat (now)?" with nothing else named (not "for constipation"): her kitchen first, unless told this week.
+WHAT_EAT = re.compile(r"what\s+(should|can|do|shall|must)\s+i\s+(have\s+to\s+)?eat|what\s+to\s+eat|"
+                      r"what\s+(food|meals?|snacks?)\s+(should|can)\s+i|suggest\s+(some\s+)?(food|meals?|snacks?|something\s+to\s+eat)|"
+                      r"\bkya\s+(khaun|khau|khaoon|khana\s+chahiye|kha\s+sakti|khaya\s+jaye)|"
+                      r"क्या\s+(खाऊँ|खाऊं|खाना\s+चाहिए|खा\s+सकती)", re.I)
+KITCHEN_FRESH_DAYS = 7   # the router's "plan" asks again only after this; her own "personalise my diet" always asks
+KITCHEN_ASK = ("To make your plan from your own kitchen, tell me what food you have at home: which flour or rice, "
+               "dals, vegetables, fruit, milk or curd.",
+               "आपकी अपनी रसोई से आपका खाना बनाने के लिए बताइए, घर में क्या-क्या है: कौन सा आटा या चावल, कौन सी दालें, "
+               "सब्ज़ियाँ, फल, दूध या दही?")
+KITCHEN_AGAIN = ("Last time you had {}. Is it still the same, or what do you have now?",
+                 "पिछली बार आपके घर में {} था। क्या अब भी वही है, या अब क्या-क्या है?")
+DIET_ASK = (" And do you eat eggs, or meat and fish?", " और क्या आप अंडा, या मीट-मछली खाती हो?")
+KITCHEN_DONE = ("Thank you, I have made your food plan from what you have at home. Right now ({}): {}. The rest of "
+                "today's meals are on the Home screen, under Today's food plan.",
+                "धन्यवाद, आपके घर में जो है, उससे आपका खाना बना दिया है। अभी के लिए ({}): {}। आज के बाकी खाने घर वाले "
+                "हिस्से में, आज का खाना में हैं।")
+KITCHEN_SHORT = (" A few meals need something you did not name: tap Change to see others.",
+                 " कुछ खानों में ऐसी चीज़ है जो आपने नहीं बताई: दूसरे देखने के लिए बदलो दबाइए।")
+
 ASK_ABOUT_HER = "Namaste, I am Sakhi, your friend. What is your name, and how many days since your delivery?"
 ASK_ABOUT_HER_HI = "नमस्ते, मैं सखी हूँ, आपकी सहेली। आपका नाम क्या है, और डिलीवरी को कितने दिन हुए?"
 
@@ -117,7 +143,7 @@ She speaks Hindi, Hinglish or English. Myth cards (id: topic):
 {cards}
 
 Return JSON {{"danger": true|false, "danger_for": "mother"|"baby"|"both"|"mind"|null,
-"intent": "card"|"mood"|"elders"|"vaccine"|"greeting"|"chat"|"thanks"|"about"|"other"|"off_topic",
+"intent": "card"|"mood"|"elders"|"vaccine"|"plan"|"greeting"|"chat"|"thanks"|"about"|"other"|"off_topic",
 "card": "<id>"|null}}
 If an earlier part of the conversation is given, use it only to understand what she means now ("aur kitna?",
 "uske baare mein", "aur kya?"); route what she says NOW.
@@ -135,7 +161,8 @@ If an earlier part of the conversation is given, use it only to understand what 
   the baby (even when the baby is named). null when danger is false.
 - card: her question or her family's advice is about a card's topic (also when she asks if it is right).
   Only questions about low blood, iron or "khoon badhana" -> card "food". Other questions about what to eat, her
-  meals, diet, protein or energy are "other" (Sakhi answers them for her own food habits).
+  meals, diet, protein or energy are "other" (Sakhi answers them for her own food habits), unless she asks for a
+  plan of her own ("plan").
   A card is only for the person its topic is about: "crying_nazar" is the mother's own crying and low mood; a baby
   who cries a lot (nazar or not) is "other". "bath" is the mother's own bath after delivery; bathing the baby is
   "other".
@@ -147,6 +174,9 @@ If an earlier part of the conversation is given, use it only to understand what 
 - Someone at home hitting or hurting her is not "danger" (Sakhi has its own help for it): it is "other".
 - vaccine: she asks when her baby's next vaccine (teeka) is, or which vaccines are due. Questions about a
   vaccine's fever, pain or care are "other".
+- plan: she asks Sakhi to make, personalise or change her own diet, diet chart or daily food plan, or to tell her
+  what to eat through her day (for her energy, weakness or crashes too). A question about one food or drink is
+  "other".
 - greeting: only a hello.
 - chat: small talk with Sakhi, no question about health: a pause ("one minute", "wait, the baby is crying"),
   "I'm back", "how are you", "what are you doing right now" ("tum kya kar rahi ho"), "hmm", a joke, a remark
@@ -222,6 +252,49 @@ Her question is about her food or nutrition while caring for her baby, so it is 
 facts, in your own simple words; use only what fits her question. Keep any caution a fact carries (keep it small,
 go easy, not proven) and add no benefit the facts do not state. Do not add numbers, amounts, doses or brand names:
 {facts}"""
+
+# Her answer to KITCHEN_ASK, read into meals.json's kitchen ids (reading, like the router: the plan itself is code).
+KITCHEN_READ = """Sakhi asked a new mother what food she has at home, to plan her meals. She speaks Hindi, Hinglish
+or English. Read what she says she HAS (not what she lacks, dislikes or wants) into these ids (id: what it is):
+{kitchen}
+Return JSON {{"have": [ids], "diet": "veg"|"egg"|"nonveg"|null, "staple": "roti"|"rice"|"both"|null,
+"same": true|false, "everything": true|false, "answer": true|false}}
+- answer: false if she is not telling Sakhi about her food at home (a new question, a worry, anything else).
+- diet: only if she says what she eats ("I'm vegetarian", "anda khati hoon", "we eat chicken"), else null.
+- staple: only if she says she mostly eats roti or rice, else null.
+- same: she says it is the same as before ("wahi hai", "same", "nothing changed").
+- everything: she says she has everything ("sab kuch hai").
+Never add an id she did not name."""
+
+# Her own items, typed in the planner's kitchen sections: each filed under the closest kitchen id (reading, like the
+# router: the plan itself stays code, from meals.json).
+KITCHEN_SORT = """A new mother typed some foods she has at home into sections of her kitchen list (Hindi, Hinglish or
+English). For each item, give the id from this list that it is, or is a kind of ("lauki" -> vegetables, "toor" ->
+dal, "amrood" -> fruit, "kaju" -> nuts); null if none fits (a cooked dish, a spice, oil, not a food):
+{kitchen}
+Return JSON {{"items": [{{"name": "<her item, as given>", "as": "<id>"|null}}]}}"""
+
+# A cooking idea for one meal of her plan, from her own kitchen (8 Dec). Cooking only: the meal itself, and what it
+# gives her, come from meals.json; code checks every recipe before she sees it (recipe_ok).
+RECIPE = """You help {name}, a new mother in India, cook one meal of her food plan at home: "{meal}".
+Her kitchen has: {kitchen}. Basics like salt, a little oil or ghee, spices, onion, tomato, garlic, ginger, lemon and
+green chilli are there too.
+Write one simple home recipe for this meal, using what is in her kitchen where it fits, in {script}.
+Return JSON {{"name": "<the dish>", "uses": ["<items of HER KITCHEN it uses, copied exactly as written there>"],
+"steps": ["<step>", ...], "minutes": <cooking time, a whole number>}}
+- 3 to 6 steps. Each step is ONE short sentence, under 18 words, in plain words, the way a friend would explain.
+- Cooking only. Never say what a food does for health (no "good for", "boosts", "increases milk", "heals",
+  "strength"), no medicines, supplements or brand names.
+- {diet}{sugar}{bp}
+- A little oil or ghee only; never deep-fry."""
+RECIPE_DIET = {"veg": "No egg, meat, chicken or fish: she is vegetarian.", "egg": "No meat, chicken or fish.", "nonveg": ""}
+NON_VEG = r"\b(chicken|mutton|meat|fish|prawns?|keema|gosht|murg[ah]?|machh?li|anda|ande|eggs?|omelett?e)\b|चिकन|मटन|मीट|मछली|अंड|आमलेट|ऑमलेट"
+NOT_FOR = {"veg": re.compile(NON_VEG, re.I),
+           "egg": re.compile(NON_VEG.replace(r"anda|ande|eggs?|omelett?e", "x^").replace("|अंड|आमलेट|ऑमलेट", ""), re.I)}
+SWEET = re.compile(r"\b(sugar|jaggery|gur|honey|shakkar|cheeni|chini|condensed)\b|चीनी|गुड़|गुड|शहद|शक्कर", re.I)
+CLAIMS = re.compile(r"good\s+for|boosts?|increases?\s+(milk|blood|strength|energy)|heals?|cures?|immunity|lactation|"
+                    r"\b(horlicks|bournvita|complan|protinex|lactare|maggi|amul)\b|tablet|supplement|"
+                    r"दूध\s*बढ़|ताक़त\s*बढ़|फ़ायदेमंद|फायदेमंद", re.I)
 
 # Said, in code, to anything outside her and her baby's health. No model writes an answer to those.
 OFF_TOPIC = ("I only talk about your health and your baby's health, like food, breastfeeding, rest or how you are "
@@ -457,6 +530,9 @@ def her_story(sid):
         lines.append(f"She {diet[h['diet']]}, and her staple is {staple[h['staple']]}: suggest only foods she eats. "
                      "If she asks about another food, answer about it plainly: what she eats is her choice; never "
                      "tell her she should not eat it.")
+        if h.get("have"):
+            have = ", ".join(meals.KITCHEN[k]["en"] for k in meals.KITCHEN if k in h["have"])
+            lines.append(f"She has at home: {have}. When you suggest food, choose from these where they fit.")
     if b:
         who = {"girl": "a girl", "boy": "a boy"}.get(b["sex"] or "")
         if who or b["name"]:
@@ -586,6 +662,7 @@ def opener(sid):
 
 def handle(sid, said):
     s = session(sid)
+    kitchen_asked = s.pop("kitchen", None)   # Sakhi just asked what is at home: only this turn may answer it
     kinds = safety.kinds(said)
     if kinds:
         return danger(sid, kinds, said, "code")
@@ -631,6 +708,11 @@ def handle(sid, said):
         s["offer"] = None
         if YES.search(said):
             return start_mood(s)
+    if kitchen_asked and (reply := kitchen_answer(sid, s, said)):   # her answer to "what is at home?"
+        return reply
+    if MY_PLAN.search(said) or (WHAT_EAT.search(said) and knowledge.topics_in(said) <= {"meals", "energy"}
+                                and not kitchen_fresh(sid)):
+        return ask_kitchen(sid, s)
     if ASK_ME.search(said):
         return start_mood(s)
     if MOOD_ASK.search(said):
@@ -669,6 +751,11 @@ def handle(sid, said):
                                    about=her_story(sid))
         note = brain.ask_json(prompt, card["say_hi"]).get("say", "")
         return {"kind": "elders", "say": note, "source": {"name": card["source"], "url": card["url"]}}
+    if what == "plan":   # her kitchen told in the last week: answered from it (her_story), not asked again
+        if kitchen_fresh(sid):
+            what = "other"
+        else:
+            return ask_kitchen(sid, s)
     if what == "greeting":
         return greet(sid, s, m)
     if what == "chat":
@@ -720,6 +807,113 @@ def general_prompt(sid, s, m):
     name, day = (m["name"], m["day"]) if m else ("the mother", "a few days")
     return GENERAL.format(name=name, day=day, script=SCRIPT[lang_code(s["lang"])], about=her_story(sid),
                           ask="her doctor or the nearest hospital")
+
+
+def kitchen_names(s, have):
+    """"dal, rice and milk": her kitchen in her language, in meals.json's order."""
+    names = [meals.KITCHEN[k][lang_code(s["lang"])] for k in meals.KITCHEN if k in have]
+    if len(names) < 2:
+        return "".join(names)
+    return ", ".join(names[:-1]) + L(s, " and ", " और ") + names[-1]
+
+
+def sort_extras(extra, old):
+    """Her own items, each filed under a kitchen id: what was filed before is kept, the new ones in one model call.
+    If the model can't say, the section's own food stands in (meals.GROUP_FOOD), or nothing."""
+    known = {(e["name"].lower(), e["group"]): e.get("as") for e in old or []}
+    new = [e for e in extra if (e["name"].lower(), e["group"]) not in known]
+    if new:
+        kitchen = "\n".join(f"{k}: {v['en']}" for k, v in meals.KITCHEN.items())
+        items = "\n".join(f"- {e['name']} (section: {e['group']})" for e in new)
+        try:
+            got = brain.ask_json(KITCHEN_SORT.format(kitchen=kitchen), items).get("items") or []
+        except (httpx.HTTPError, brain.NoKey, ValueError):
+            got = []
+        said = {str(g.get("name", "")).lower(): g.get("as") for g in got if isinstance(g, dict)}
+        for e in new:
+            k = said.get(e["name"].lower())
+            known[(e["name"].lower(), e["group"])] = k if k in meals.KITCHEN else meals.GROUP_FOOD.get(e["group"])
+    return [{**e, "as": known[(e["name"].lower(), e["group"])]} for e in extra]
+
+
+def recipe_ok(r, diet, problems):
+    """A recipe she may see: whole, her diet kept, nothing sweet with high sugar, no health claim or brand."""
+    if not isinstance(r, dict) or not isinstance(r.get("name"), str) or not isinstance(r.get("steps"), list):
+        return False
+    steps = [x for x in r["steps"] if isinstance(x, str) and x.strip()]
+    if not 2 <= len(steps) <= 8:
+        return False
+    text = " ".join([r["name"], *steps, *[str(u) for u in r.get("uses") or []]])
+    if diet in NOT_FOR and NOT_FOR[diet].search(text):
+        return False
+    if "sugar" in problems and SWEET.search(text):
+        return False
+    return not CLAIMS.search(text)
+
+
+RECIPES = {}   # cooked once per meal, kitchen, diet, health and language: the same tap gives the same recipe
+
+
+def kitchen_fresh(sid):
+    """She told Sakhi what is in her kitchen within the last week."""
+    told = ((db.profile(sid) or {}).get("habits") or {}).get("have_on")
+    return bool(told) and (db.today() - db.dt.date.fromisoformat(told)).days <= KITCHEN_FRESH_DAYS
+
+
+def meal_now(slots):
+    """The meal for this hour: the next one from now; in the small hours, the night-feed snack."""
+    h = db.dt.datetime.now().hour
+    if h < 5:
+        return slots[-1]
+    return next((x for x in slots if x["hour"] >= h), slots[-1])
+
+
+def ask_kitchen(sid, s):
+    """She asked for her own diet plan: how a day of small meals keeps her energy steady (meals.json's note, sourced),
+    then what she has at home. Her next words are read as her kitchen (kitchen_answer)."""
+    habits = (db.profile(sid) or {}).get("habits") or {}
+    note = meals.NOTES["always"]
+    ask = L(s, *KITCHEN_AGAIN).format(kitchen_names(s, habits["have"])) if habits.get("have") else L(s, *KITCHEN_ASK)
+    s["kitchen"] = True
+    return {"kind": "general", "say": f"{L(s, note['en'], note['hi'])} {ask}{'' if habits.get('diet') else L(s, *DIET_ASK)}",
+            "source": {"name": meals.DATA["source"], "url": meals.DATA["url"]}}
+
+
+def kitchen_answer(sid, s, said):
+    """Her kitchen, read into meals.json ids, saved in her profile (habits["have"]), and her plan made from it.
+    None when she said something else: then her words go the normal way."""
+    p = db.profile(sid) or {}
+    old = p.get("habits") or {}
+    kitchen = "\n".join(f"{k}: {v['en']} ({v['words']})" if v["words"] else f"{k}: {v['en']}" for k, v in meals.KITCHEN.items())
+    got = brain.ask_json(KITCHEN_READ.format(kitchen=kitchen), said)
+    have = [k for k in meals.KITCHEN if k in (got.get("have") or [])]
+    if got.get("everything"):
+        have = list(meals.KITCHEN)
+    elif got.get("same") and not have:
+        have = old.get("have") or []
+    diet = got.get("diet") if got.get("diet") in meals.DIETS else None
+    staple = got.get("staple") if got.get("staple") in meals.STAPLES else None
+    if got.get("answer") is False or not (have or diet or staple):
+        return None
+    if not diet and not old.get("diet"):   # not said: what her kitchen shows (eggs or meat in it are hers to eat)
+        diet = "nonveg" if {"meat", "fish"} & set(have) else "egg" if "egg" in have else "veg"
+    if not staple and not old.get("staple"):
+        grains = {"roti": {"atta", "millet", "ragi"} & set(have), "rice": {"rice", "idli_dosa"} & set(have)}
+        staple = "both" if all(grains.values()) or not any(grains.values()) else "roti" if grains["roti"] else "rice"
+    habits = {"diet": diet or old["diet"], "staple": staple or old["staple"], "times": old.get("times") or meals.DEFAULT_TIMES,
+              "have": have or old.get("have") or [], "have_on": db.today().isoformat()}
+    db.set_profile(sid, p | {"habits": habits, "plan_shift": 0})
+    m = db.mother(sid)
+    day = m["day"] if m else db.today().toordinal()
+    plan = meals.plan(habits, p, day)
+    now = meal_now(plan["slots"])
+    hi = lang_code(s["lang"]) == "hi"
+    say = L(s, *KITCHEN_DONE).format(now["title_hi"] if hi else now["title"].lower(),
+                                     now["options"][0]["hi" if hi else "en"])
+    if not all(x["home"] for x in plan["slots"]):
+        say += L(s, *KITCHEN_SHORT)
+    return {"kind": "general", "say": say, "plan": True,
+            "source": {"name": meals.DATA["source"], "url": meals.DATA["url"]}}
 
 
 def greet(sid, s, m):
@@ -1043,8 +1237,70 @@ def food_plan(sid):
     p, m = db.profile(sid) or {}, db.mother(sid)
     habits = p.get("habits")
     day = m["day"] if m else db.today().toordinal()
-    out = {"habits": habits, "times": meals.time_choices(), "source": meals.DATA["source"], "url": meals.DATA["url"]}
-    return out | (meals.plan(habits, p, day, p.get("plan_shift", 0)) if habits else {"slots": [], "notes": []})
+    out = {"habits": habits, "times": meals.time_choices(), "pantry": meals.pantry(),
+           "source": meals.DATA["source"], "url": meals.DATA["url"]}
+    return out | (meals.plan(habits, p, day, p.get("plan_shift", 0)) if habits else {"slots": [], "notes": [], "kitchen": []})
+
+
+@app.post("/api/recipe")
+def recipe(sid: str = Form(...), meal: str = Form(...), lang: str = Form("hi")):
+    """A cooking idea for one meal of her plan, from her own kitchen, in her language. Checked in code (recipe_ok);
+    after two tries that fail the check, she gets an honest "not now" instead."""
+    p = db.profile(sid) or {}
+    habits = p.get("habits") or {}
+    option = next((o for slot in meals.SLOTS for o in slot["options"] if o["id"] == meal), None)
+    if not option or not habits:
+        return JSONResponse({"error": "unknown meal, or no food habits yet"}, status_code=400)
+    diet, problems = habits["diet"], set(p.get("problems") or [])
+    rank = meals.DIETS.index(diet)
+    hi = lang_code(lang) == "hi"
+    shown = {meals.KITCHEN[k]["en"]: meals.KITCHEN[k]["hi" if hi else "en"] for k in meals.KITCHEN if k in (habits.get("have") or [])}
+    shown |= {e["name"]: e["name"] for e in habits.get("extra") or []
+              if not e.get("as") or meals.DIETS.index(meals.KITCHEN[e["as"]].get("diet", "veg")) <= rank}
+    names = list(shown)   # her kitchen as the model reads it (English names, her own items as she typed them)
+    key = (meal, tuple(sorted(names)), diet, "sugar" in problems, "bp" in problems, hi)
+    if key not in RECIPES:
+        m = db.mother(sid)
+        prompt = RECIPE.format(name=m["name"] if m else "the mother", meal=option["en"],
+                               kitchen=", ".join(names) or "the usual Indian home kitchen", script=SCRIPT["hi" if hi else "en"],
+                               diet=RECIPE_DIET[diet],
+                               sugar=" No sugar, jaggery, honey or anything sweet: she has high blood sugar." if "sugar" in problems else "",
+                               bp=" Use only a little salt: she has high blood pressure." if "bp" in problems else "")
+        for _ in range(2):
+            try:
+                got = word(prompt, option["hi" if hi else "en"])
+            except httpx.HTTPError:
+                break
+            if recipe_ok(got, diet, problems):
+                RECIPES[key] = {"name": got["name"].strip(), "steps": [x.strip() for x in got["steps"] if isinstance(x, str) and x.strip()],
+                                "uses": [shown[n] for n in names if any(n.lower() in str(u).lower() or str(u).lower() in n.lower()
+                                                                        for u in got.get("uses") or [])],
+                                "minutes": got["minutes"] if isinstance(got.get("minutes"), int) and 0 < got["minutes"] < 240 else None}
+                break
+            print(f"[recipe] {meal}: failed the check, trying again", flush=True)
+    if key not in RECIPES:
+        return {"error": "Sakhi couldn't write this recipe just now. Please try again." if not hi else
+                         "सखी अभी ये तरीका नहीं लिख पाई। थोड़ी देर में फिर से कोशिश करो।"}
+    return RECIPES[key] | {"meal": meal}
+
+
+def fact_sources(fact_id):
+    """[{name, url}] for one nutrition.json fact: each body once, first source first."""
+    fact = next(f for f in knowledge.FACTS if f["id"] == fact_id)
+    out = []
+    for src in fact["sources"]:
+        s = knowledge.SOURCES[src["id"]]
+        if all(o["name"] != s["org"] for o in out):
+            out.append({"name": s["org"], "url": s["url"]})
+    return out
+
+
+@app.get("/api/meal")
+def meal_page(sid: str, id: str):
+    """One meal's own page: what it gives (a sourced line per mark), what of her kitchen it uses, her own note."""
+    p = db.profile(sid) or {}
+    got = meals.page(id, p.get("habits") or {}, p, fact_sources)
+    return got or JSONResponse({"error": "unknown meal"}, status_code=404)
 
 
 @app.get("/api/plan")
@@ -1063,9 +1319,13 @@ def change_plan(sid: str = Form(...)):
 @app.post("/api/habits")
 def set_habits(sid: str = Form(...), diet: str = Form(...), staple: str = Form(...),
                breakfast: Annotated[int | None, Form()] = None, lunch: Annotated[int | None, Form()] = None,
-               dinner: Annotated[int | None, Form()] = None):
-    """What she eats (veg / egg / non-veg, roti / rice / both) and when she eats breakfast, lunch and dinner.
-    Kept in her profile; changeable any time. No times sent: her old ones, or the usual 8, 1 and 8."""
+               dinner: Annotated[int | None, Form()] = None, have: Annotated[str | None, Form()] = None,
+               extra: Annotated[str | None, Form()] = None):
+    """What she eats (veg / egg / non-veg, roti / rice / both), when she eats breakfast, lunch and dinner, and what
+    is in her kitchen (have: kitchen ids, comma-separated; "" = none ticked, the plan uses every food).
+    Kept in her profile; changeable any time. No times sent: her old ones, or the usual 8, 1 and 8. No have sent:
+    the kitchen she told before (the planner form or Talk). extra: her own items, JSON [{name, group}], each filed
+    under a kitchen id (sort_extras) so the plan can use it."""
     if diet not in meals.DIETS or staple not in meals.STAPLES:
         return JSONResponse({"error": "diet: veg|egg|nonveg, staple: roti|rice|both"}, status_code=400)
     p = db.profile(sid) or {}
@@ -1073,7 +1333,26 @@ def set_habits(sid: str = Form(...), diet: str = Form(...), staple: str = Form(.
     times = {k: v if v is not None else times[k] for k, v in (("breakfast", breakfast), ("lunch", lunch), ("dinner", dinner))}
     if any(times[k] not in meals.ASKED[k] for k in times):
         return JSONResponse({"error": "breakfast 7-10, lunch 12-15, dinner 19-22"}, status_code=400)
-    db.set_profile(sid, p | {"habits": {"diet": diet, "staple": staple, "times": times}})
+    kept = {k: v for k, v in (p.get("habits") or {}).items() if k in ("have", "have_on", "extra")}
+    if have is not None:   # ticked in the planner: only known ids, and only foods her diet includes
+        rank = meals.DIETS.index(diet)
+        ticked = {x.strip() for x in have.split(",")}
+        kept = {"have": [k for k, v in meals.KITCHEN.items() if k in ticked and meals.DIETS.index(v.get("diet", "veg")) <= rank],
+                "have_on": db.today().isoformat(), "extra": (p.get("habits") or {}).get("extra") or []}
+    if extra is not None:
+        try:
+            items = json.loads(extra)
+        except ValueError:
+            items = []
+        groups = {g["id"] for g in meals.DATA["kitchen_groups"]}
+        clean, seen = [], set()
+        for e in items if isinstance(items, list) else []:
+            name = re.sub(r"\s+", " ", str(e.get("name", "")) if isinstance(e, dict) else "").strip()[:30]
+            if name and e.get("group") in groups and name.lower() not in seen and len(clean) < 20:
+                seen.add(name.lower())
+                clean.append({"name": name, "group": e["group"]})
+        kept["extra"] = sort_extras(clean, (p.get("habits") or {}).get("extra"))
+    db.set_profile(sid, p | {"habits": {"diet": diet, "staple": staple, "times": times} | kept, "plan_shift": 0})
     return food_plan(sid)
 
 

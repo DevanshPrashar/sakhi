@@ -15,7 +15,7 @@ import { hello, say, turn, voiceUrl, type Reply } from './api';
 import { HospitalLink, TellRow } from './Help';
 import { Orb } from './Orb';
 import { c, f } from './theme';
-import { buzz, CSS_EASE_OUT, Icon, PressScale, TEL, useLang } from './ui';
+import { buzz, CSS_EASE_OUT, Glow, Icon, PressScale, TEL, useLang } from './ui';
 
 // Everything Sakhi says comes from the server: cards, danger help and mood questions are fixed text there.
 type Msg =
@@ -48,7 +48,8 @@ const MAX_TURN_MS = 30000;
 
 const T = {
   en: {
-    status: { idle: 'Your turn', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' },
+    status: { idle: 'Your turn', listening: 'Sakhi is listening…', thinking: 'Sakhi is thinking…', speaking: 'Sakhi is speaking…' },
+    sos: 'Help, emergency',
     youSaid: 'You said',
     filler: 'Hmm, okay…',
     next: 'Or ask this',
@@ -67,9 +68,16 @@ const T = {
     noMic: 'No microphone permission. Turn the mic on in Settings.',
     call: 'Call',
     listeningCaption: "I'm listening…",
+    short: { idle: 'Tap to speak', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…' },
+    plan: "Today's food plan",
+    replay: 'Replay answer',
+    showChat: 'Show conversation',
+    mute: 'Mute Sakhi',
+    unmute: 'Unmute Sakhi',
   },
   hi: {
-    status: { idle: 'आपकी बारी', listening: 'सुन रही है', thinking: 'सोच रही है', speaking: 'बोल रही है' },
+    status: { idle: 'आपकी बारी', listening: 'सखी सुन रही है…', thinking: 'सखी सोच रही है…', speaking: 'सखी बोल रही है…' },
+    sos: 'मदद, इमरजेंसी',
     youSaid: 'आपने कहा',
     filler: 'हम्म, अच्छा…',
     next: 'या ये पूछो',
@@ -88,11 +96,22 @@ const T = {
     noMic: 'माइक की इजाज़त नहीं मिली। सेटिंग्स में माइक चालू करो।',
     call: 'कॉल करो',
     listeningCaption: 'मैं सुन रही हूँ…',
+    short: { idle: 'दबाकर बोलो', listening: 'सुन रही हूँ…', thinking: 'सोच रही हूँ…', speaking: 'बोल रही हूँ…' },
+    plan: 'आज का खाने का प्लान',
+    replay: 'जवाब फिर सुनो',
+    showChat: 'पूरी बात देखो',
+    mute: 'सखी की आवाज़ बंद करो',
+    unmute: 'सखी की आवाज़ चालू करो',
   },
 };
 
 // A goodbye with no voice to play (the web before a tap): long enough to read it, then Talk closes.
 const BYE_MS = 2500;
+
+// Mute or unmute Sakhi's voice (expo-audio's own property; set here, outside the component, for the React compiler).
+const silence = (p: { muted: boolean }, on: boolean) => {
+  p.muted = on;
+};
 
 // If two Talk screens are ever open at once (a double tap), only the newest speaks: never two voices.
 let newestTalk = 0;
@@ -106,9 +125,12 @@ export default function Talk() {
   const lang = useLang();
   const t = T[lang];
   const reduced = useReducedMotion();
-  // Opens on the conversation (8 Dec, Devansh): every answer stays on screen, one after another, and the small orb
-  // below listens by itself. The big orb is one tap away.
-  const [view, setView] = useState<'orb' | 'chat'>('chat');
+  // Opens on the voice view (9 Dec, Divya: the listening design; this reverses the 8 Dec "opens on the conversation").
+  // The written conversation is one tap away (bottom right), and every answer stays there.
+  const [view, setView] = useState<'orb' | 'chat'>('orb');
+  const [muted, setMuted] = useState(false);
+  const lastUrl = useRef<string | null>(null); // Sakhi's last answer, for "Replay answer"
+  const [canReplay, setCanReplay] = useState(false);
   const viewRef = useRef(view);
   useEffect(() => {
     viewRef.current = view; // the playback listener reads it
@@ -163,6 +185,8 @@ export default function Talk() {
       tell: r.tell, hospital: r.hospital });
     if (r.kind === 'danger') buzz('tick');
     const url = voiceUrl(r.audio);
+    lastUrl.current = url ?? null;
+    setCanReplay(!!url);
     if (speak && url) {
       player.replace({ uri: url });
       player.play();
@@ -312,6 +336,20 @@ export default function Talk() {
     }
   };
 
+  // Say the last answer again, from the start (cuts her turn short if she was being listened to).
+  const replay = async () => {
+    if (!lastUrl.current) return;
+    if (modeRef.current === 'listening') await giveUp();
+    player.seekTo(0);
+    player.play();
+    setSpoken(0);
+    setModeBoth('speaking');
+  };
+  const toggleMute = () => {
+    silence(player, !muted);
+    setMuted(!muted);
+  };
+
   const close = () => {
     clearTimeout(byeTimer.current);
     stopVad();
@@ -340,30 +378,48 @@ export default function Talk() {
   ) : null;
   const size = big ? 21 : 18;
 
+  // The voice view's next steps, once Sakhi has answered (never under a danger answer: its calls come first).
+  type Action = { id: 'replay' | 'plan' | 'chat' | 'ask'; label: string; icon?: 'bowl' | 'replay' | 'chat' };
+  const actions: Action[] = [
+    ...(lastSakhi && canReplay ? [{ id: 'replay', label: t.replay, icon: 'replay' } as const] : []),
+    { id: 'plan', label: t.plan, icon: 'bowl' },
+    { id: 'chat', label: t.showChat, icon: 'chat' },
+    ...chips.map((q) => ({ id: 'ask', label: q }) as const),
+  ];
+  const act = (a: Action) => {
+    if (a.id === 'replay') replay();
+    else if (a.id === 'plan') router.navigate('/food');
+    else if (a.id === 'chat') setView('chat');
+    else ask(a.label);
+  };
+  const showActions = !!lastSakhi && lastSakhi.kind !== 'danger' && (mode === 'idle' || mode === 'listening') && !inMood;
+
   return (
     <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
       {/* Header */}
       <View style={s.header}>
-        <PressScale onPress={close} label={t.back} style={s.round} glass>
-          <Icon name={view === 'orb' ? 'close' : 'back'} size={22} color={c.ink} />
+        <PressScale onPress={close} label={t.back} style={s.round}>
+          <Icon name="close" size={22} color={c.ink} />
         </PressScale>
-        <View style={s.fill}>
-          <Text style={s.title} accessibilityRole="header">Sakhi</Text>
-          <View style={s.statusRow} accessibilityLiveRegion="polite">
-            <View style={[s.dot, { backgroundColor: mode === 'idle' ? c.muted : c.teal }]} />
-            <Text style={[s.status, mode !== 'idle' && { color: c.tealInk }]}>{t.status[mode]}</Text>
-          </View>
+        {/* Who is talking now, in the middle: a rose dot while Sakhi listens, thinks or speaks */}
+        <View style={[s.fill, s.statusRow]} accessibilityLiveRegion="polite">
+          <View style={[s.dot, { backgroundColor: mode === 'idle' ? c.faint : c.rose }]} />
+          <Text style={s.status} accessibilityRole="header" numberOfLines={1}>{t.status[mode]}</Text>
         </View>
         {view === 'chat' && (
           <PressScale onPress={() => setBig(!big)} role="checkbox" checked={big} label={t.big}
-            style={[s.round, s.bigBtn, big && { backgroundColor: c.blush, borderColor: c.pink3 }]} glass={!big}>
+            style={[s.round, s.bigBtn, big && { backgroundColor: c.blush, borderColor: c.pink3 }]}>
             <Text style={[s.bigA, big && { color: c.roseD }]}>A<Text style={s.bigAPlus}>A</Text></Text>
           </PressScale>
         )}
-        {/* Switch between the voice orb and the written conversation (no animation: it's a view toggle) */}
-        <PressScale onPress={() => setView(view === 'orb' ? 'chat' : 'orb')} label={view === 'orb' ? t.chat : t.orb}
-          style={[s.round, s.bigBtn]} glass>
-          <Icon name={view === 'orb' ? 'chat' : 'mic'} size={20} color={c.rose} />
+        {/* Back to the voice view (in the voice view the switch sits by the controls, bottom right) */}
+        {view === 'chat' && (
+          <PressScale onPress={() => setView('orb')} label={t.orb} style={[s.round, s.bigBtn]}>
+            <Icon name="mic" size={20} color={c.rose} />
+          </PressScale>
+        )}
+        <PressScale onPress={() => router.push('/madad')} label={t.sos} style={s.sos}>
+          <Text style={s.sosText}>SOS</Text>
         </PressScale>
       </View>
 
@@ -372,6 +428,10 @@ export default function Talk() {
         <View style={s.voice}>
           {/* A danger reply is read whole: the orb steps back (60%) to give its words and buttons the room */}
           <View style={[s.orbArea, dangerShown && s.orbAreaDanger]}>
+            {/* A soft rose wash behind the orb */}
+            <View style={s.wash} pointerEvents="none">
+              <Glow color={c.heroC} opacity={0.3} />
+            </View>
             <Animated.View style={[mo.orbFit, dangerShown && mo.orbFitDanger]}>
               <Orb level={level} mode={mode} reduced={reduced} onPress={mic} label={t.hint[mode]} />
             </Animated.View>
@@ -384,9 +444,10 @@ export default function Talk() {
                 <Wave level={level} still={reduced} />
               </>
             ) : mode === 'thinking' ? (
+              // Her own words, big, while Sakhi thinks about them
               <>
-                {lastMaa && <Text style={s.captionSmall} numberOfLines={2}>“{lastMaa.text}”</Text>}
-                <Text style={s.captionMain}>{t.filler}</Text>
+                {lastMaa && <Text style={s.quote} numberOfLines={4}>“{lastMaa.text}”</Text>}
+                <Text style={s.captionSmall}>{t.filler}</Text>
               </>
             ) : lastSakhi ? (
               <Animated.View key={lastSakhi.id} style={[s.captionInner, mo.arrive]}>
@@ -420,14 +481,42 @@ export default function Talk() {
             ) : null}
           </View>
 
-          <View style={s.voiceDock}>
+          {/* After an answer: things to do next, rising in one after another */}
+          {showActions && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.actionsScroll} contentContainerStyle={s.actions}
+              keyboardShouldPersistTaps="handled">
+              {actions.map((a, i) => (
+                <Animated.View key={`${lastSakhi?.id}-${a.label}`} style={[!reduced && mo.arrive, { animationDelay: `${i * 70}ms` }]}>
+                  <PressScale onPress={() => act(a)} style={s.action}>
+                    {a.icon && <Icon name={a.icon} size={16} color={c.roseD} />}
+                    <Text style={s.actionText} numberOfLines={1}>{a.label}</Text>
+                  </PressScale>
+                </Animated.View>
+              ))}
+            </ScrollView>
+          )}
+
+          {/* The controls: who has the turn (with her voice's level) · the one button · sound and the conversation */}
+          <View style={s.controls}>
+            <View style={s.controlSide}>
+              <Wave level={level} still={reduced || mode !== 'listening'} mini />
+              <Text style={s.controlText} numberOfLines={1}>{t.short[mode]}</Text>
+            </View>
             <PressScale onPress={mic} disabled={mode === 'thinking'} label={t.hint[mode]}
-              style={[s.mic, mode === 'listening' && { backgroundColor: c.teal }, mode === 'thinking' && { opacity: 0.6 }]}>
-              <Icon name={mode === 'listening' ? 'check' : mode === 'speaking' ? 'pause' : 'mic'} size={30} color="#FFFFFF" />
+              style={[s.mic, mode === 'thinking' && { opacity: 0.6 }]}>
+              <Icon name={mode === 'listening' ? 'check' : mode === 'speaking' ? 'pause' : 'mic'} size={28} color="#FFFFFF" />
             </PressScale>
-            <Text style={s.hint}>{t.hint[mode]}</Text>
-            {laterBtn}
+            <View style={[s.controlSide, s.controlRight]}>
+              <PressScale onPress={toggleMute} role="checkbox" checked={muted} label={muted ? t.unmute : t.mute}
+                style={[s.round, s.bigBtn, muted && { backgroundColor: c.blush, borderColor: c.pink3 }]}>
+                <Icon name={muted ? 'volumeOff' : 'volume'} size={20} color={muted ? c.roseD : c.muted} />
+              </PressScale>
+              <PressScale onPress={() => setView('chat')} label={t.chat} style={[s.round, s.bigBtn]}>
+                <Icon name="chat" size={20} color={c.muted} />
+              </PressScale>
+            </View>
           </View>
+          {laterBtn}
         </View>
       ) : (
         // ---- Chat view: the written conversation, sources, saving, question chips ----
@@ -562,19 +651,35 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
 
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 10 },
-  round: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: f.bold, fontSize: 21, lineHeight: 26, color: c.rose },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 8, minHeight: 56 },
+  round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  status: { fontFamily: f.medium, fontSize: 14, color: c.muted },
-  bigBtn: { borderWidth: 1.5, borderColor: c.border },
+  status: { flexShrink: 1, fontFamily: f.semi, fontSize: 16, lineHeight: 22, color: c.ink },
+  bigBtn: { borderWidth: 1, borderColor: c.border, backgroundColor: c.card },
+  sos: { height: 32, borderRadius: 16, paddingHorizontal: 12, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' },
+  sosText: { fontFamily: f.bold, fontSize: 12, color: c.card, letterSpacing: 0.4 },
   bigA: { fontFamily: f.bold, fontSize: 14, color: c.muted },
   bigAPlus: { fontSize: 20 },
 
   // Voice view
   voice: { flex: 1, alignItems: 'center', paddingHorizontal: 24 },
   orbArea: { flex: 1, minHeight: 300, alignItems: 'center', justifyContent: 'center' },
+  wash: { position: 'absolute', width: 440, height: 440 },
+  quote: { fontFamily: f.semi, fontSize: 22, lineHeight: 31, color: c.ink, textAlign: 'center' },
+  actionsScroll: { flexGrow: 0, alignSelf: 'stretch', marginHorizontal: -24, marginBottom: 4 },
+  actions: { gap: 8, paddingHorizontal: 24, paddingVertical: 6 },
+  action: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 999,
+    borderWidth: 1, borderColor: c.border, backgroundColor: c.card,
+  },
+  actionText: { fontFamily: f.semi, fontSize: 14, color: c.ink, maxWidth: 260 },
+  controls: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', paddingTop: 8, paddingBottom: 10 },
+  controlSide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  controlRight: { justifyContent: 'flex-end' },
+  controlText: { flexShrink: 1, fontFamily: f.semi, fontSize: 14, color: c.muted },
+  waveMini: { gap: 3, height: 22 },
+  waveBarMini: { width: 3, height: 20, borderRadius: 1.5, backgroundColor: c.rose },
   orbAreaDanger: { flexGrow: 0, flexShrink: 0, minHeight: 168, height: 168 },
   caption: { minHeight: 132, width: '100%', alignItems: 'center', justifyContent: 'flex-start', gap: 6 },
   captionInner: { alignItems: 'center', gap: 12, width: '100%' },
@@ -592,10 +697,9 @@ const s = StyleSheet.create({
   waveBarSmall: { width: 4, height: 22, borderRadius: 2, backgroundColor: '#FFFFFF' },
   listenBubble: { backgroundColor: c.teal, borderRadius: 20, borderBottomRightRadius: 6, paddingVertical: 10 },
   captionSmall: { fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.muted, textAlign: 'center' },
-  voiceDock: { alignItems: 'center', gap: 8, paddingTop: 8, paddingBottom: 12 },
   mic: {
-    width: 76, height: 76, borderRadius: 38, backgroundColor: c.rose, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 6, borderColor: c.blush,
+    width: 64, height: 64, borderRadius: 32, backgroundColor: c.rose, alignItems: 'center', justifyContent: 'center',
+    shadowColor: c.heroB, shadowOpacity: 0.32, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 8,
   },
   callPillRed: {
     flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 16, borderRadius: 999,
@@ -696,14 +800,14 @@ function Spoken({ text, said, style, whole }: { text: string; said: number; styl
 
 // While she talks: five bars that move with her voice (the same level that drives the orb), on the UI thread.
 const WAVE = [0.55, 0.85, 1, 0.8, 0.6];
-function Wave({ level, still, small }: { level: SharedValue<number>; still: boolean; small?: boolean }) {
+function Wave({ level, still, small, mini }: { level: SharedValue<number>; still: boolean; small?: boolean; mini?: boolean }) {
   return (
-    <View style={[s.wave, small && s.waveSmall]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {WAVE.map((k, i) => <Bar key={i} k={k} level={level} still={still} small={small} />)}
+    <View style={[s.wave, small && s.waveSmall, mini && s.waveMini]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {WAVE.map((k, i) => <Bar key={i} k={k} level={level} still={still} small={small} mini={mini} />)}
     </View>
   );
 }
-function Bar({ k, level, still, small }: { k: number; level: SharedValue<number>; still: boolean; small?: boolean }) {
-  const look = useAnimatedStyle(() => ({ transform: [{ scaleY: still ? 0.5 : 0.2 + Math.min(1, level.get() * k * 1.4) * 0.8 }] }));
-  return <Animated.View style={[s.waveBar, small && s.waveBarSmall, look]} />;
+function Bar({ k, level, still, small, mini }: { k: number; level: SharedValue<number>; still: boolean; small?: boolean; mini?: boolean }) {
+  const look = useAnimatedStyle(() => ({ transform: [{ scaleY: still ? 0.35 : 0.2 + Math.min(1, level.get() * k * 1.4) * 0.8 }] }));
+  return <Animated.View style={[s.waveBar, small && s.waveBarSmall, mini && s.waveBarMini, look]} />;
 }

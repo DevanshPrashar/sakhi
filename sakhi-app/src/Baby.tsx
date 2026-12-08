@@ -8,8 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import { getBaby, markVaccine, say, voiceUrl, type BabyInfo, type Reply, type VaccineStatus, type Visit } from './api';
 import { HospitalLink, TellRow } from './Help';
-import { c, f } from './theme';
-import { addToday, age, buzz, Celebrate, CSS_EASE_OUT, HeroGradient, Icon, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday, useTabSpace, useTabScroll } from './ui';
+import { c, cardBox, f } from './theme';
+import { addToday, age, buzz, Celebrate, CSS_EASE_OUT, HeaderActions, Icon, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday, useTabSpace, useTabScroll } from './ui';
 
 // The baby's name (from her first run) heads "this week" when she gave one; otherwise "your baby".
 // The baby was born on the mother's day 0, so her age is the mother's day since delivery.
@@ -28,9 +28,10 @@ const SIGNS = [
 const T = {
   en: {
     title: 'Baby',
-    sub: (day: number) => `Age: ${age(day, 'en').n} ${age(day, 'en').unit}`,
-    thisWeek: 'Your baby this week',
-    named: (n: string) => `${n} this week`,
+    sub: (day: number) => `Day ${day}`,
+    age: (day: number) => `Age: ${age(day, 'en').n} ${age(day, 'en').unit}`,
+    thisWeek: "This week's milestones",
+    yourBaby: 'Your baby',
     noDay: 'Tell Sakhi how many days since your delivery, and the vaccine dates will show here.',
     tell: 'Tell Sakhi',
     feeds: 'Feeds today',
@@ -40,7 +41,7 @@ const T = {
     nappyGoal: '/ 6+',
     nappyAdd: 'One more',
     vaccines: 'Vaccines',
-    card: 'As on the government vaccine card',
+    card: 'Govt. vaccine card',
     done: 'given',
     today: 'today',
     inDays: (n: number) => later(n, 'en'),
@@ -70,9 +71,10 @@ const T = {
   },
   hi: {
     title: 'बच्चा',
-    sub: (day: number) => `उम्र: ${age(day, 'hi').n} ${age(day, 'hi').unit}`,
-    thisWeek: 'इस हफ़्ते आपका बच्चा',
-    named: (n: string) => `इस हफ़्ते ${n}`,
+    sub: (day: number) => `दिन ${day}`,
+    age: (day: number) => `उम्र: ${age(day, 'hi').n} ${age(day, 'hi').unit}`,
+    thisWeek: 'इस हफ़्ते के पड़ाव',
+    yourBaby: 'आपका बच्चा',
     noDay: 'सखी को बताओ डिलीवरी को कितने दिन हुए, फिर टीके की तारीख़ यहाँ दिखेगी।',
     tell: 'सखी को बताओ',
     feeds: 'आज दूध',
@@ -123,6 +125,7 @@ type Help = null | { asking: true } | { reply: Reply } | { offline: true };
 export default function Baby() {
   const lang = useLang();
   const t = T[lang];
+  const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
   const tabScroll = useTabScroll(); // the tab bar steps aside as she scrolls down
   const hi = lang === 'hi';
@@ -152,7 +155,6 @@ export default function Baby() {
 
   // Shown at once; the server's answer replaces it, and a failed save puts the old mark back.
   const [burst, setBurst] = useState(0);
-  const insets = useSafeAreaInsets();
   // White status-bar text over the gradient, only while Baby is open.
   useFocusEffect(
     useCallback(() => {
@@ -229,42 +231,48 @@ export default function Baby() {
         // When help opens, bring the whole card into view, call buttons included.
         onContentSizeChange={() => showHelp && scroll.current?.scrollToEnd({ animated: !still })}
       >
-        {/* Your baby this week: the rose hero, the stage and two sourced facts (app/growth.json, never our own words) */}
-        <View style={[s.heroTop, { paddingTop: insets.top + 18 }]}>
-          <HeroGradient />
-          <Animated.View style={[s.heroHead, rise(0)]}>
-            <View style={s.fill}>
-              <Text style={s.heroTitle} accessibilityRole="header">{now ? (baby?.name ? t.named(baby.name) : t.thisWeek) : t.title}</Text>
-              {day !== null && (
-                <Text style={s.heroSub}>{now ? `${hi ? now.title_hi : now.title} · ${t.sub(day)}` : t.sub(day)}</Text>
-              )}
-            </View>
-            <BabyArt />
-          </Animated.View>
-          {now && (
-            <Animated.View style={[s.facts, rise(1)]}>
-              {(hi ? now.facts_hi : now.facts).map((fact) => (
-                <View key={fact} style={s.fact}>
-                  <View style={s.factDot} />
-                  <Text style={s.factText}>{fact}</Text>
-                </View>
-              ))}
-              <PressScale onPress={() => Linking.openURL(now.url)} role="link" style={s.heroSource}>
-                <Icon name="shield" size={14} color="#FFFFFF" />
-                <Text style={s.heroSourceText}>{now.source}</Text>
-              </PressScale>
-            </Animated.View>
-          )}
-        </View>
+        {/* The header is the baby (Direction D): the drawn baby, the name, the week and day; language and SOS */}
+        <Animated.View style={[s.profile, { paddingTop: insets.top + 12 }, rise(0)]}>
+          <View style={s.babyAvatar}><BabyArt /></View>
+          <View style={s.fill}>
+            <Text style={s.babyName} accessibilityRole="header" numberOfLines={1}>{baby?.name ?? t.yourBaby}</Text>
+            {day !== null && (
+              <Text style={s.hint}>{now ? `${hi ? now.title_hi : now.title} · ${t.sub(day)}` : t.sub(day)}</Text>
+            )}
+          </View>
+          <HeaderActions />
+        </Animated.View>
+        <View style={s.headLine} />
 
-        {/* Feeds and wet nappies today: the same counts as on Ghar. They float over the hero's edge. */}
-        <Animated.View style={[s.counters, s.lift, rise(1)]}>
+        {/* Feeds and wet nappies today: the same counts as on Ghar */}
+        <Animated.View style={[s.counters, rise(1)]}>
           <Counter label={t.feeds} n={feeds} goal={t.feedGoal} action={t.feedAdd} main onAdd={() => add('feeds', 8)} />
           <Counter label={t.nappies} n={nappies} goal={t.nappyGoal} action={t.nappyAdd} onAdd={() => add('nappies', 6)} />
         </Animated.View>
 
+        {/* This week: the stage's two sourced facts (app/growth.json, never our own words), folded on a tap */}
+        {now && (
+          <Animated.View style={[s.card, s.gap10, rise(2)]}>
+            <Text style={s.h2}>{t.thisWeek}</Text>
+            {(
+              <>
+                {(hi ? now.facts_hi : now.facts).map((fact) => (
+                  <View key={fact} style={s.fact}>
+                    <View style={s.factDot} />
+                    <Text style={s.factText}>{fact}</Text>
+                  </View>
+                ))}
+                <PressScale onPress={() => Linking.openURL(now.url)} role="link" style={s.source}>
+                  <Icon name="shield" size={16} color={c.teal} />
+                  <Text style={s.sourceText}>{now.source} ↗</Text>
+                </PressScale>
+              </>
+            )}
+          </Animated.View>
+        )}
+
         {/* Vaccines: she marks each visit in plain words; anything unsure: show the card at the next visit */}
-        <Animated.View style={[s.card, s.gap10, rise(2)]}>
+        <Animated.View style={[s.card, s.gap10, rise(3)]}>
           <Celebrate play={burst} />
           <View style={s.rowBetween}>
             <Text style={s.h2}>{t.vaccines}</Text>
@@ -335,7 +343,7 @@ export default function Baby() {
             </PressScale>
           </Animated.View>
         ) : (
-          <Animated.View style={[s.signs, rise(3)]}>
+          <Animated.View style={[s.signs, rise(4)]}>
             <View>
               <Text style={[s.h2, { color: c.redInk }]}>{t.signs}</Text>
               <Text style={s.hint}>{help ? t.asking : t.signsSub}</Text>
@@ -462,21 +470,16 @@ function Counter({ label, n, goal, action, main, onAdd }: {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
-  scroll: { paddingHorizontal: 18, paddingBottom: 24, gap: 14 },
-  heroTop: {
-    marginHorizontal: -18, paddingHorizontal: 20, paddingBottom: 70, gap: 14, overflow: 'hidden', zIndex: 0,
-    borderBottomLeftRadius: 32, borderBottomRightRadius: 32,
-  },
-  heroHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heroTitle: { fontFamily: f.bold, fontSize: 28, lineHeight: 34, color: '#FFFFFF', letterSpacing: -0.3 },
-  heroSub: { fontFamily: f.medium, fontSize: 16, color: c.onHero, marginTop: 2 },
-  facts: { gap: 10 },
+  scroll: { paddingHorizontal: 16, gap: 12 },
+  bleed: { marginHorizontal: -16 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+  headLine: { height: 1, backgroundColor: c.border, marginHorizontal: -16, marginBottom: 4 },
+  babyAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.blush, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  babyName: { fontFamily: f.bold, fontSize: 22, lineHeight: 28, color: c.ink, letterSpacing: -0.4 },
+  flip: { transform: [{ rotate: '90deg' }] },
   fact: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  factDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.pink2, marginTop: 8 },
-  factText: { flex: 1, fontFamily: f.medium, fontSize: 16, lineHeight: 23, color: '#FFFFFF' },
-  heroSource: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 36 },
-  heroSourceText: { fontFamily: f.semi, fontSize: 13, color: c.onHero, textDecorationLine: 'underline' },
-  lift: { marginTop: -52 },
+  factDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.rose, marginTop: 8 },
+  factText: { flex: 1, fontFamily: f.regular, fontSize: 14, lineHeight: 21, color: c.ink },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
   gap10: { gap: 10 },
 
@@ -484,55 +487,52 @@ const s = StyleSheet.create({
   avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: c.blush, alignItems: 'center', justifyContent: 'center' },
   h1: { fontFamily: f.bold, fontSize: 24, lineHeight: 30, color: c.ink },
   sub: { fontFamily: f.regular, fontSize: 15, color: c.muted },
-  h2: { fontFamily: f.bold, fontSize: 18, color: c.ink },
-  hint: { fontFamily: f.regular, fontSize: 14, color: c.muted },
+  h2: { fontFamily: f.semi, fontSize: 18, lineHeight: 24, color: c.ink },
+  hint: { fontFamily: f.medium, fontSize: 13, lineHeight: 18, color: c.muted },
 
-  card: {
-    backgroundColor: c.card, borderRadius: 16, padding: 16,
-    shadowColor: c.rose, shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 2,
-  },
+  card: { ...cardBox, padding: 16 },
 
-  counters: { flexDirection: 'row', gap: 10 },
-  counter: { flex: 1, gap: 6, padding: 14 },
+  counters: { flexDirection: 'row', gap: 12 },
+  counter: { flex: 1, gap: 8 },
   countRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
-  count: { fontFamily: f.bold, fontSize: 28, lineHeight: 32, color: c.ink },
-  goal: { fontFamily: f.medium, fontSize: 15, color: c.muted },
-  addBtn: { minHeight: 48, borderRadius: 14, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center' },
+  count: { fontFamily: f.bold, fontSize: 28, lineHeight: 32, color: c.ink, fontVariant: ['tabular-nums'] },
+  goal: { fontFamily: f.medium, fontSize: 14, color: c.muted },
+  addBtn: { minHeight: 44, borderRadius: 12, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
   addMain: { backgroundColor: c.rose },
   addSoft: { backgroundColor: c.blush },
-  addText: { fontFamily: f.bold, fontSize: 16 },
+  addText: { fontFamily: f.bold, fontSize: 15 },
 
   stop: { flexDirection: 'row', gap: 12 },
   rail: { alignItems: 'center', width: 24 },
   dot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   dotDone: { backgroundColor: c.teal },
-  dotNext: { borderWidth: 3, borderColor: c.rose, backgroundColor: c.card },
+  dotNext: { borderWidth: 2, borderColor: c.rose, backgroundColor: c.card },
   dotLater: { borderWidth: 2, borderColor: c.border },
   line: { width: 2, flex: 1, backgroundColor: c.line, marginTop: 2 },
   stopBody: { paddingBottom: 12 },
   when: { fontFamily: f.bold, fontSize: 16, color: c.ink },
-  whenNext: { color: c.rose },
+  whenNext: { color: c.roseD },
   whenLater: { fontFamily: f.semi, color: c.muted },
   names: { fontFamily: f.regular, fontSize: 14, lineHeight: 20, color: c.muted },
   gap6: { gap: 6 },
-  noDay: { backgroundColor: c.blush, borderRadius: 12, padding: 12, gap: 10 },
-  looks: { backgroundColor: c.blush, borderRadius: 12, padding: 12, gap: 2 },
+  noDay: { backgroundColor: c.sand, borderRadius: 12, padding: 12, gap: 10 },
+  looks: { backgroundColor: c.sand, borderRadius: 12, padding: 12, gap: 2 },
   looksQ: { fontFamily: f.bold, fontSize: 15, color: c.roseD },
-  looksText: { fontFamily: f.regular, fontSize: 16, lineHeight: 23, color: c.ink },
+  looksText: { fontFamily: f.regular, fontSize: 14, lineHeight: 21, color: c.ink },
   answers: { gap: 8, marginTop: 2 },
   answerOuter: { alignSelf: 'stretch' },
   answer: {
-    minHeight: 48, borderRadius: 14, paddingHorizontal: 14, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center',
+    minHeight: 48, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center',
   },
   answerMain: { backgroundColor: c.rose },
   answerSoft: { backgroundColor: c.blush },
   answerText: { fontFamily: f.bold, fontSize: 16, color: '#FFFFFF' },
   cardNote: { fontFamily: f.regular, fontSize: 15, lineHeight: 22, color: c.ink },
   change: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
-  changeText: { fontFamily: f.semi, fontSize: 15, color: c.roseD, textDecorationLine: 'underline' },
+  changeText: { fontFamily: f.semi, fontSize: 14, color: c.roseD },
   fail: { fontFamily: f.medium, fontSize: 15, color: c.redInk },
   source: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 40 },
-  sourceText: { fontFamily: f.bold, fontSize: 14, color: c.tealInk },
+  sourceText: { fontFamily: f.semi, fontSize: 12, color: c.tealInk },
 
   // One kind of depth per card: the danger-sign card has a border, no shadow.
   chipOther: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.card, borderWidth: 1.5, borderColor: c.redLine },
@@ -543,7 +543,7 @@ const s = StyleSheet.create({
   },
   answerLabel: { fontFamily: f.bold, fontSize: 15, color: c.roseD },
   answerSay: { fontFamily: f.regular, fontSize: 17, lineHeight: 25, color: c.ink },
-  signs: { backgroundColor: c.card, borderRadius: 16, borderWidth: 2, borderColor: c.redLine, padding: 16, gap: 12 },
+  signs: { backgroundColor: c.card, borderRadius: 16, borderWidth: 1, borderColor: c.redLine, padding: 16, gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 48, borderRadius: 24, paddingHorizontal: 16, backgroundColor: c.redL, justifyContent: 'center' },
   chipWait: { opacity: 0.5 },
@@ -581,8 +581,7 @@ const mo = css.create({
 // A small drawn baby for the hero: a round face, closed happy eyes, pink cheeks, one curl, wrapped in a blush blanket.
 function BabyArt() {
   return (
-    <Svg width={96} height={96} viewBox="0 0 96 96" aria-hidden>
-      <Circle cx="48" cy="48" r="46" fill="#FFFFFF" opacity={0.16} />
+    <Svg width={48} height={48} viewBox="4 6 88 88" aria-hidden>
       <Ellipse cx="48" cy="74" rx="34" ry="20" fill={c.pink2} />
       <Circle cx="48" cy="44" r="25" fill="#FFE0CC" />
       <Path d="M46 20c4-6 12-4 10 2" stroke={c.roseD} strokeWidth={3} fill="none" strokeLinecap="round" />

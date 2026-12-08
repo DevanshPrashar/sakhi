@@ -198,7 +198,7 @@ const s = StyleSheet.create({
   doneTitle: { fontFamily: f.bold, fontSize: 19, lineHeight: 24, color: c.tealInk },
   doneSub: { fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.ink },
 
-  failed: { backgroundColor: '#FDE4E2', borderRadius: 14, padding: 14, gap: 10 },
+  failed: { backgroundColor: c.redL, borderRadius: 14, padding: 14, gap: 10 },
   failedText: { fontFamily: f.semi, fontSize: 15, lineHeight: 21, color: c.redInk },
   retry: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1.5, borderColor: c.redInk, justifyContent: 'center' },
   retryText: { fontFamily: f.bold, fontSize: 15, color: c.redInk },

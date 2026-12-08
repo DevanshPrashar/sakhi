@@ -2,17 +2,16 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { timeline, type Face, type Timeline, type TimelineItem } from './api';
-import { c, f } from './theme';
-import { age, CSS_EASE_OUT, FaceIcon, Icon, later, monthOfLife, PressScale, useLang, type IconName, type Lang, useTabSpace, useTabScroll, Hero, useLightStatusBar } from './ui';
+import { c, cardBox, f } from './theme';
+import { CSS_EASE_OUT, FaceIcon, Icon, later, monthOfLife, PressScale, useLang, type IconName, type Lang, useTabSpace, useTabScroll, Hero } from './ui';
 
 // The server sends these too; this copy draws the calendar while it loads or when it can't be reached.
 
 const T = {
   en: {
     title: 'My journey',
-    dayOf: (d: number) => `${age(d, 'en').n} ${age(d, 'en').unit}`,
     monthDays: (first: number, last: number) => `days ${first}–${last}`,
     calendar: (name: string, d: number, tk: number[]) =>
       `${name}, today is day ${d}.` + (tk.length ? ` Vaccines: days ${tk.join(', ')}.` : ''),
@@ -40,12 +39,11 @@ const T = {
     noDaySub: 'Then your journey shows here: vaccines and check-ins.',
     tell: 'Tell Sakhi',
     felt: 'How you have felt',
-    feltSub: 'Your taps on Ghar, the last 2 weeks',
-    feltEmpty: 'Tap a face on Ghar each day, and your days will show here.',
+    feltSub: 'Your taps on Home, the last 2 weeks',
+    feltEmpty: 'Tap a face on Home each day, and your days will show here.',
   },
   hi: {
     title: 'मेरा सफ़र',
-    dayOf: (d: number) => `${age(d, 'hi').n} ${age(d, 'hi').unit}`,
     monthDays: (first: number, last: number) => `दिन ${first}–${last}`,
     calendar: (name: string, d: number, tk: number[]) =>
       `${name}, आज दिन ${d}।` + (tk.length ? ` टीके: दिन ${tk.join(', ')}।` : ''),
@@ -83,7 +81,6 @@ export default function Safar() {
   const lang = useLang();
   const t = T[lang];
   const tabSpace = useTabSpace();
-  useLightStatusBar();
   const tabScroll = useTabScroll(); // the tab bar steps aside as she scrolls down
   const hi = lang === 'hi';
   const still = useReducedMotion();
@@ -112,14 +109,14 @@ export default function Safar() {
   return (
     <View style={s.safe}>
       <Animated.ScrollView onScroll={tabScroll} scrollEventThrottle={16} contentContainerStyle={[s.scroll, { paddingBottom: tabSpace }]}>
-        {/* The rose hero: her journey and how far along it she is */}
+        {/* The header: her journey and how far along it she is */}
         <View style={s.bleed}>
-          <Hero title={t.title} sub={day !== null ? `${t.dayOf(day)} · ${monthOfLife(day, lang).name}` : undefined} overlap={!!data} />
+          <Hero title={t.title} sub={day !== null ? `${t.day(day)} · ${monthOfLife(day, lang).name}` : undefined} />
         </View>
 
-        {/* This month of the baby's life, day by day: there is always a next month. It floats over the hero's edge. */}
+        {/* This month of the baby's life, day by day: there is always a next month. */}
         {day !== null ? (
-          <Animated.View style={[s.card, s.gap10, s.lift, rise(1)]}>
+          <Animated.View style={[s.card, s.gap12, rise(1)]}>
             <Calendar day={day} vaccineDays={vaccines.map((v) => v.day)} t={t} lang={lang} />
             <View style={s.legend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Legend swatch={s.swToday} text={t.today} />
@@ -128,11 +125,11 @@ export default function Safar() {
             </View>
           </Animated.View>
         ) : data ? (
-          <Animated.View style={[s.card, s.empty, s.lift, rise(1)]}>
+          <Animated.View style={[s.card, s.empty, rise(1)]}>
             <Text style={s.emptyTitle}>{t.noDay}</Text>
             <Text style={s.sub}>{t.noDaySub}</Text>
             <PressScale onPress={() => router.navigate('/talk')} style={s.askBtn}>
-              <Icon name="mic" size={20} color="#FFFFFF" />
+              <Icon name="mic" size={20} color={c.card} />
               <Text style={s.askText}>{t.tell}</Text>
             </PressScale>
           </Animated.View>
@@ -140,8 +137,8 @@ export default function Safar() {
 
         {/* How she has felt: her daily face on Ghar, as a soft line over two weeks (a log, not a score) */}
         {day !== null && data && (
-          <Animated.View style={[s.card, s.gap10, rise(2)]}>
-            <View>
+          <Animated.View style={[s.card, s.gap12, rise(2)]}>
+            <View style={s.gap2}>
               <Text style={s.h2}>{t.felt}</Text>
               <Text style={s.caption}>{t.feltSub}</Text>
             </View>
@@ -151,7 +148,7 @@ export default function Safar() {
 
         {/* Aage: what comes next */}
         {day !== null && (unmarked || nextVaccine || data?.mood_due_in != null) && (
-          <Animated.View style={[s.card, s.gap4, rise(2)]}>
+          <Animated.View style={[s.card, s.gap4, rise(3)]}>
             <Text style={[s.h2, s.soFar]}>{t.ahead}</Text>
             {/* A visit whose date came and is not marked, and the next real date: both, so neither hides the other */}
             {unmarked && (
@@ -165,10 +162,10 @@ export default function Safar() {
         )}
 
         {/* Ab tak: what has happened, newest first */}
-        <Animated.View style={[s.card, rise(3)]}>
+        <Animated.View style={[s.card, rise(4)]}>
           <Text style={[s.h2, s.soFar]}>{t.soFar}</Text>
           {data?.items.map((item, i) => (
-            <Row key={`${item.kind}-${item.at}-${i}`} label={item.day !== null ? t.day(item.day) : shortDate(item.at, hi)}>
+            <Row key={`${item.kind}-${item.at}-${i}`} last={i === data.items.length - 1} label={item.day !== null ? t.day(item.day) : shortDate(item.at, hi)}>
               <ItemText item={item} t={t} hi={hi} />
             </Row>
           ))}
@@ -177,7 +174,7 @@ export default function Safar() {
               <Text style={s.emptyTitle}>{t.empty}</Text>
               <Text style={s.sub}>{t.emptySub}</Text>
               <PressScale onPress={() => router.navigate('/talk')} style={s.askBtn}>
-                <Icon name="mic" size={20} color="#FFFFFF" />
+                <Icon name="mic" size={20} color={c.card} />
                 <Text style={s.askText}>{t.ask}</Text>
               </PressScale>
             </View>
@@ -192,8 +189,8 @@ export default function Safar() {
           )}
         </Animated.View>
 
-        <Animated.View style={[s.after, rise(4)]}>
-          <Icon name="heart" size={22} color={c.roseD} />
+        <Animated.View style={[s.after, rise(5)]}>
+          <Icon name="heart" size={20} color={c.sage} />
           <Text style={s.afterText}>{t.after}</Text>
         </Animated.View>
       </Animated.ScrollView>
@@ -208,7 +205,7 @@ function Calendar({ day, vaccineDays, t, lang }: { day: number; vaccineDays: num
   const inMonth = (d: number) => d >= m.first && d <= m.last;
   const rows = Array.from({ length: 5 }, (_, r) => Array.from({ length: 6 }, (_, i) => m.first + r * 6 + i));
   return (
-    <View style={s.gap10}>
+    <View style={s.gap12}>
       <View style={s.monthRow}>
         <Text style={s.h2}>{m.name}</Text>
         <Text style={s.caption}>{t.monthDays(m.first, m.last)}</Text>
@@ -233,24 +230,40 @@ function Calendar({ day, vaccineDays, t, lang }: { day: number; vaccineDays: num
 // The last 14 days left to right (today at the right edge), very low at the bottom, very good at the top. Each day
 // she tapped is a dot in that face's colour; a line joins them. Days without a tap stay empty, never guessed.
 function FeltLine({ feelings, today }: { feelings: { day: number | null; face: Face }[]; today: number }) {
-  const W = 300, H = 110, X0 = 20, Y0 = 92, STEP = (W - 2 * X0) / 13;
+  const W = 300, H = 120, X0 = 12, Y0 = 100, STEP = (W - 2 * X0) / 13;
   const pts = feelings
-    .filter((f) => f.day !== null)
-    .map((f) => ({ x: X0 + (13 - (today - f.day!)) * STEP, y: Y0 - ((f.face - 1) / 4) * 72, face: f.face }));
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
+    .filter((f) => f.day !== null && today - f.day! <= 13)
+    .map((f) => ({ x: X0 + (13 - (today - f.day!)) * STEP, y: Y0 - ((f.face - 1) / 4) * 80, face: f.face }))
+    .sort((a, b) => a.x - b.x);
+  // A smooth line through her days (each bend eased halfway between two days), and a soft fill under it
+  const line = pts.map((p, i) => {
+    if (!i) return `M${p.x} ${p.y}`;
+    const q = pts[i - 1], mx = (q.x + p.x) / 2;
+    return `C${mx} ${q.y} ${mx} ${p.y} ${p.x} ${p.y}`;
+  }).join(' ');
+  const area = pts.length > 1 ? `${line} L${pts[pts.length - 1].x} ${Y0} L${pts[0].x} ${Y0} Z` : '';
+  const end = pts[pts.length - 1];
   return (
     <View style={s.feltRow} accessible accessibilityLabel={pts.map((p) => p.face).join(', ')}>
-      {/* The scale runs up the side, like the chart: very good at the top, very low at the bottom */}
+      {/* The scale runs up the side: very good at the top, okay in the middle, very low at the bottom */}
       <View style={[s.feltScale, { height: H }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <FaceIcon face={5} size={20} />
-        <FaceIcon face={1} size={20} />
+        <FaceIcon face={5} size={22} />
+        <FaceIcon face={3} size={22} />
+        <FaceIcon face={1} size={22} />
       </View>
       <Svg style={s.fill} height={H} viewBox={`0 0 ${W} ${H}`}>
-        {[0, 1, 2, 3, 4].map((k) => (
-          <Path key={k} d={`M${X0} ${Y0 - k * 18}H${W - X0}`} stroke={c.line} strokeWidth={1} />
+        <Defs>
+          <LinearGradient id="feltFill" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={c.rose} stopOpacity={0.18} />
+            <Stop offset="1" stopColor={c.rose} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        {[0, 1, 2].map((k) => (
+          <Path key={k} d={`M${X0} ${Y0 - k * 40}H${W - X0}`} stroke={c.line} strokeWidth={1} />
         ))}
-        {pts.length > 1 && <Path d={line} stroke={c.pink3} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
-        {pts.map((p) => <Circle key={p.x} cx={p.x} cy={p.y} r={6} fill="#FFFFFF" stroke={c.rose} strokeWidth={2.5} />)}
+        {area ? <Path d={area} fill="url(#feltFill)" /> : null}
+        {pts.length > 1 && <Path d={line} stroke={c.rose} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+        {end && <Circle cx={end.x} cy={end.y} r={6} fill={c.card} stroke={c.rose} strokeWidth={2.5} />}
       </Svg>
     </View>
   );
@@ -261,12 +274,14 @@ function Ahead({ icon, text, when, onPress }: { icon: IconName; text: string; wh
   const body = (
     <>
       <View style={s.aheadIcon}>
-        <Icon name={icon} size={18} color={c.rose} />
+        <Icon name={icon} size={20} color={c.tealInk} />
       </View>
-      <Text style={[s.rowText, s.fill]}>
-        {text}
-        {when && <Text style={s.muted}> · {when}</Text>}
-      </Text>
+      <Text style={[s.rowText, s.fill]}>{text}</Text>
+      {when && (
+        <View style={s.badge}>
+          <Text style={s.badgeText}>{when.charAt(0).toUpperCase() + when.slice(1)}</Text>
+        </View>
+      )}
       {onPress && <Icon name="chevron" size={20} color={c.muted} />}
     </>
   );
@@ -286,9 +301,9 @@ function Legend({ swatch, text }: { swatch: object; text: string }) {
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, last, children }: { label: string; last?: boolean; children: ReactNode }) {
   return (
-    <View style={s.row}>
+    <View style={[s.row, last && s.rowLast]}>
       <Text style={s.rowDay}>{label}</Text>
       <View style={s.fill}>{children}</View>
     </View>
@@ -320,62 +335,60 @@ const s = StyleSheet.create({
   feltScale: { justifyContent: 'space-between', paddingTop: 10, paddingBottom: 8 },
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
-  scroll: { paddingHorizontal: 18, paddingBottom: 24, gap: 14 },
-  bleed: { marginHorizontal: -18 }, // the hero runs edge to edge, out past the scroll's side padding
-  lift: { marginTop: -50 },
-  gap10: { gap: 10 },
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  h1: { fontFamily: f.bold, fontSize: 26, lineHeight: 40, color: c.ink }, // room for the line along the top of Devanagari
-  h2: { fontFamily: f.bold, fontSize: 18, color: c.ink },
-  sub: { fontFamily: f.regular, fontSize: 15, color: c.muted },
-  muted: { color: c.muted },
+  scroll: { paddingHorizontal: 16, gap: 12 },
+  bleed: { marginHorizontal: -16 }, // the header runs edge to edge, out past the scroll's side padding
+  gap2: { gap: 2 },
+  gap4: { gap: 4 },
+  gap12: { gap: 12 },
+  h2: { fontFamily: f.semi, fontSize: 18, lineHeight: 24, color: c.ink },
+  sub: { fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.muted },
+  caption: { fontFamily: f.medium, fontSize: 13, lineHeight: 18, color: c.muted },
 
-  card: {
-    backgroundColor: c.card, borderRadius: 16, padding: 14,
-    shadowColor: c.rose, shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 2,
-  },
+  card: { ...cardBox, padding: 16 },
 
+  monthRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   grid: { gap: 6 },
   week: { flexDirection: 'row', gap: 6 },
-  cell: { flex: 1, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  gone: { backgroundColor: c.pink2 },
+  cell: { flex: 1, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  gone: { backgroundColor: c.blush },
   today: { backgroundColor: c.rose },
   ahead: { backgroundColor: c.bg },
-  cellText: { fontFamily: f.semi, fontSize: 14, color: c.muted },
+  cellText: { fontFamily: f.medium, fontSize: 14, color: c.muted, fontVariant: ['tabular-nums'] },
   goneText: { color: c.roseD },
-  todayText: { color: '#FFFFFF', fontFamily: f.bold },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  todayText: { color: c.card, fontFamily: f.bold },
+  dot: { position: 'absolute', bottom: 3, width: 5, height: 5, borderRadius: 3, backgroundColor: c.sage },
+  dotOnToday: { backgroundColor: c.card },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  swatch: { width: 14, height: 14, borderRadius: 4 },
+  swatch: { width: 12, height: 12, borderRadius: 4 },
   swToday: { backgroundColor: c.rose },
-  swGone: { backgroundColor: c.pink2 },
+  swGone: { backgroundColor: c.blush, borderWidth: 1, borderColor: c.pink2 },
+  swVaccine: { width: 8, height: 8, borderRadius: 4, marginHorizontal: 2, backgroundColor: c.sage },
   legendText: { fontFamily: f.regular, fontSize: 13, color: c.muted },
 
   soFar: { marginBottom: 4 },
-  gap4: { gap: 4 },
-  caption: { fontFamily: f.semi, fontSize: 14, color: c.muted },
-  monthRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  dot: { position: 'absolute', bottom: 3, width: 6, height: 6, borderRadius: 3, backgroundColor: c.rose },
-  dotOnToday: { backgroundColor: '#FFFFFF' },
-  swVaccine: { width: 8, height: 8, borderRadius: 4, marginHorizontal: 3, backgroundColor: c.rose },  aheadRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
-  aheadIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.blush, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.line },
-  rowDay: { minWidth: 56, fontFamily: f.bold, fontSize: 14, lineHeight: 23, color: c.muted },
-  rowText: { fontFamily: f.regular, fontSize: 16, lineHeight: 23, color: c.ink },
+  aheadRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+  aheadIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.tealL, alignItems: 'center', justifyContent: 'center' },
+  badge: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: c.tealL },
+  badgeText: { fontFamily: f.semi, fontSize: 13, lineHeight: 17, color: c.tealInk },
+  row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
+  rowLast: { borderBottomWidth: 0, paddingBottom: 0 },
+  rowDay: { minWidth: 56, fontFamily: f.semi, fontSize: 13, lineHeight: 22, color: c.muted },
+  rowText: { fontFamily: f.regular, fontSize: 15, lineHeight: 22, color: c.ink },
 
   empty: { alignItems: 'flex-start', gap: 6, paddingTop: 10 },
-  emptyTitle: { fontFamily: f.bold, fontSize: 16, color: c.ink },
+  emptyTitle: { fontFamily: f.semi, fontSize: 16, lineHeight: 22, color: c.ink },
   askBtn: {
     minHeight: 48, borderRadius: 14, paddingHorizontal: 18, marginTop: 4, backgroundColor: c.rose,
     flexDirection: 'row', gap: 8, alignItems: 'center',
   },
-  askText: { fontFamily: f.bold, fontSize: 16, color: '#FFFFFF' },
+  askText: { fontFamily: f.bold, fontSize: 16, color: c.card },
   fail: { fontFamily: f.medium, fontSize: 15, color: c.redInk },
   retryBtn: { minHeight: 48, borderRadius: 14, paddingHorizontal: 18, backgroundColor: c.blush, justifyContent: 'center' },
   retryText: { fontFamily: f.bold, fontSize: 16, color: c.roseD },
 
-  after: { backgroundColor: c.blush, borderRadius: 16, padding: 14, flexDirection: 'row', gap: 10, alignItems: 'center' },
-  afterText: { flex: 1, fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.roseD },
+  after: { backgroundColor: c.tealL, borderRadius: 16, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  afterText: { flex: 1, fontFamily: f.regular, fontSize: 14, lineHeight: 21, color: c.tealInk },
 });
 
 // Styles that carry Reanimated CSS animations (RN's own StyleSheet types don't know them).

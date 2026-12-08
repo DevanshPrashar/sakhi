@@ -4,7 +4,14 @@ import {
   NotoSansDevanagari_600SemiBold,
   NotoSansDevanagari_700Bold,
 } from '@expo-google-fonts/noto-sans-devanagari';
-import { Roboto_400Regular, Roboto_500Medium, Roboto_600SemiBold, Roboto_700Bold, useFonts } from '@expo-google-fonts/roboto';
+import { Lora_600SemiBold } from '@expo-google-fonts/lora';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  useFonts,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { setAudioModeAsync } from 'expo-audio';
 import { Stack } from 'expo-router/stack';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -17,8 +24,9 @@ import { c } from '../theme';
 
 export default function Layout() {
   const [loaded] = useFonts({
-    Roboto_400Regular, Roboto_500Medium, Roboto_600SemiBold, Roboto_700Bold,
+    PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
     NotoSansDevanagari_400Regular, NotoSansDevanagari_500Medium, NotoSansDevanagari_600SemiBold, NotoSansDevanagari_700Bold,
+    Lora_600SemiBold, // the Sakhi wordmark only
   });
   const { width, height } = useWindowDimensions();
   const phase = usePhase();
@@ -42,6 +50,7 @@ export default function Layout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="talk" options={{ animation: 'fade' }} />
         <Stack.Screen name="madad" />
+        <Stack.Screen name="meal" />
       </Stack.Protected>
       <Stack.Protected guard={phase === 'out'}>
         <Stack.Screen name="login" />
@@ -87,8 +96,8 @@ const s = StyleSheet.create({
     borderColor: c.ink,
     backgroundColor: c.bg,
     overflow: 'hidden',
-    shadowColor: c.roseD,
-    shadowOpacity: 0.25,
+    shadowColor: c.ink,
+    shadowOpacity: 0.18,
     shadowRadius: 40,
     shadowOffset: { width: 0, height: 24 },
   },
