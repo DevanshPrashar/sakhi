@@ -33,7 +33,7 @@ export function store<T>(init: T) {
 // ---- Language: Hindi (Devanagari) or English, one switch for the whole app; never Hinglish ----
 // The screens follow this switch; Sakhi's voice follows the language she speaks (the server detects it each turn).
 export type Lang = 'en' | 'hi';
-const langStore = store<Lang>('hi');
+const langStore = store<Lang>('en'); // a new user starts in English (9 Dec); the हिं pill on every screen switches
 export const setLang = langStore.set;
 export const getLang = langStore.get; // for calls made outside a screen (api.ts)
 export const useLang = langStore.useValue;
@@ -155,8 +155,8 @@ const glass = StyleSheet.create({
   },
 });
 
-// The docked tab bar (68 high, plus the safe area) covers the bottom of each tab, and the Sakhi mic rises 14 above
-// it: scroll content ends this far up, so nothing hides under them (the spec's 104 px).
+// The floating glass tab bar (68 high on the web; the platform's own on a phone) and the Sakhi orb cover the bottom
+// of each tab: scroll content ends this far up, so nothing hides under them.
 export const TAB_BAR_H = 68;
 export function useTabSpace() {
   return useSafeAreaInsets().bottom + TAB_BAR_H + 36;

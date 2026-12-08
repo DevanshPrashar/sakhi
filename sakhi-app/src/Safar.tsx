@@ -1,9 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { timeline, type Face, type Timeline, type TimelineItem } from './api';
+import { timeline, type Face, type Timeline } from './api';
 import { c, cardBox, f } from './theme';
 import { CSS_EASE_OUT, FaceIcon, Icon, later, monthOfLife, PressScale, useLang, type IconName, type Lang, useTabSpace, useTabScroll, Hero } from './ui';
 
@@ -22,16 +22,7 @@ const T = {
     moodNext: 'Check-in',
     today: 'Today',
     gone: 'Gone by',
-    soFar: 'So far',
     day: (d: number) => `Day ${d}`,
-    question: (topic: string | null) => (topic ? `Asked about ${topic}` : 'Asked Sakhi a question'),
-    mood: { ok: 'Did the check-in: feeling okay', mid: 'Did the check-in: feeling a little low', high: 'Did the check-in: feeling very low' },
-    alert: { mother: 'Told Sakhi a danger sign', baby: 'Told Sakhi a danger sign in the baby', sos: 'Pressed the help button' },
-    vaccineGiven: (w: string) => `Vaccines given: ${w}`,
-    vaccineCheck: (w: string) => `Vaccines (${w}): show the card at the next visit`,
-    empty: 'Nothing here yet.',
-    emptySub: 'Whatever you talk about with Sakhi will show here.',
-    ask: 'Ask Sakhi',
     loadFail: "Can't show this now. Can't reach the server.",
     retry: 'Try again',
     after: 'Sakhi is with you every day, today and months from now: your baby\'s vaccines, feeding, and how you feel.',
@@ -54,16 +45,7 @@ const T = {
     moodNext: 'हाल-चेक',
     today: 'आज',
     gone: 'बीत गए',
-    soFar: 'अब तक',
     day: (d: number) => `दिन ${d}`,
-    question: (topic: string | null) => (topic ? `सवाल पूछा: ${topic} के बारे में` : 'सखी से सवाल पूछा'),
-    mood: { ok: 'हाल-चेक दिया: मन ठीक', mid: 'हाल-चेक दिया: मन थोड़ा भारी', high: 'हाल-चेक दिया: मन बहुत भारी' },
-    alert: { mother: 'ख़तरे का निशान बताया', baby: 'बच्चे के ख़तरे का निशान बताया', sos: 'मदद का बटन दबाया' },
-    vaccineGiven: (w: string) => `टीके लग गए: ${w}`,
-    vaccineCheck: (w: string) => `टीके (${w}): अगली बार कार्ड दिखाना`,
-    empty: 'अभी यहाँ कुछ नहीं है।',
-    emptySub: 'सखी से जो भी बात करोगी, वो यहाँ दिखेगा।',
-    ask: 'सखी से पूछो',
     loadFail: 'अभी नहीं दिख रहा। सर्वर से जुड़ नहीं पा रहे।',
     retry: 'फिर से कोशिश करो',
     after: 'सखी हर दिन साथ है, आज भी और महीनों बाद भी: बच्चे के टीके, दूध और आपका मन।',
@@ -149,7 +131,7 @@ export default function Safar() {
         {/* Aage: what comes next */}
         {day !== null && (unmarked || nextVaccine || data?.mood_due_in != null) && (
           <Animated.View style={[s.card, s.gap4, rise(3)]}>
-            <Text style={[s.h2, s.soFar]}>{t.ahead}</Text>
+            <Text style={[s.h2, s.headGap]}>{t.ahead}</Text>
             {/* A visit whose date came and is not marked, and the next real date: both, so neither hides the other */}
             {unmarked && (
               <Ahead icon="shield" text={t.vaccineAsk(w(unmarked))} onPress={() => router.navigate('/baby')} />
@@ -161,35 +143,16 @@ export default function Safar() {
           </Animated.View>
         )}
 
-        {/* Ab tak: what has happened, newest first */}
-        <Animated.View style={[s.card, rise(4)]}>
-          <Text style={[s.h2, s.soFar]}>{t.soFar}</Text>
-          {data?.items.map((item, i) => (
-            <Row key={`${item.kind}-${item.at}-${i}`} last={i === data.items.length - 1} label={item.day !== null ? t.day(item.day) : shortDate(item.at, hi)}>
-              <ItemText item={item} t={t} hi={hi} />
-            </Row>
-          ))}
-          {data && data.items.length === 0 && (
-            <View style={s.empty}>
-              <Text style={s.emptyTitle}>{t.empty}</Text>
-              <Text style={s.sub}>{t.emptySub}</Text>
-              <PressScale onPress={() => router.navigate('/talk')} style={s.askBtn}>
-                <Icon name="mic" size={20} color={c.card} />
-                <Text style={s.askText}>{t.ask}</Text>
-              </PressScale>
-            </View>
-          )}
-          {failed && !data && (
-            <View style={s.empty}>
-              <Text style={s.fail}>{t.loadFail}</Text>
-              <PressScale onPress={load} style={s.retryBtn}>
-                <Text style={s.retryText}>{t.retry}</Text>
-              </PressScale>
-            </View>
-          )}
-        </Animated.View>
+        {failed && !data && (
+          <View style={[s.card, s.empty]}>
+            <Text style={s.fail}>{t.loadFail}</Text>
+            <PressScale onPress={load} style={s.retryBtn}>
+              <Text style={s.retryText}>{t.retry}</Text>
+            </PressScale>
+          </View>
+        )}
 
-        <Animated.View style={[s.after, rise(5)]}>
+        <Animated.View style={[s.after, rise(4)]}>
           <Icon name="heart" size={20} color={c.sage} />
           <Text style={s.afterText}>{t.after}</Text>
         </Animated.View>
@@ -301,35 +264,6 @@ function Legend({ swatch, text }: { swatch: object; text: string }) {
   );
 }
 
-function Row({ label, last, children }: { label: string; last?: boolean; children: ReactNode }) {
-  return (
-    <View style={[s.row, last && s.rowLast]}>
-      <Text style={s.rowDay}>{label}</Text>
-      <View style={s.fill}>{children}</View>
-    </View>
-  );
-}
-
-function ItemText({ item, t, hi }: { item: TimelineItem; t: Words; hi: boolean }) {
-  switch (item.kind) {
-    case 'question':
-      return <Text style={s.rowText}>{t.question(hi ? item.topic_hi : item.topic)}</Text>;
-    case 'mood':
-      return <Text style={s.rowText}>{t.mood[item.level]}</Text>;
-    case 'alert':
-      return <Text style={s.rowText}>{t.alert[item.alert]}</Text>;
-    case 'vaccine': {
-      const w = hi ? item.when_hi : item.when;
-      return <Text style={s.rowText}>{item.status === 'given' ? t.vaccineGiven(w) : t.vaccineCheck(w)}</Text>;
-    }
-  }
-}
-
-// Only for a mother whose delivery date is unknown: the item shows its date instead of her day.
-function shortDate(at: string, hi: boolean) {
-  return new Date(at).toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' });
-}
-
 const s = StyleSheet.create({
   feltRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   feltScale: { justifyContent: 'space-between', paddingTop: 10, paddingBottom: 8 },
@@ -366,14 +300,11 @@ const s = StyleSheet.create({
   swVaccine: { width: 8, height: 8, borderRadius: 4, marginHorizontal: 2, backgroundColor: c.sage },
   legendText: { fontFamily: f.regular, fontSize: 13, color: c.muted },
 
-  soFar: { marginBottom: 4 },
+  headGap: { marginBottom: 4 },
   aheadRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   aheadIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.tealL, alignItems: 'center', justifyContent: 'center' },
   badge: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: c.tealL },
   badgeText: { fontFamily: f.semi, fontSize: 13, lineHeight: 17, color: c.tealInk },
-  row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
-  rowLast: { borderBottomWidth: 0, paddingBottom: 0 },
-  rowDay: { minWidth: 56, fontFamily: f.semi, fontSize: 13, lineHeight: 22, color: c.muted },
   rowText: { fontFamily: f.regular, fontSize: 15, lineHeight: 22, color: c.ink },
 
   empty: { alignItems: 'flex-start', gap: 6, paddingTop: 10 },

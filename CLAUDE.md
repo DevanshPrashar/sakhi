@@ -66,7 +66,7 @@ Safety: never run `design/scripts/*/generate.py` (the logo and icon generators i
 - **Health text comes only from the server** (`cards.json`, `safety.HELP`, `mood.py`, `meals.json` (meals, notes, and `gives`: one sourced line per nutrient), `vaccines.json`, `growth.json`, `nutrition.json`: "your baby this week", NHS / CDC / WHO, a source on every stage). A screen never writes health advice of its own.
 - **No sticky notes** (Direction D): the food plan's meals sit in plain cards. The `note*` tokens remain as quiet tints, never for alerts or actions.
 - **The header on every tab** (`Hero` in `ui.tsx`): plain cream, no banner and no gradient. The title, one line under it, then `HeaderActions` (a language pill and a compact red SOS that opens Madad). No screen has a gradient header any more (9 Dec: Login and the first run went cream too); soft round glows (`Glow` in `ui.tsx`) sit only behind the opening's wordmark, the welcome picture and Talk's orb.
-- **Tab bar** (9 Dec, Divya: the design is the mockups): one **docked bar** on every phone and on the web, replacing the native bar and the floating glass one. It is full width and white with a hairline on top: Home · Baby · **Sakhi mic** (56 px, rose, raised 14 px in a ring of the page colour) · Journey · Nutrition. The bar never hides. Tab screens end their scroll content at `useTabSpace()` (bar + safe area + 36). Glass (`<PressScale glass>`, `Glass` in `ui.tsx`) is now unused on tabs; if it comes back, it is for controls only, never under text.
+- **Tab bar** (9 Dec, Devansh: the MakeMyTrip / iOS 26 layout, back from the docked bar): **Home · Nutrition · Baby · Journey** on glass, then **Sakhi in her own circle** on the right. Phones: the platform's own bar (`NativeTabs`): iOS 26 Liquid Glass, with Sakhi as the native search-role circle (`(tabs)/sakhi.tsx` only redirects; a tap opens Talk); Android Material 3 with the Sakhi orb floating above it. Web: our floating glass bar (tap, or press and slide) with the orb beside it. The bar hides as she scrolls down (`useTabScroll()`) and comes back on the way up. Tab screens end their scroll content at `useTabSpace()`. Glass is for controls only, never under text.
 - **Home (Ghar)**, top to bottom (the mockup):
   1. A header row: avatar (her initial on blush), "Namaste Priya", "Day 6 with Aarav · Month 1", the हिं | EN pill (`LangPill`), SOS. On scroll, a slim top bar fades in.
   2. The Talk to Sakhi button.
@@ -104,7 +104,7 @@ Safety: never run `design/scripts/*/generate.py` (the logo and icon generators i
   | Cards dealt in (a meal's choices) | `<Rise from="right">`: slides 56 px with a small turn; key it by its content so a change deals it in again |
   | Progress bars, nutrient bars | width, 450 ms |
   | Nutrient rings | fill clockwise, 600 ms |
-  | Tab bar | The docked bar (`(tabs)/_layout.tsx`): the chosen tab's icon pops 0.85 → 1.05 → 1 (320 ms) and turns rose. The bar itself never moves |
+  | Tab bar | Phones: the platform's native bar (`NativeTabs`). Web: the floating glass bar: the pill glides to the chosen tab, the icon pops 1.18x (360 ms), sliding follows the finger 1:1; it slides away on scroll down |
 
 - **The app should feel alive, not static** (Devansh, 7 Dec): use `Rise` for every block on a screen, not a one-off CSS entrance.
 - **Don't animate:** the tab *screens* themselves (no slide between tabs), the language switch, and the press itself beyond 120 ms.

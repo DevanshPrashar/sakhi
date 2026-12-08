@@ -438,6 +438,16 @@ function Habits({ t, hi, choices, pantry, start, onSave, onCancel }: {
             {own.filter((x) => x.group === g.id).map((x) => (
               <PressScale key={x.name} onPress={() => setOwn(own.filter((y) => y !== x))} label={t.removeOwn(x.name)}
                 outer={s.tileOuter} style={[s.tile, s.tileOn]}>
+                {/* Her own food, once saved, is filed by the server under the kitchen food it is ("lauki" → vegetables,
+                    "amrood" → fruit, sort_extras): it shows that food's picture. Before that, or if nothing fits, its
+                    first letter in the same circle, so the row lines up */}
+                {x.as && KITCHEN_ART[x.as] ? (
+                  <Image source={KITCHEN_ART[x.as]} style={s.tileArt} resizeMode="contain" />
+                ) : (
+                  <View style={s.tileNoArt}>
+                    <Text style={s.tileInitial}>{Array.from(x.name)[0]?.toUpperCase()}</Text>
+                  </View>
+                )}
                 <Text style={s.tileText} numberOfLines={2}>{x.name}</Text>
                 <View style={[s.tileTick, s.tileTickOn]}>
                   <Icon name="close" size={12} color={c.card} />
@@ -580,6 +590,7 @@ const s = StyleSheet.create({
   tileArt: { width: 60, height: 60 },
   tileNoArt: { width: 60, height: 60, borderRadius: 30, backgroundColor: c.sand, alignItems: 'center', justifyContent: 'center' },
   tileText: { fontFamily: f.medium, fontSize: 13, lineHeight: 17, color: c.ink, textAlign: 'center' },
+  tileInitial: { fontFamily: f.semi, fontSize: 24, color: c.roseD },
   tileTick: {
     position: 'absolute', top: 6, right: 6, width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderColor: c.border,
     backgroundColor: c.card, alignItems: 'center', justifyContent: 'center',
