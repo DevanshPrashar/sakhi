@@ -167,7 +167,7 @@ function Orb() {
   }));
   return (
     <Animated.View style={[s.orbWrap, { bottom }, away]}>
-      <PressScale onPress={() => router.push('/talk')} label={lang === 'hi' ? 'सखी से बात करो' : 'Talk to Sakhi'} style={s.orb}>
+      <PressScale onPress={() => router.navigate('/talk')} label={lang === 'hi' ? 'सखी से बात करो' : 'Talk to Sakhi'} style={s.orb}>
         <HeroGradient round />
         <Icon name="mic" size={26} color="#FFFFFF" />
       </PressScale>
@@ -194,7 +194,7 @@ function PhoneTabs() {
             `disabled`, so a tap never switches to it; the tap still arrives, and opens Talk. */}
         {Platform.OS === 'ios' && (
           <NativeTabs.Trigger name="sakhi" role="search" disabled
-            listeners={{ tabPress: () => router.push('/talk') }}>
+            listeners={{ tabPress: () => router.navigate('/talk') }}>
             {/* Our own rose mic, drawn in its own colour ('original'): an SF Symbol here comes out white */}
             <NativeTabs.Trigger.Icon src={require('../../../assets/sakhi-mic.png')} renderingMode="original" />
             <NativeTabs.Trigger.Label>{lang === 'hi' ? 'सखी' : 'Sakhi'}</NativeTabs.Trigger.Label>

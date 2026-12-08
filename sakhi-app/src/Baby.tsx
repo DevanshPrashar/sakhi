@@ -11,7 +11,7 @@ import { HospitalLink, TellRow } from './Help';
 import { c, f } from './theme';
 import { addToday, age, buzz, Celebrate, CSS_EASE_OUT, HeroGradient, Icon, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday, useTabSpace, useTabScroll } from './ui';
 
-// ponytail: the baby's name, sex and birth weight come with onboarding (plan/05 `babies`); until then she is "Baby".
+// The baby's name (from her first run) heads "this week" when she gave one; otherwise "your baby".
 // The baby was born on the mother's day 0, so her age is the mother's day since delivery.
 
 // One tap sends the sign to the server as if she had said it, in English whatever she reads (safety.py's English
@@ -30,6 +30,7 @@ const T = {
     title: 'Baby',
     sub: (day: number) => `Age: ${age(day, 'en').n} ${age(day, 'en').unit}`,
     thisWeek: 'Your baby this week',
+    named: (n: string) => `${n} this week`,
     noDay: 'Tell Sakhi how many days since your delivery, and the vaccine dates will show here.',
     tell: 'Tell Sakhi',
     feeds: 'Feeds today',
@@ -71,6 +72,7 @@ const T = {
     title: 'बच्चा',
     sub: (day: number) => `उम्र: ${age(day, 'hi').n} ${age(day, 'hi').unit}`,
     thisWeek: 'इस हफ़्ते आपका बच्चा',
+    named: (n: string) => `इस हफ़्ते ${n}`,
     noDay: 'सखी को बताओ डिलीवरी को कितने दिन हुए, फिर टीके की तारीख़ यहाँ दिखेगी।',
     tell: 'सखी को बताओ',
     feeds: 'आज दूध',
@@ -232,7 +234,7 @@ export default function Baby() {
           <HeroGradient />
           <Animated.View style={[s.heroHead, rise(0)]}>
             <View style={s.fill}>
-              <Text style={s.heroTitle} accessibilityRole="header">{now ? t.thisWeek : t.title}</Text>
+              <Text style={s.heroTitle} accessibilityRole="header">{now ? (baby?.name ? t.named(baby.name) : t.thisWeek) : t.title}</Text>
               {day !== null && (
                 <Text style={s.heroSub}>{now ? `${hi ? now.title_hi : now.title} · ${t.sub(day)}` : t.sub(day)}</Text>
               )}
@@ -273,7 +275,7 @@ export default function Baby() {
               {day === null && (
                 <View style={s.noDay}>
                   <Text style={s.cardNote}>{t.noDay}</Text>
-                  <PressScale onPress={() => router.push('/talk')} style={[s.answer, s.answerMain]}>
+                  <PressScale onPress={() => router.navigate('/talk')} style={[s.answer, s.answerMain]}>
                     <Icon name="mic" size={18} color="#FFFFFF" />
                     <Text style={s.answerText}>{t.tell}</Text>
                   </PressScale>
@@ -368,7 +370,7 @@ export default function Baby() {
                 <PressScale onPress={sendOther} disabled={!other.trim()} style={[s.answer, s.answerMain, !other.trim() && s.chipWait]}>
                   <Text style={s.answerText}>{t.send}</Text>
                 </PressScale>
-                <PressScale onPress={() => router.push('/talk')} style={[s.answer, s.answerSoft]}>
+                <PressScale onPress={() => router.navigate('/talk')} style={[s.answer, s.answerSoft]}>
                   <Icon name="mic" size={18} color={c.roseD} />
                   <Text style={[s.answerText, { color: c.roseD }]}>{t.speak}</Text>
                 </PressScale>

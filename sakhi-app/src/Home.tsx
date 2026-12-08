@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   css,
   Extrapolation,
@@ -53,6 +53,7 @@ const T = {
     feed: 'Feeds today',
     feedHint: '8–12 a day',
     feedAdd: 'Fed once more',
+    forYou: 'For you',
     lang: 'हिं',
     langLabel: 'हिंदी में देखो',
     sos: 'Help, emergency',
@@ -88,6 +89,7 @@ const T = {
     feed: 'आज दूध पिलाया',
     feedHint: 'दिन में 8–12 बार',
     feedAdd: 'एक बार और पिलाया',
+    forYou: 'आपके लिए',
     lang: 'En',
     langLabel: 'See in English',
     sos: 'मदद, इमरजेंसी',
@@ -353,9 +355,27 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
           </Rise>
         )}
 
+        {/* For her: tips chosen in code from her own first-run answers and her day (app/personal.json, each with
+            its source), her baby's name in them. Never a screen's own words. */}
+        {!!m?.for_you?.length && (
+          <Rise i={4} style={s.forYou}>
+            <Text style={s.sectionTitle} accessibilityRole="header">{t.forYou}</Text>
+            {m.for_you.map((tip) => (
+              <View key={tip.id} style={[s.card, s.tipCard]}>
+                <Text style={s.tipTitle}>{hi ? tip.title_hi : tip.title}</Text>
+                <Text style={s.tipText}>{hi ? tip.say_hi : tip.say}</Text>
+                <PressScale onPress={() => Linking.openURL(tip.url)} role="link" style={s.tipSource}>
+                  <Icon name="shield" size={16} color={c.teal} />
+                  <Text style={s.tipSourceText} numberOfLines={1}>{tip.source}</Text>
+                </PressScale>
+              </View>
+            ))}
+          </Rise>
+        )}
+
         {/* Today's food plan, made for her (Planner.tsx): weakness and sugar dips after birth come from long gaps
             between meals. */}
-        <Rise i={4}>
+        <Rise i={5}>
           <Planner />
         </Rise>
 
@@ -480,6 +500,13 @@ const s = StyleSheet.create({
   bento: { gap: 12 },
   bentoRow: { flexDirection: 'row', gap: 12 },
   gap12: { gap: 12 },
+  forYou: { gap: 12 },
+  sectionTitle: { fontFamily: f.bold, fontSize: 20, lineHeight: 26, color: c.ink, marginTop: 6 },
+  tipCard: { gap: 8 },
+  tipTitle: { fontFamily: f.bold, fontSize: 17, lineHeight: 23, color: c.roseD },
+  tipText: { fontFamily: f.regular, fontSize: 16, lineHeight: 24, color: c.ink },
+  tipSource: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, alignSelf: 'flex-start' },
+  tipSourceText: { fontFamily: f.semi, fontSize: 14, color: c.tealInk, flexShrink: 1 },
   tile: {
     backgroundColor: c.card, borderRadius: 20, padding: 14, gap: 6,
     shadowColor: c.rose, shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2,

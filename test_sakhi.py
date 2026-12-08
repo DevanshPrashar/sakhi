@@ -6,6 +6,7 @@ import tempfile
 
 os.environ["GROQ_API_KEY"] = ""          # never call the model from here
 os.environ["CARTESIA_API_KEY"] = ""
+os.environ["GENERAL_MODEL"] = ""         # one model in tests: the fakes below stand in for it
 os.environ["SAKHI_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ["DEMO_SEED"] = "0"
 
@@ -26,6 +27,7 @@ def _english_session(sid):
 
 
 main.session = _english_session
+main.REOPEN = 0   # each opener() here is a new visit, unless a test says otherwise
 
 # Routing words that must not be mistaken for each other.
 assert not main.ELDERS.search("Saas keh rahi hai pehla doodh mat pilao, sahi hai?")
@@ -217,6 +219,7 @@ assert r["sent"] and main.db.recent_alert("new2")["kind"] == "sos"
 assert not main.sos("new2", "108")["sent"]                                          # pressed again: no second alert
 assert sum(a["kind"] == "sos" for a in main.db.all_alerts() if a["sid"] == "new2") == 1
 assert "pressed the help button" in main.opener("new2")["say"]
+assert "help button" not in main.opener("new2")["say"]                              # followed up once, not every visit
 assert r["tell"] is None                                                            # no trusted person: no message
 
 # Ghar: real data from what Sakhi remembers. Day 4: next vaccine visit at 6 weeks, mood check due (from day 3).
@@ -341,6 +344,25 @@ story = main.her_story("tel:+919876543210")
 for bit in ("operation", "first baby", "low blood", "only her own milk", "a girl named Pari", "2.4 kg"):
     assert bit in story, bit
 assert main.her_story("nobody") == "" and "About her" not in main.GENERAL.format(name="x", day=1, script="", about="", ask="")
+
+# ...and she sees it: Ghar's "For you" (operation, low blood, Pari 2.4 kg: small), Sakhi's check-in once a day,
+# the baby's name in the vaccine answer. Words from personal.json, never a model's.
+exec(open("app/personal.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
+     vars(main.personal))
+mine = main.me("tel:+919876543210")["for_you"]
+assert [t["id"] for t in mine] == ["csection_wound", "small_baby", "iron"], [t["id"] for t in mine]
+assert mine[1]["title"] == "Keeping Pari warm" and "Pari को" in mine[1]["title_hi"] and "पी रही है" in mine[1]["ask_hi"]
+assert all(t["url"].startswith("https://") and t["source"] for t in mine)
+s = main.session("tel:+919876543210")
+s.update(checked=None, offer=None)
+db.add_mood("tel:+919876543210", 3)                                                   # not due: the check-in's turn
+ask = main.opener("tel:+919876543210")["say"]
+assert any(t["ask"] in ask for t in main.personal.for_her(db.profile("tel:+919876543210"),
+                                                         db.baby("tel:+919876543210"), 10) if "ask" in t), ask
+assert main.personal.check_in(db.profile("tel:+919876543210"), db.baby("tel:+919876543210"), 10)["ask"] not in \
+    main.opener("tel:+919876543210")["say"]                                           # once a day
+v = main.next_vaccine("tel:+919876543210", 10)
+assert main.vaccine_reply(s, v, "Pari")["say"].startswith("Pari's next vaccines are at 6 weeks, in 32 days")
 seen = []
 main.brain.ask_json = lambda system, user: (seen.append(system) or {"in_scope": True, "say": "Aaram karo."}) \
     if "in_scope" in system else {"danger": False, "intent": "other"}
@@ -350,6 +372,13 @@ r = main.respond("tel:+919876543210", "Kab naha sakti hoon?")                   
 assert not r["say"].endswith(main.ASK_AGAIN) and main.opener("tel:+919876543210")["say"].startswith("Namaste Priya")
 # A danger sign is still caught on her words, whatever her profile says.
 assert main.handle("tel:+919876543210", "mujhe bahut khoon aa raha hai")["kind"] == "danger"
+# Her next visit follows it up once, without reading her words back; Talk opened again soon is a short "I'm here".
+hello = main.opener("tel:+919876543210")["say"]
+assert "weren't feeling well" in hello and "khoon" not in hello, hello
+assert "weren't feeling well" not in main.opener("tel:+919876543210")["say"]
+main.REOPEN = 600
+assert main.opener("tel:+919876543210")["say"] == "Yes Priya, I'm here. What would you like to ask?"
+main.REOPEN = 0
 
 # Mood sharing off: a high score is saved and recorded, but no message to her trusted person is offered.
 main.brain.ask_json = lambda system, user: {"score": 0 if mood.QUESTIONS[mood.SELF_HARM][0] in user else 3}
@@ -553,10 +582,56 @@ assert main.handle("later", "nahi")["kind"] == "mood" and s["mood"] == 5        
 assert main.handle("later", "Not actually")["kind"] == "mood"
 s.update(mood=None, scores=[], offer="mood")                                            # her greeting offered it
 assert main.handle("later", "abhi nahi")["say"] == main.LATER_SAY[0] and s["offer"] is None
+for words in ("No, I don't want to answer.", "nahi", "I don't want to", "नहीं"):           # 8 Dec: a no to the OFFER
+    s.update(mood=None, scores=[], offer="mood", lang="en")
+    assert main.handle("later", words)["say"] == main.LATER_SAY[0] and s["offer"] is None, words
+# 8 Dec: "Ok, sure. Bye bye." to the offer got "You're welcome" and a yes-to-the-check risk. A goodbye ends the visit.
+for words in ("Ok, sure. Bye bye.", "chalo phir baat karte hain", "अच्छा बाय"):
+    s.update(mood=3, scores=[1, 1, 1], offer="mood", lang="en")
+    r = main.handle("later", words)
+    assert r["kind"] == "bye" and s["offer"] is None and s["mood"] is None, words
+assert main.handle("later", "bye, abhi bahut khoon aa raha hai")["kind"] == "danger"     # danger still first
 s.update(mood=2, scores=[1, 1], lang="hi")
 assert main.handle("later", "बाद में")["say"] == main.LATER_SAY[1]
 s.update(mood=2, scores=[1, 1])
 assert main.handle("later", "baad mein, abhi bahut khoon aa raha hai")["kind"] == "danger"   # danger still first
+
+# 8 Dec, on Devansh's phone: mid-check she asked for help and got "Sorry, I did not understand" + the same question,
+# twice. Now: a request for 108 is help in code at any moment; anything else that is not an answer pauses the check,
+# goes the normal way (the model's danger check too), and Sakhi offers to go back to the question she was on.
+s.update(mood=1, scores=[1], offer=None, paused=None)
+main.brain.ask_json = lambda system, user: (_ for _ in ()).throw(AssertionError("108 needs no model"))
+for words in ("Hey, I am not feeling well, can you please call 108?", "मेरी तबीयत ठीक नहीं है, 108 बुला दो"):
+    s.update(mood=1, scores=[1])
+    assert main.handle("later", words)["kind"] == "danger" and s["mood"] is None, words
+s.update(mood=1, scores=[1], lang="en")
+main.brain.ask_json = lambda system, user: ({"answer": False, "score": None} if "Anchors" in user else
+                                            {"danger": True, "danger_for": "mother", "intent": "other"})
+assert main.handle("later", "I feel very weak and dizzy")["kind"] == "danger"           # the model's check runs
+s.update(mood=1, scores=[1])
+main.brain.ask_json = lambda system, user: ({"answer": False, "score": None} if "Anchors" in user else
+                                            {"intent": "card", "card": "papaya"} if "route" in system else {})
+r = main.handle("later", "Can I eat papaya?")
+assert r["kind"] == "card" and r["say"].endswith("Shall we go back to the questions?") and s["paused"] == 1
+r = main.handle("later", "yes")
+assert r["kind"] == "mood" and r["progress"] == "2 / 10" and s["mood"] == 1 and s["scores"] == [1]
+main.brain.ask_json = lambda system, user: {"answer": True, "score": None}             # "hmm": asked again, once
+assert main.handle("later", "hmm")["say"].startswith("Take your time.") and s["mood"] == 1
+main.brain.ask_json = lambda system, user: ({"answer": True, "score": None} if "Anchors" in user else
+                                            {"intent": "thanks"})
+assert main.handle("later", "hmm")["kind"] == "general" and s["mood"] is None           # never a loop
+
+# Someone at home hurts her: 181 and 112, in code; no message to her trusted person (who may be him), no alert.
+main.brain.ask_json = lambda system, user: (_ for _ in ()).throw(AssertionError("no model for this"))
+before = len(db.all_alerts())
+r = main.handle("later", "मेरे पति मुझे मारते हैं")
+assert r["kind"] == "danger" and r["call"][0][0] == "181" and r["tell"] is None and not r["hospital"]
+assert len(db.all_alerts()) == before
+# "Saas doesn't let me eat cold food" routed as "tell Maaji" with nothing to tell yet: answered, not refused.
+main.brain.ask_json = lambda system, user: ({"intent": "elders"} if "route" in system else
+                                            {"in_scope": True, "say": "Cold food is fine."})
+db.forget("later")
+assert main.handle("later", "My mother in law doesn't let me eat anything cold")["say"].startswith("Cold food")
 main.forget("later")
 
 # Food plan: seven small meals made in code from meals.json, personal by her habits and first-run answers.
@@ -724,7 +799,7 @@ assert safety.kinds("My nipples are cracked and bleeding") == []
 assert safety.kinds("मुझे बुख़ार है") == ["mother"] and safety.kinds("मुझे बुख़ार है") == ["mother"]
 
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
-     {"check": safety.check})
+     {"check": safety.check, "HURT": safety.HURT, "plain": safety.plain})
 import test_nutrition  # noqa: E402  (the nutrition test set: the right verified facts for each question)
 
 assert test_nutrition.offline()

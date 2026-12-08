@@ -131,7 +131,7 @@ export default function Safar() {
           <Animated.View style={[s.card, s.empty, s.lift, rise(1)]}>
             <Text style={s.emptyTitle}>{t.noDay}</Text>
             <Text style={s.sub}>{t.noDaySub}</Text>
-            <PressScale onPress={() => router.push('/talk')} style={s.askBtn}>
+            <PressScale onPress={() => router.navigate('/talk')} style={s.askBtn}>
               <Icon name="mic" size={20} color="#FFFFFF" />
               <Text style={s.askText}>{t.tell}</Text>
             </PressScale>
@@ -176,7 +176,7 @@ export default function Safar() {
             <View style={s.empty}>
               <Text style={s.emptyTitle}>{t.empty}</Text>
               <Text style={s.sub}>{t.emptySub}</Text>
-              <PressScale onPress={() => router.push('/talk')} style={s.askBtn}>
+              <PressScale onPress={() => router.navigate('/talk')} style={s.askBtn}>
                 <Icon name="mic" size={20} color="#FFFFFF" />
                 <Text style={s.askText}>{t.ask}</Text>
               </PressScale>

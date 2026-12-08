@@ -9,7 +9,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
-import Animated, { css, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import Animated, { css, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { hello, say, turn, voiceUrl, type Reply } from './api';
 import { HospitalLink, TellRow } from './Help';
@@ -91,14 +91,28 @@ const T = {
   },
 };
 
-// The sentence being spoken first (the voice streams sentence by sentence).
-const firstSentence = (t: string) => t.match(/^.*?[.।?](\s|$)/)?.[0] ?? t;
+// A goodbye with no voice to play (the web before a tap): long enough to read it, then Talk closes.
+const BYE_MS = 2500;
+
+// If two Talk screens are ever open at once (a double tap), only the newest speaks: never two voices.
+let newestTalk = 0;
+
+// The phone always may; a browser once the page has had a tap (navigator.userActivation, every current browser).
+const canPlaySound = () =>
+  Platform.OS !== 'web' ||
+  !!(globalThis as { navigator?: { userActivation?: { hasBeenActive: boolean } } }).navigator?.userActivation?.hasBeenActive;
 
 export default function Talk() {
   const lang = useLang();
   const t = T[lang];
   const reduced = useReducedMotion();
-  const [view, setView] = useState<'orb' | 'chat'>('orb');
+  // Opens on the conversation (8 Dec, Devansh): every answer stays on screen, one after another, and the small orb
+  // below listens by itself. The big orb is one tap away.
+  const [view, setView] = useState<'orb' | 'chat'>('chat');
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view; // the playback listener reads it
+  }, [view]);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [chips, setChips] = useState(CHIPS[lang]);
   const [mode, setMode] = useState<Mode>('thinking');
@@ -110,13 +124,17 @@ export default function Talk() {
   // The orb's sound level, 0..1: her mic while she talks, Sakhi's voice while Sakhi talks. Never in React state.
   const level = useSharedValue(0);
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
-  const player = useAudioPlayer();
+  // Position updates every 150 ms: the caption lights each word as Sakhi says it.
+  const player = useAudioPlayer(undefined, { updateInterval: 150 });
+  const [spoken, setSpoken] = useState(1); // how much of her current line Sakhi has said, 0..1
 
   // Refs the timers and audio listeners read, so they always see the current values.
   const modeRef = useRef<Mode>('thinking');
   const vad = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastKind = useRef<Reply['kind']>(undefined); // Sakhi's last line: a mood question gives her longer to answer
   const listenNext = useRef(() => {});
+  const leave = useRef(() => {}); // close Talk after a goodbye
+  const byeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const setModeBoth = (m: Mode) => {
     modeRef.current = m;
     setMode(m);
@@ -134,11 +152,13 @@ export default function Talk() {
   };
 
   // Put a server reply on screen and speak it.
-  const show = (r: Reply, speak = true) => {
+  // echo: put her words (the server's `heard`) on screen; a typed question is already there.
+  const show = (r: Reply, speak = true, echo = true) => {
     if (r.error) return note(r.error);
     if (r.kind === 'silence' || !r.say) return note(t.silence);
-    if (r.heard) add({ who: 'maa', text: r.heard });
+    if (r.heard && echo) add({ who: 'maa', text: r.heard });
     lastKind.current = r.kind;
+    setSpoken(0);
     add({ who: 'sakhi', text: r.say, kind: r.kind, source: r.source, call: r.call, progress: r.progress,
       tell: r.tell, hospital: r.hospital });
     if (r.kind === 'danger') buzz('tick');
@@ -147,7 +167,11 @@ export default function Talk() {
       player.replace({ uri: url });
       player.play();
       setModeBoth('speaking');
-    } else setModeBoth('idle');
+    } else {
+      setSpoken(1);
+      setModeBoth('idle');
+      if (r.kind === 'bye') byeTimer.current = setTimeout(() => leave.current(), BYE_MS); // no voice: read, then go
+    }
   };
 
   // Her turn ends: send what she said.
@@ -220,14 +244,17 @@ export default function Talk() {
     listenNext.current = startListening; // the playback listener calls the latest version
   });
 
-  // Sakhi speaks first. A browser won't play sound before the first tap, so the web shows the greeting as text.
+  // Sakhi speaks first. A browser plays sound only after a tap on the page; she tapped "Talk to Sakhi" to get here, so
+  // it speaks. Opened straight from a link (no tap yet), the web shows the greeting as text.
   // Opened from Ghar's Haal-check: she has asked for it, so "Mera haal poochho" goes in place of the greeting.
   const { ask: opening } = useLocalSearchParams<{ ask?: string }>();
   useEffect(() => {
+    const id = ++newestTalk;
     (opening === 'mood' ? say(t.moodAsk) : hello())   // the reply carries her words back as `heard`
-      .then((r) => show(r, Platform.OS !== 'web'))
+      .then((r) => show(r, canPlaySound() && id === newestTalk))
       .catch(() => note(t.offline));
     return () => {
+      clearTimeout(byeTimer.current); // she left by herself: the goodbye timer must not go back a second time
       if (vad.current) clearInterval(vad.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -236,11 +263,17 @@ export default function Talk() {
   // When Sakhi's voice ends it's her turn again, hands-free: listening starts by itself.
   useEffect(() => {
     const sub = player.addListener('playbackStatusUpdate', (st) => {
+      if (modeRef.current === 'speaking' && st.duration > 0) setSpoken(Math.min(1, st.currentTime / st.duration));
       if (st.didJustFinish && modeRef.current === 'speaking') {
+        setSpoken(1);
         level.set(0);
         modeRef.current = 'idle';
         setMode('idle');
-        listenNext.current();
+        // She said goodbye: Sakhi has said it back, so Talk closes by itself.
+        if (lastKind.current === 'bye') leave.current();
+        // Hands-free: she just talks again. In the conversation the danger card (calls, her person, the hospital)
+        // stays in the thread above the orb; in the big-orb view listening would cover it, so there Sakhi waits.
+        else if (lastKind.current !== 'danger' || viewRef.current === 'chat') listenNext.current();
       }
     });
     return () => sub.remove();
@@ -272,7 +305,7 @@ export default function Talk() {
     add({ who: 'maa', text: q });
     setModeBoth('thinking');
     try {
-      show(await say(q));
+      show(await say(q), true, false);
     } catch (e) {
       console.warn('[talk] typed turn failed:', e);
       note(t.offline);
@@ -280,12 +313,16 @@ export default function Talk() {
   };
 
   const close = () => {
+    clearTimeout(byeTimer.current);
     stopVad();
     recorder.stop().catch(() => {});
     player.pause();
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };
+  useEffect(() => {
+    leave.current = close; // after a goodbye, the playback listener and the timer close Talk
+  });
 
   const lastSakhi = [...msgs].reverse().find((m) => m.who === 'sakhi') as Extract<Msg, { who: 'sakhi' }> | undefined;
   const dangerShown = lastSakhi?.kind === 'danger' && mode !== 'listening' && mode !== 'thinking';
@@ -342,7 +379,10 @@ export default function Talk() {
 
           <View style={s.caption} accessibilityLiveRegion="polite">
             {mode === 'listening' ? (
-              <Text style={s.captionMain}>{t.listeningCaption}</Text>
+              <>
+                <Text style={s.captionMain}>{t.listeningCaption}</Text>
+                <Wave level={level} still={reduced} />
+              </>
             ) : mode === 'thinking' ? (
               <>
                 {lastMaa && <Text style={s.captionSmall} numberOfLines={2}>“{lastMaa.text}”</Text>}
@@ -350,10 +390,18 @@ export default function Talk() {
               </>
             ) : lastSakhi ? (
               <Animated.View key={lastSakhi.id} style={[s.captionInner, mo.arrive]}>
-                <Text style={[s.captionMain, lastSakhi.kind === 'danger' && s.captionDanger]}
-                  numberOfLines={lastSakhi.kind === 'danger' ? undefined : 5}>
-                  {lastSakhi.text}
-                </Text>
+                {/* A danger answer sits in a red-tinted box that pulses once as it arrives */}
+                <Animated.View style={lastSakhi.kind === 'danger' ? [s.dangerBox, !reduced && mo.pulse] : null}>
+                  {/* Word by word as she speaks; a danger line is whole and readable from the first moment */}
+                  <Spoken text={lastSakhi.text} said={mode === 'speaking' && lastSakhi.kind !== 'danger' ? spoken : 1}
+                    whole={lastSakhi.kind === 'danger'} style={[s.captionMain, lastSakhi.kind === 'danger' && s.captionDanger]} />
+                </Animated.View>
+                {(lastSakhi.kind === 'card' || lastSakhi.kind === 'elders') && lastSakhi.source?.url ? (
+                  <PressScale onPress={() => Linking.openURL(lastSakhi.source!.url)} role="link" style={s.sourceChip}>
+                    <Icon name="shield" size={14} color={c.tealInk} />
+                    <Text style={s.sourceChipText} numberOfLines={1}>{lastSakhi.source.name}</Text>
+                  </PressScale>
+                ) : null}
                 {lastSakhi.kind === 'danger' && (
                   <View style={s.calls}>
                     {(lastSakhi.call ?? []).filter(([k]) => TEL.has(k)).map(([k, label]) => (
@@ -406,13 +454,11 @@ export default function Talk() {
                     <Text style={s.caption2}>{t.youSaid}</Text>
                   </Animated.View>
                 );
-              const speaking = mode === 'speaking' && m.id === lastSakhi?.id;
-              const first = firstSentence(m.text);
+              // The line Sakhi is saying lights up word by word; a danger line is whole from the first moment.
+              const speaking = mode === 'speaking' && m.id === lastSakhi?.id && m.kind !== 'danger';
               const body = (
-                <Text style={[s.text, { fontSize: size, lineHeight: size * 1.45 }, m.kind === 'danger' && s.dangerText]}>
-                  <Text style={speaking ? (m.kind === 'danger' ? s.spokenDanger : s.spoken) : undefined}>{first}</Text>
-                  {m.text.slice(first.length)}
-                </Text>
+                <Spoken text={m.text} said={speaking ? spoken : 1} whole
+                  style={[s.text, { fontSize: size, lineHeight: size * 1.45 }, m.kind === 'danger' && s.dangerText]} />
               );
               if (m.kind === 'danger')
                 return (
@@ -459,6 +505,15 @@ export default function Talk() {
               );
             })}
 
+            {mode === 'listening' && (
+              <Animated.View style={[s.maaWrap, mo.arrive]}>
+                <View style={[s.bubble, s.listenBubble]}>
+                  <Wave level={level} still={reduced} small />
+                </View>
+                <Text style={s.caption2}>{t.listeningCaption}</Text>
+              </Animated.View>
+            )}
+
             {mode === 'thinking' && (
               <Animated.View style={[s.bubble, s.sakhi, s.thinking, mo.arrive]}>
                 <Text style={[s.text, { fontSize: size }]}>{t.filler}</Text>
@@ -481,10 +536,8 @@ export default function Talk() {
           </ScrollView>
 
           <View style={s.dock}>
-            <PressScale onPress={mic} disabled={mode === 'thinking'} label={t.hint[mode]}
-              style={[s.micSmall, mode === 'listening' && { backgroundColor: c.teal }, mode === 'thinking' && { opacity: 0.6 }]}>
-              <Icon name={mode === 'listening' ? 'check' : mode === 'speaking' ? 'pause' : 'mic'} size={26} color="#FFFFFF" />
-            </PressScale>
+            {/* The same orb, small: it moves with her voice and Sakhi's, and listens by itself after each answer */}
+            <Orb level={level} mode={mode} reduced={reduced} onPress={mic} label={t.hint[mode]} size={92} />
             <Text style={s.hint}>{t.hint[mode]}</Text>
             {laterBtn}
           </View>
@@ -527,6 +580,17 @@ const s = StyleSheet.create({
   captionInner: { alignItems: 'center', gap: 12, width: '100%' },
   captionMain: { fontFamily: f.medium, fontSize: 20, lineHeight: 29, color: c.ink, textAlign: 'center' },
   captionDanger: { color: c.redInk, fontSize: 18, lineHeight: 26 },
+  dangerBox: { backgroundColor: c.redL, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1.5, borderColor: c.redLine },
+  sourceChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 300, minHeight: 36, paddingHorizontal: 12,
+    borderRadius: 999, backgroundColor: c.tealL,
+  },
+  sourceChipText: { fontFamily: f.semi, fontSize: 13, color: c.tealInk, flexShrink: 1 },
+  wave: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40 },
+  waveBar: { width: 6, height: 36, borderRadius: 3, backgroundColor: c.teal },
+  waveSmall: { gap: 4, height: 24 },
+  waveBarSmall: { width: 4, height: 22, borderRadius: 2, backgroundColor: '#FFFFFF' },
+  listenBubble: { backgroundColor: c.teal, borderRadius: 20, borderBottomRightRadius: 6, paddingVertical: 10 },
   captionSmall: { fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.muted, textAlign: 'center' },
   voiceDock: { alignItems: 'center', gap: 8, paddingTop: 8, paddingBottom: 12 },
   mic: {
@@ -555,7 +619,6 @@ const s = StyleSheet.create({
     alignSelf: 'flex-start', width: '92%', backgroundColor: c.card, borderRadius: 16, padding: 16, gap: 10,
     shadowColor: c.rose, shadowOpacity: 0.1, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 2,
   },
-  spoken: { backgroundColor: c.blush, color: c.ink },
   cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 },
   source: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   sourceText: { flex: 1, fontFamily: f.bold, fontSize: 14, color: c.tealInk },
@@ -563,7 +626,6 @@ const s = StyleSheet.create({
 
   danger: { backgroundColor: c.red, shadowOpacity: 0 },
   dangerText: { color: '#FFFFFF', fontFamily: f.semi },
-  spokenDanger: { backgroundColor: 'rgba(0,0,0,0.16)' },
   calls: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   callPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 16, borderRadius: 999,
@@ -587,10 +649,6 @@ const s = StyleSheet.create({
     alignItems: 'center', gap: 8,
     shadowColor: c.rose, shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: -6 }, elevation: 8,
   },
-  micSmall: {
-    width: 64, height: 64, borderRadius: 32, backgroundColor: c.rose, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 5, borderColor: c.blush,
-  },
   hint: { fontFamily: f.semi, fontSize: 15, color: c.muted, textAlign: 'center' },
   laterBtn: { minHeight: 48, paddingHorizontal: 20, justifyContent: 'center', alignSelf: 'center' },
   laterText: { fontFamily: f.semi, fontSize: 16, color: c.roseD, textDecorationLine: 'underline' },
@@ -603,6 +661,11 @@ const mo = css.create({
     transitionProperty: ['transform', 'marginVertical'], transitionDuration: '200ms', transitionTimingFunction: CSS_EASE_OUT,
   },
   orbFitDanger: { transform: [{ scale: 0.6 }], marginVertical: -56 },
+  // The danger box arrives with one firm pulse (not a loop: it is an event, not a state).
+  pulse: {
+    animationName: { '0%': { transform: [{ scale: 0.94 }] }, '45%': { transform: [{ scale: 1.03 }] }, '100%': { transform: [{ scale: 1 }] } },
+    animationDuration: '420ms', animationTimingFunction: CSS_EASE_OUT,
+  },
   // A new message (or a new caption) rises 10 px and fades in, 220 ms.
   arrive: {
     animationName: { from: { opacity: 0, transform: [{ translateY: 10 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
@@ -618,3 +681,29 @@ const mo = css.create({
   },
 });
 
+// Sakhi's line, lit word by word as she says it: the whole line is laid out from the start (nothing jumps), the
+// words still to come are a lighter, still readable tone. A word lights just before it is heard (1.08x), never after.
+function Spoken({ text, said, style, whole }: { text: string; said: number; style: object; whole?: boolean }) {
+  const words = text.split(' ');
+  const n = said >= 1 ? words.length : Math.min(words.length, Math.ceil(words.length * said * 1.08));
+  return (
+    <Text style={style} numberOfLines={whole ? undefined : 6}>
+      {words.slice(0, n).join(' ')}
+      {n < words.length && <Text style={{ color: c.unsaid }}>{(n ? ' ' : '') + words.slice(n).join(' ')}</Text>}
+    </Text>
+  );
+}
+
+// While she talks: five bars that move with her voice (the same level that drives the orb), on the UI thread.
+const WAVE = [0.55, 0.85, 1, 0.8, 0.6];
+function Wave({ level, still, small }: { level: SharedValue<number>; still: boolean; small?: boolean }) {
+  return (
+    <View style={[s.wave, small && s.waveSmall]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {WAVE.map((k, i) => <Bar key={i} k={k} level={level} still={still} small={small} />)}
+    </View>
+  );
+}
+function Bar({ k, level, still, small }: { k: number; level: SharedValue<number>; still: boolean; small?: boolean }) {
+  const look = useAnimatedStyle(() => ({ transform: [{ scaleY: still ? 0.5 : 0.2 + Math.min(1, level.get() * k * 1.4) * 0.8 }] }));
+  return <Animated.View style={[s.waveBar, small && s.waveBarSmall, look]} />;
+}

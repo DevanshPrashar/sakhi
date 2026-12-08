@@ -35,12 +35,12 @@ def _headers():
     return {"Authorization": f"Bearer {key}"}
 
 
-def _post(url, **kw):
+def _post(url, tries=3, **kw):
     """POST to Groq. On its rate limit (429) or a passing server error (5xx), wait a moment and try again, twice at
     most and never more than 8 s a wait: she is waiting for Sakhi, so after that the error goes up as before."""
-    for attempt in range(3):
+    for attempt in range(tries):
         r = httpx.post(url, headers=_headers(), timeout=60, **kw)
-        if r.status_code != 429 and r.status_code < 500 or attempt == 2:
+        if r.status_code != 429 and r.status_code < 500 or attempt == tries - 1:
             break
         try:
             wait = float(r.headers.get("retry-after") or 2)
@@ -69,10 +69,29 @@ def transcribe(audio, filename="speech.webm"):
     return text, "hi" if heard in ("hindi", "hi") or DEVANAGARI.search(text) else "en"
 
 
-def ask_json(system, user):
+# Groq limits each model separately (8 Dec, our tier: 8,000 tokens a minute, 1,000 calls a day, per model). On a
+# 429 the same question goes to the other model at once, so she is never left waiting on a limit.
+FALLBACK = os.getenv("LLM_FALLBACK", "openai/gpt-oss-120b")
+LAST_RESORT = os.getenv("LLM_LAST_RESORT", "openai/gpt-oss-20b")   # a third limit of its own, when both are spent
+
+
+def ask_json(system, user, model=None):
     """One JSON object back, temperature 0."""
-    r = _post(f"{GROQ}/chat/completions", json={
-        "model": LLM_MODEL, "temperature": 0, "response_format": {"type": "json_object"},
+    model = model or LLM_MODEL
+    chain = [m for m in dict.fromkeys([model, FALLBACK, LLM_MODEL, LAST_RESORT]) if m]
+    body = lambda m: {   # noqa: E731
+        "model": m, "temperature": 0, "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-    })
+        # 8 Dec: at "low", gpt-oss heard "कॉपर टी" as copper tea and named three drugs; "medium" got both right.
+        **({"reasoning_effort": "medium"} if m.startswith("openai/gpt-oss") else {}),
+    }
+    for i, m in enumerate(chain):
+        last = i == len(chain) - 1
+        try:
+            r = _post(f"{GROQ}/chat/completions", tries=3 if last else 1, json=body(m))
+            break
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code != 429 and e.response.status_code < 500 or last:
+                raise
+            print(f"[groq] {m}: {e.response.status_code}, asking {chain[i + 1]}", flush=True)
     return json.loads(r.json()["choices"][0]["message"]["content"])

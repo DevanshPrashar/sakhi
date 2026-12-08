@@ -7,9 +7,9 @@ export default function Index() {
   return (
     <Home
       onGo={(to) => {
-        if (to === 'talk') router.push('/talk');
+        if (to === 'talk') router.navigate('/talk');
         if (to === 'sos') router.push('/madad');
-        if (to === 'mood') router.push({ pathname: '/talk', params: { ask: 'mood' } });
+        if (to === 'mood') router.navigate({ pathname: '/talk', params: { ask: 'mood' } });
         if (to === 'baby' || to === 'safar' || to === 'sawaal') router.navigate(`/${to}`); // a tile opens its tab
       }}
     />

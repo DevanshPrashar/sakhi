@@ -158,7 +158,7 @@ export default function Sawaal() {
             <View style={s.emptyIcon}><Icon name="chat" size={30} color={c.rose} /></View>
             <Text style={s.stateTitle}>{t.empty}</Text>
             <Text style={s.stateText}>{t.emptyHint}</Text>
-            <PressScale onPress={() => router.push('/talk')} style={s.primary}>
+            <PressScale onPress={() => router.navigate('/talk')} style={s.primary}>
               <Icon name="mic" size={20} color="#FFFFFF" />
               <Text style={s.primaryText}>{t.ask}</Text>
             </PressScale>

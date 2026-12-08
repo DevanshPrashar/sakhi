@@ -133,6 +133,11 @@ def recent_alert(sid, hours=48):
     return rows[0] if rows else None
 
 
+def followed_up(sid, at):
+    """Sakhi has already asked how she is after the alert raised at `at`."""
+    return bool(q("SELECT 1 FROM turns WHERE sid=? AND kind='followup' AND at>=? LIMIT 1", (sid, at)))
+
+
 def all_alerts():
     return q("""SELECT a.*, m.name, m.delivered FROM alerts a LEFT JOIN mothers m ON m.sid=a.sid
                 ORDER BY a.id DESC LIMIT 100""")

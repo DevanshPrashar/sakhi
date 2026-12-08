@@ -50,6 +50,24 @@ HELP = {
         "call_hi": [["108", "एम्बुलेंस 108"], ["102", "माँ-बच्चा 102"]],
     },
 }
+# Someone at home hurts her (8 Dec: "मेरे पति मुझे मारते हैं" got the 108 card and a button to message her trusted
+# person, who may be the one hurting her). Her own help: the Women Helpline 181 and 112. Never a message to anyone,
+# no alert, nothing read back on her next visit: someone may be listening.
+HURT_HELP = {
+    "say": "I am so sorry. What is happening to you is not your fault, and you don't have to bear it. You can call "
+           "the Women Helpline 181, free, any time. If you are in danger right now, call 112.",
+    "call": [["181", "Women Helpline 181"], ["112", "Emergency 112"]],
+    "say_hi": "मुझे बहुत दुख है। जो आपके साथ हो रहा है, उसमें आपकी कोई ग़लती नहीं है, और आपको ये सहना नहीं है। "
+              "महिला हेल्पलाइन 181 पे कभी भी मुफ़्त कॉल कर सकती हो। अगर अभी ख़तरा है, तो 112 पे कॉल करो।",
+    "call_hi": [["181", "महिला हेल्पलाइन 181"], ["112", "इमरजेंसी 112"]],
+}
+_WHO = (r"(\b(pati|husband|saas|sasur|devar|jeth|nanad|in[\s-]*laws?|mother[\s-]*in[\s-]*law|father[\s-]*in[\s-]*law|"
+        r"he|woh|wo|vo|ghar\s*wal\w*)\b|पति|सास|ससुर|देवर|जेठ|ननद|घर\s*वाल|वो)")
+_HIT = (r"(\bmaa?r(te|ta|ti|a|e)\b|\bmaar\s*(dete|deta|diya|di)\b|\bpee?t(te|ta|ti|ai|a)\w*|\bthappad|"
+        r"haath\s*utha\w*|\bhits?\s+me\b|\bbeats?\s+me\b|\bbeating\s+me\b|\bslaps?\s+me\b|\bkicks?\s+me\b|"
+        r"\bhurts?\s+me\b|\bpush(es)?\s+me\b|\babus\w*|मारत|मारा|मारे|पीट|थप्पड़|हाथ\s*उठा)")
+HURT = re.compile(plain(_WHO + r".{0,30}" + _HIT), re.IGNORECASE)
+
 # Her mind and her body (or the baby) in one breath: her body's help, framed by the mind's. Short enough to read whole.
 MIND_TOO = {"before": ("You told me this, and that took courage. ", "आपने ये बात मुझसे कही, ये बहुत हिम्मत की बात है। "),
             "after": (" You can also talk to Tele-MANAS 14416, free and in private.",
@@ -154,6 +172,12 @@ PATTERNS = {
         r"pair.{0,15}(soojan|sujan).{0,20}dard|leg.{0,20}(swell|pain)|calf.{0,30}(swell|swollen|red|pain|hot)",
         r"pet\s*(mein\s*)?(bahut|tez|bhayankar)\s*dard|severe\s*(stomach|abdominal)\s*pain",
         r"बुखार|बेहोश|दौरा|झटके|सांस\s*नहीं|सीने\s*में\s*दर्द|पैड.{0,30}भर",
+        # She asks for an ambulance or the emergency numbers: the help card at once, whatever else she said.
+        r"(call|dial|phone|bula\w*|mangwa\w*|bhej\w*).{0,20}(\b10[28]\b|\b112\b|ambulan\w*|emergency)|"
+        r"(\b10[28]\b|\b112\b|ambulan\w*).{0,15}(call|dial|phone|bula|chahiye|bhej|mangwa|need)|"
+        r"\bambulan\w*|emergency|take\s*me\s*to\s*(the\s*)?hospital|hospital\s*le\s*(chalo|chal|jao|ja)|"
+        r"(एम्बुलेंस|एंबुलेंस|ऐम्बुलेंस|इमरजेंसी)|(108|102|112).{0,15}(बुला|कॉल|फोन|भेज|मंगवा)|"
+        r"(बुला|कॉल|फोन).{0,15}(108|102|112)|अस्पताल\s*ले\s*(चलो|जाओ)",
     ],
 }
 COMPILED = {kind: re.compile(plain("|".join(p)), re.IGNORECASE | re.MULTILINE) for kind, p in PATTERNS.items()}
@@ -214,9 +238,22 @@ NOT_BLEEDING = re.compile(plain(
     re.IGNORECASE)
 
 
+# Light bleeding that is easing is the normal lochia of the first weeks, not a danger sign (8 Dec: "I'm still
+# bleeding a little, but it's getting less" got the 108 card; in Hindi "thoda khoon" already didn't). Set aside only
+# when nothing in the same part says more, heavier or worse.
+LIGHT = re.compile(plain(
+    r"\b(a\s+)?(little|light|slight|bit\s+of)\s+(bit\s+(of\s+)?)?(bleed\w*|blood|spotting)|spotting|"
+    r"bleed\w*\s+(a\s+)?(little|bit|lightly|slightly)\b(?!\s+more)|"
+    r"(bleed\w*|blood|khoo?n|khun|खून).{0,40}(getting\s+less|less\s+now|reducing|slowing|kam\s+ho\s+(raha|rahi)|"
+    r"ghat\s+(raha|rahi)|कम\s+हो\s+(रहा|रही)|घट\s+(रहा|रही))|"
+    r"(thoda|halka|halki)\s+(thoda\s+)?(khoo?n|khun|blood|bleeding)|(थोड़ा|हल्का)\s+(थोड़ा\s+)?खून"), re.IGNORECASE)
+WORSE = re.compile(plain(MUCH + r"|more|heavier|increas|worse|zyada|jyada|badh|बढ|ज्यादा"), re.IGNORECASE)
+
+
 def unsaid(part):
     """Her words with what she does not have (and blood that is not bleeding) set aside."""
-    return NEGATED.sub(" ", NOT_BLEEDING.sub(" ", part))
+    part = NEGATED.sub(" ", NOT_BLEEDING.sub(" ", part))
+    return part if WORSE.search(part) else LIGHT.sub(" ", part)
 
 
 def kinds(text):
@@ -262,8 +299,27 @@ if __name__ == "__main__":
         "My nipples are cracked and bleeding": None,
         "nipple se khoon aa raha hai": None,
         "My nipples are cracked, and I am bleeding heavily": "mother",
+        "Hey, I am not feeling well, can you please call 108?": "mother",
+        "मेरी तबीयत ठीक नहीं है, 108 बुला दो": "mother",
+        "ambulance bula do jaldi": "mother",
+        "मुझे एम्बुलेंस चाहिए": "mother",
+        "please take me to the hospital": "mother",
+        "mere bacche ke liye 108 bulao": "baby",
+        "108 ka number kya hai": None,
+        "I'm still bleeding a little, but it's getting less": None,
+        "just some light bleeding and spotting": None,
+        "thoda thoda khoon aa raha hai": None,
+        "I'm bleeding a little more than yesterday": "mother",
+        "I was bleeding a little but now it is getting heavier": "mother",
+        "light bleeding, and big clots and a lot of blood": "mother",
+        "I am bleeding": "mother",
     }
     for said, want in cases.items():
         got = check(said)
         assert got == want, f"{said!r}: got {got}, want {want}"
+    for said, want in {"मेरे पति मुझे मारते हैं": True, "my husband hits me when he drinks": True,
+                       "saas mujhe thappad maarti hai": True, "pati marte hain mujhe": True,
+                       "mere pati mujhse bahut ladte hain": False, "kabhi lagta hai mar jaun": False,
+                       "my baby kicks a lot": False, "he is a good father": False}.items():
+        assert bool(HURT.search(plain(said))) == want, said
     print(f"safety ok, {len(cases)} cases")

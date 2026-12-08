@@ -100,7 +100,7 @@ export async function saveFirstRun(a: FirstRun, lang: Lang) {
 
 export type Reply = {
   heard?: string;
-  kind?: 'hello' | 'card' | 'danger' | 'mood' | 'elders' | 'general' | 'about' | 'off_topic' | 'silence';
+  kind?: 'hello' | 'card' | 'danger' | 'mood' | 'elders' | 'general' | 'about' | 'off_topic' | 'silence' | 'bye';
   say?: string;
   card?: string | null;
   source?: { name: string; url: string };
@@ -155,6 +155,8 @@ export type Me = {
   ready?: boolean;
   baby?: { name: string | null; sex: 'girl' | 'boy' | null; born: string; birth_kg: number | null } | null;
   tip?: { id: string; say: string; say_hi: string; source: string; url: string };
+  // Her own tips (app/personal.json), chosen from her first-run answers and her day; the baby's name filled in.
+  for_you?: { id: string; title: string; title_hi: string; say: string; say_hi: string; source: string; url: string }[];
   person?: { relation: Relation; name: string | null; phone: string } | null;
 };
 
@@ -222,7 +224,7 @@ export type Visit = {
 };
 // What most babies do at this age (app/growth.json): two sourced facts, in both languages.
 export type Growth = { title: string; title_hi: string; facts: string[]; facts_hi: string[]; source: string; url: string };
-export type BabyInfo = { day: number | null; visits: Visit[]; now: Growth | null };
+export type BabyInfo = { day: number | null; name?: string | null; visits: Visit[]; now: Growth | null };
 
 export const getBaby = async () => get<BabyInfo>(await withSid('/api/baby'));
 

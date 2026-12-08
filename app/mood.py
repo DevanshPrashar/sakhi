@@ -57,8 +57,10 @@ START_HI = ("मैं आपसे दस छोटे सवाल पूछ�
 
 SCORER = """You score ONE answer from a new mother to ONE question of the Edinburgh Postnatal Depression Scale.
 She speaks Hindi, Hinglish or English. Map her answer to the scale: 0 = no distress, 3 = most distress.
-Use the anchors given. If the answer is unclear or off-topic, return "score": null.
-Return JSON: {"score": 0|1|2|3|null}"""
+Use the anchors given. If the answer is unclear, return "score": null.
+"answer" is false when her words do not answer the question at all: she asks something, asks for help, or talks
+about something else (her body, the baby, food, the family). Then "score" is null.
+Return JSON: {"answer": true|false, "score": 0|1|2|3|null}"""
 
 
 def result(total, hi=False, who=None):

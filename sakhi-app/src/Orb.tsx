@@ -19,13 +19,14 @@ const SIZE = 280;
 const HALO: Record<OrbMode, string> = { idle: c.blush, listening: c.tealL, thinking: c.line, speaking: c.blush };
 
 export function Orb({
-  level, mode, reduced, onPress, label,
+  level, mode, reduced, onPress, label, size = SIZE,
 }: {
   level: SharedValue<number>;
   mode: OrbMode;
   reduced: boolean;
   onPress: () => void;
   label: string;
+  size?: number; // drawn at 280 and scaled: the same orb, small in Talk's dock
 }) {
   // Smooth the raw level so the orb swells and settles instead of jittering.
   const smooth = useDerivedValue(() => withSpring(reduced ? 0 : level.get(), { duration: 220, dampingRatio: 1 }));
@@ -36,7 +37,10 @@ export function Orb({
   const loop = reduced ? null : mode === 'thinking' ? mo.think : mode === 'speaking' ? mo.speak : mode === 'idle' ? mo.breathe : null;
 
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={s.hit}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      style={[s.hit, { width: size, height: size }]}>
+      {/* Scaled on its own layer: the opening animation below owns the stage's transform */}
+      <View style={[s.stage, { transform: [{ scale: size / SIZE }], margin: -(SIZE - size) / 2 }]}>
       {/* Opening: the orb grows in from 60% (once, when the screen opens) */}
       <Animated.View style={[s.stage, !reduced && mo.enter]}>
         <Animated.View style={[s.layer, s.halo, { backgroundColor: HALO[mode] }, mo.tint, halo]} />
@@ -57,6 +61,7 @@ export function Orb({
           </Animated.View>
         </Animated.View>
       </Animated.View>
+      </View>
     </Pressable>
   );
 }

@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -39,7 +40,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
-from . import brain, db, knowledge, meals, mood, safety, voice  # noqa: E402
+from . import brain, db, knowledge, meals, mood, personal, safety, voice  # noqa: E402
 
 HERE = Path(__file__).parent
 CARDS = json.loads((HERE / "cards.json").read_text(encoding="utf-8"))
@@ -74,6 +75,12 @@ sessions = {}   # ponytail: conversation-in-progress only (mood step, open offer
 MOOD_ASK = re.compile(r"haal\s*pooch|mood\s*check|mann\s*(theek|thik)\s*nahi|man\s*nahi\s*lag|udaas|ro\s*rahi"
                       r"|rona\s*aa|how\s*am\s*i|ask\s*me\s*how"
                       r"|हाल\s*पूछ|उदास|रो\s*रही|रोना\s*आ|मन\s*ठीक\s*नहीं|मन\s*नहीं\s*लग", re.I)
+# Of those, the words that ASK for the check: it starts at once. The rest share a feeling: Sakhi answers the feeling
+# first and offers the check (8 Dec: "I'm failing at this" got ten questions straight away, like a form).
+ASK_ME = re.compile(r"haal\s*pooch|mood\s*check|how\s*am\s*i|ask\s*me\s*how|हाल\s*पूछ", re.I)
+OFFER_MOOD = ("Would you like me to ask you a few short questions about how you have been feeling? It helps me "
+              "understand you.",
+              "क्या मैं आपसे कुछ छोटे सवाल पूछूँ, कि आजकल आपका मन कैसा रहता है? इससे मैं आपको और अच्छे से समझ पाऊँगी।")
 # "Saas keh rahi hai..." is her REPORTING advice; only "...ko bata do" asks for the note.
 ELDERS = re.compile(r"(maa\s*ji|maaji|saas|sasu|dadi|ammaji|ghar\s*wal(on|e))\s*(ji\s*)?ko\b.{0,25}"
                     r"(bata|samjha|suna|bol|keh|note)|(tell|explain).{0,20}(mother.in.law|elders|family|maaji)"
@@ -83,6 +90,18 @@ ELDERS = re.compile(r"(maa\s*ji|maaji|saas|sasu|dadi|ammaji|ghar\s*wal(on|e))\s*
 LATER = re.compile(r"baad\s*(me|mein|main)\b|abhi\s*(nahi|nahin|mat)|rehne\s*do|rahne\s*do|chhodo|chodo|"
                    r"\blater\b|not\s*now|another\s*time|\bskip\b|stop\s*(the\s*)?(questions|check)|"
                    r"बाद\s*में|अभी\s*(नहीं|मत)|रहने\s*दो|छोड़ो|छोडो", re.I)
+# She says goodbye: Sakhi says it back and the app closes Talk by itself (8 Dec: "Ok, sure. Bye bye" got "You're
+# welcome. Ask me anything else." and Sakhi listened again).
+BYE = re.compile(r"\b(bye|goodbye|good\s*night|alvida|tata)\b|see\s+you|talk\s+(to\s+you\s+)?later|that'?s\s+all"
+                 r"|phir\s+(milte|milenge|baat)|baad\s+mein\s+baat|bas\s+itna\s+hi"
+                 r"|बाय|अलविदा|गुड\s*नाइट|फिर\s+(मिलते|मिलेंगे|बात)|बस\s+इतना\s+ही", re.I)
+BYE_SAY = ("Bye! Take care of yourself and your baby. I'm here whenever you need me.",
+           "ठीक है, अपना और बच्चे का ध्यान रखिए। जब भी ज़रूरत हो, मैं यहीं हूँ।")
+# A "no" to Sakhi's OFFER of the check (8 Dec: "No, I don't want to answer" got the off-topic line). Inside the check
+# a "no" is an answer, so only LATER stops it there.
+DECLINE = re.compile(r"^\W*(no|nope|nah|na|nahi|nahin|nai|mat)\b|don'?t\s+want|do\s+not\s+want|not\s+(really\s+)?interested|"
+                     r"nahi\s+(chahti|karna|batana)|mat\s+(poocho|puchho)|"
+                     r"^[\s,.!?।]*(नहीं|ना|मत)(?![ऀ-ॿ])|नहीं\s+(चाहती|करना|बताना)|मत\s+पूछ", re.I)
 LATER_SAY = ("Okay, we will do it later. Whenever you want, just say \"ask me how I am\".",
              "ठीक है, बाद में करेंगे। जब भी चाहो, बस बोलो \"मेरा हाल पूछो\"।")
 
@@ -98,30 +117,48 @@ She speaks Hindi, Hinglish or English. Myth cards (id: topic):
 {cards}
 
 Return JSON {{"danger": true|false, "danger_for": "mother"|"baby"|"both"|"mind"|null,
-"intent": "card"|"mood"|"elders"|"greeting"|"thanks"|"about"|"other"|"off_topic", "card": "<id>"|null}}
+"intent": "card"|"mood"|"elders"|"vaccine"|"greeting"|"chat"|"thanks"|"about"|"other"|"off_topic",
+"card": "<id>"|null}}
 If an earlier part of the conversation is given, use it only to understand what she means now ("aur kitna?",
 "uske baare mein", "aur kya?"); route what she says NOW.
 - danger: true if what she says NOW describes a warning sign in herself or the baby: heavy bleeding, fever, foul discharge,
   severe headache or blurred vision, fits, fainting, breathlessness, chest pain, a painful swollen leg, severe
   belly pain, infected stitches, thoughts of harming herself or the baby; baby not feeding, breathing badly,
   blue, very yellow, very sleepy or limp, fits, fever.
+  Also danger: her operation wound or stitches getting WORSE: more red, more painful or swollen than before, or
+  leaking pus or a bad-smelling fluid (also when she answers Sakhi's question about her wound or stitches).
+  NOT danger, the usual healing of the first weeks: stitches that itch, feel sore or make sitting hard; cramps
+  while feeding; light bleeding that is getting less; tiredness; sore or cracked nipples; hard, full breasts
+  without fever; hair fall; constipation; a little urine leaking when she coughs or laughs. These are "other"
+  (unless she also names a warning sign above).
 - danger_for: whose warning sign it is: "mother", "baby", "both", or "mind" for thoughts of harming herself or
   the baby (even when the baby is named). null when danger is false.
 - card: her question or her family's advice is about a card's topic (also when she asks if it is right).
   Only questions about low blood, iron or "khoon badhana" -> card "food". Other questions about what to eat, her
   meals, diet, protein or energy are "other" (Sakhi answers them for her own food habits).
   A card is only for the person its topic is about: "crying_nazar" is the mother's own crying and low mood; a baby
-  who cries a lot (nazar or not) is "other".
-- mood: she says she feels sad, low, cries, cannot sleep from worry, or asks Sakhi to ask how she is.
-- elders: she asks Sakhi to tell or explain something to her mother-in-law, Maaji or the family.
+  who cries a lot (nazar or not) is "other". "bath" is the mother's own bath after delivery; bathing the baby is
+  "other".
+- mood: she shares how she feels inside: sad, low, crying, alone, a failure, overwhelmed, anxious, angry or
+  numb, cannot sleep from worry, or she asks Sakhi to ask how she is. Being tired or sleepless because of night
+  feeds is "other".
+- elders: she asks Sakhi to tell or explain something to her mother-in-law, Maaji or the family. When she only
+  says what they tell her or don't let her do ("saas doesn't let me eat cold food"), that is the card or "other".
+- Someone at home hitting or hurting her is not "danger" (Sakhi has its own help for it): it is "other".
+- vaccine: she asks when her baby's next vaccine (teeka) is, or which vaccines are due. Questions about a
+  vaccine's fever, pain or care are "other".
 - greeting: only a hello.
+- chat: small talk with Sakhi, no question about health: a pause ("one minute", "wait, the baby is crying"),
+  "I'm back", "how are you", "what are you doing right now" ("tum kya kar rahi ho"), "hmm", a joke, a remark
+  about her day, or a passing question about the weather or the time.
 - thanks: only thanks, ok, or goodbye.
 - about: she asks about Sakhi herself: who or what Sakhi is, Sakhi's name, what Sakhi can do, whether Sakhi is a
   doctor or a real person, or how to use Sakhi. This is never off_topic.
 - other: a question about Sakhi's subject that no card covers: her own body, healing, food, drinks (tea, coffee,
   alcohol), supplements, rest, sleep, exercise, weight, hair, skin, periods, sex, family planning or mood after
   childbirth; her daily life as a new mother (when she can drive, travel or go back to work, pumping and storing
-  milk, a breast pump); breastfeeding; her baby's health, feeding, crying, sleep, growth, vaccines or care.
+  milk, a breast pump); breastfeeding; her baby's health, feeding, crying, sleep, growth, vaccines or care;
+  her husband, in-laws or family, fights or stress at home, feeling unsupported (that is her wellbeing).
 - off_topic: anything outside that subject: other people's health, general knowledge, news, politics, money,
   jobs (going back to work as a new mother is "other"), studies, recipes, cricket, films, jokes, tech, or asking Sakhi to write or do something else."""
 
@@ -136,15 +173,48 @@ Return JSON {"name": "<her first name>"|null, "days": <integer>|null}. Never gue
 # Sakhi's own name, misheard or not, is never taken as hers ("Saki?" is her calling out to Sakhi).
 NOT_HER_NAME = {"sakhi", "saki", "sakhee", "sakki", "sakhi ji", "सखी"}
 
-GENERAL = """You are Sakhi, a gentle friend to {name}, a new mother in India, on day {day} after giving
-birth.{about} Reply in {script}, exactly two short spoken sentences, warm and simple, no
-lists, no markdown. Give only general, widely accepted health information. Never give medicine names or doses
-and never diagnose; if it may need a doctor, say to ask {ask}.
-Answer ONLY about her own health after childbirth or her baby's health and care. Her daily life as a new mother is
-part of that: drinks, supplements, exercise, sleep, sex and contraception, driving, travel, going back to work,
-pumping and storing milk. If the question is about anything else, do not answer it: return {{"in_scope": false, "say": null}}.
+GENERAL = """You are Sakhi, talking on the phone with {name}, a new mother in India, on day {day} after giving
+birth.{about}
+Speak like a caring elder sister who knows about mothers and babies: warm, plain and direct, never like a leaflet
+or a chatbot. Reply in {script}: two short spoken sentences (a third only if it truly helps), under 45 words, no
+lists, no markdown. It is read aloud, so write it the way it is said.
+- Answer what she actually asked, first and clearly; if she is worried, settle the worry in the same breath.
+- Never make up a reason, a cause or a fact; if you are not sure, say less.
+- Use only what she told you. Never invent facts about her or the baby (that the baby is fine or gaining weight).
+  Say "your baby", never he, she, his or her, unless she or her story above says a girl or a boy.
+- Give general, widely accepted health information, as fits life in India (joint families, few homes have a cot).
+  Answer only what she asked: do not bring up other topics. If the baby's sleep comes up: a baby always sleeps on
+  its back, never on its side or tummy; if she shares her bed, no pillows or heavy covers near the baby, and never
+  call it risk-free. Never give medicine names, brands or doses, and never diagnose.
+- Do not forbid what a doctor may advise her (formula when milk is low, a family planning method): give the plain
+  facts and her options.
+- Family planning, periods and sex are normal questions: answer them plainly (government hospitals offer family
+  planning free).
+- Say to ask {ask} only when it really needs one: something that may be serious, or a choice a doctor must make.
+  The app already shows "confirm with your doctor" under your words, so do not end every answer with it.
+- If someone at home hits, hurts or threatens her, tell her gently that this is not her fault and that the Women
+  Helpline 181 is free, any time.
+- Do not use her name and never call her "maa" or "माँ" (Sakhi already greets her by name).
+Answer ONLY about her own health and life as a new mother or her baby's health and care: drinks, supplements,
+exercise, sleep, sex and contraception, driving, travel, going back to work, pumping and storing milk, her husband
+and family, stress at home. If the question is about anything else, do not answer it: return
+{{"in_scope": false, "say": null}}.
 If an earlier part of the conversation is given, use it to understand a follow-up, and answer only what she asks now.
 Otherwise JSON: {{"in_scope": true, "say": "..."}}"""
+
+# She shares a feeling (MOOD_ASK words, or the router's "mood"): the feeling is answered before anything is offered.
+FEEL = """
+She is telling you how she feels. Answer the feeling, not a health question: in one or two short sentences say
+back, simply and warmly, what she feels, and that many new mothers feel this and it is not her fault. No tips, no
+doctor, no question at the end (Sakhi adds one). If you said something like it a moment ago, say it differently:
+respond to what she just added."""
+
+CHAT = """You are Sakhi, the voice of a phone app that keeps {name}, a new mother in India, company. She said
+something small, not a health question: a hello, a pause ("one minute", "the baby is crying"), "I'm back", "how
+are you", "what are you doing", or a remark about her day. Reply in {script}, in ONE short spoken sentence, as a
+friend on the phone would. No health advice. You are an app: never pretend to do things (cook, eat, go out) and
+never claim to know the weather, news or time; if she asks, say kindly that you can't see that, and turn back to
+her. JSON {{"say": "..."}}"""
 
 # Verified facts (WHO, ICMR-NIN, MoHFW, NHS, CDC, ABM) for a question about her food, added to GENERAL. In scope.
 FACTS = """
@@ -170,6 +240,13 @@ ABOUT = ("I am Sakhi, your friend. You can ask me about your health and your bab
 ABOUT_HI = ("मैं सखी हूँ, आपकी सहेली। आप मुझसे अपनी और अपने बच्चे की सेहत, खाने, दूध पिलाने, घर की सलाह या मन "
             "की किसी भी बात के बारे में पूछ सकती हो। मैं डॉक्टर नहीं हूँ, पर ज़रूरत हो तो 108, सबसे पास के अस्पताल "
             "और आपके भरोसे के इंसान तक पहुँचाऊँगी।")
+# "How do you know all this?": where Sakhi's words come from, honestly. Said in code.
+HOW_KNOW = re.compile(r"how\s+(do|did)\s+you\s+know\s+(all\s+)?(this|that|these|so\s+much|everything|all)\b\s*[?.!]*$|where\s+(do|does)\s+.{0,20}(come\s+from|learn)|your\s+sources?|"
+                      r"(kaise|kahan\s*se)\s+pata|कैसे\s+पता|कहाँ\s+से\s+पता", re.I)
+SOURCES = ("What I tell you comes from the WHO, India's health ministry and ICMR, the NHS and the CDC, and every "
+           "answer shows its source. I'm not a doctor, so for anything serious I will always send you to one.",
+           "मैं जो बताती हूँ वो WHO, भारत के स्वास्थ्य मंत्रालय और ICMR, और NHS जैसी जगहों से आता है, और हर जवाब के नीचे "
+           "उसका स्रोत लिखा होता है। मैं डॉक्टर नहीं हूँ, इसलिए कोई भी गंभीर बात हो तो मैं आपको डॉक्टर के पास ही भेजूँगी।")
 # Until she has said her name and days, every answer ends by asking again, so the question is never lost.
 ASK_AGAIN = "Now tell me, what is your name, and how many days since your delivery?"
 ASK_AGAIN_HI = "अब बताइए, आपका नाम क्या है, और डिलीवरी को कितने दिन हुए?"
@@ -180,7 +257,9 @@ the mother and the baby. Explain the fact below simply, as what doctors and the 
 advise today. Never say they are wrong or that the old way is bad.{about} JSON: {{"say": "..."}}
 Fact: """
 SCRIPT = {"en": "simple, warm everyday English (short common words)",
-          "hi": "simple everyday spoken Hindi in Devanagari script only (no Latin letters)"}
+          "hi": "simple everyday spoken Hindi in Devanagari script only (no Latin letters), always calling her "
+                "\"आप\" (never \"तुम\") with the feminine forms for her (आप कैसी हैं, कर सकती हैं), "
+                "numbers written as words (दो-तीन, आठ से बारह)"}
 
 THANKS = ["Okay.", "I see.", "Alright.", "Thank you."]
 THANKS_HI = ["अच्छा।", "समझ गई।", "ठीक है।", "हम्म, शुक्रिया।"]
@@ -306,18 +385,27 @@ def question(s, i):
 
 
 def start_mood(s):
-    s.update(mood=0, scores=[], offer=None)
+    s.update(mood=0, scores=[], offer=None, paused=None, unclear=None)
     return {"kind": "mood", "say": L(s, mood.START, mood.START_HI) + question(s, 0),
             "progress": f"1 / {len(mood.QUESTIONS)}"}
 
 
 def mood_step(sid, s, said):
+    """Her answer to the open question, scored. None when her words are not an answer (a question, a request for
+    help, anything else): the check pauses where it is and handle() answers her the normal way, model danger check
+    included. An unclear answer is asked again once; a second one pauses the check too. She is never stuck."""
     i = s["mood"]
     asked, anchors = mood.QUESTIONS[i]
-    score = brain.ask_json(mood.SCORER, f"Question: {asked}\nAnchors: {anchors}\nHer answer: {said}").get("score")
+    got = brain.ask_json(mood.SCORER, f"Question: {asked}\nAnchors: {anchors}\nHer answer: {said}")
+    score = got.get("score")
     if score not in (0, 1, 2, 3):
-        return {"kind": "mood", "say": L(s, "Sorry, I did not understand that well. ",
-                                         "माफ़ करना, मैं ठीक से समझ नहीं पाई। ") + question(s, i)}
+        if got.get("answer") is not False and s.get("unclear") != i:
+            s["unclear"] = i
+            return {"kind": "mood", "say": L(s, "Take your time. ", "आराम से सोचकर बताइए। ") + question(s, i),
+                    "progress": f"{i + 1} / {len(mood.QUESTIONS)}"}
+        s.update(mood=None, paused=i, unclear=None)
+        return None
+    s["unclear"] = None
     if i == mood.SELF_HARM and score > 0:
         return danger(sid, "mind", said, "mood check, question 10")
     s["scores"].append(score)
@@ -432,6 +520,9 @@ def about_her(sid, s, said):
         "सलाह के बारे में।")}
 
 
+REOPEN = 10 * 60   # seconds: Talk opened again within this is the same visit
+
+
 def opener(sid):
     """What Sakhi says when she opens the app: who she is today, and a follow-up."""
     s = session(sid)
@@ -442,25 +533,44 @@ def opener(sid):
         if s.get("name"):   # she told her name earlier in this visit: greet her by it, ask only the days
             say = "Namaste " + say if s.get("lang") != "hi" else "नमस्ते " + say
         return {"kind": "hello", "say": say}
+    # She opens Talk again soon after: a short "I'm here", not the whole greeting and the same question again.
+    if time.time() - s.get("greeted", 0) < REOPEN:
+        s["greeted"] = time.time()
+        return {"kind": "hello", "say": L(s, f"Yes {m['name']}, I'm here. What would you like to ask?",
+                                          f"हाँ {m['name']}, मैं यहीं हूँ। बताइए, क्या पूछना है?")}
+    s["greeted"] = time.time()
     day = L(s, f"Namaste {m['name']}, {since(m['day'])}.", f"नमस्ते {m['name']}, {since(m['day'], True)}।")
+    # A danger sign or SOS in the last two days is followed up once (saved as a turn, so "I'm better now" is understood).
+    # Her own words are never read back: a transcript reads badly aloud, and self-harm words never are.
     alert = db.recent_alert(sid)
-    who, who_hi = "108", "108"
-    if alert and alert["kind"] in ("mind", "mood"):   # never read her words about self-harm back to her
-        return {"kind": "hello", "say": day + L(
-            s, " Last time you were feeling very low. How are you feeling now? Tele-MANAS 14416 is always open.",
-            " पिछली बार आपका मन बहुत भारी था। अब कैसा लग रहा है? टेली-मानस 14416 हमेशा खुला है।")}
-    if alert and alert["kind"] == "sos":   # she pressed SOS: there are no words of hers to read back
-        return {"kind": "hello", "say": day + L(
-            s, " Last time you pressed the help button. How are you now? If you still don't feel well, please call "
-               f"{who}.",
-            f" पिछली बार आपने मदद का बटन दबाया था। अब कैसा है? अगर अभी भी ठीक नहीं लग रहा, तो {who_hi} को "
-            "ज़रूर बुलाओ।")}
-    if alert:
-        return {"kind": "hello", "say": day + L(
-            s, f" Last time you told me: {alert['said']}. How are you now? If it is still happening, please call "
-               f"{who}.",
-            f" पिछली बार आपने बताया था: {alert['said']}। अब कैसा है? अगर अभी भी वही हो रहा है, तो {who_hi} "
-            "को ज़रूर बुलाओ।")}
+    if alert and not db.followed_up(sid, alert["at"]):
+        baby = personal.names(db.baby(sid))
+        say = day + L(s, *{
+            "mind": (" Last time you were feeling very low. How are you feeling now? Tele-MANAS 14416 is always open.",
+                     " पिछली बार आपका मन बहुत भारी था। अब कैसा लग रहा है? टेली-मानस 14416 हमेशा खुला है।"),
+            "sos": (" Last time you pressed the help button. How are you now? If you still don't feel well, please "
+                    "call 108.",
+                    " पिछली बार आपने मदद का बटन दबाया था। अब कैसी हैं? अगर अभी भी ठीक नहीं लग रहा, तो 108 को "
+                    "ज़रूर बुलाइए।"),
+            "baby": (f" Last time you were worried about {baby['en']['baby']}. How is {baby['en']['baby']} now? If it "
+                     "is still happening, please call 108.",
+                     f" पिछली बार आप {baby['hi']['baby_ko']} लेकर परेशान थीं। अब {baby['hi']['baby']} "
+                     f"{'कैसी' if baby['hi']['raha'] == 'रही' else 'कैसा'} है? अगर "
+                     "अभी भी वैसा ही है, तो 108 को ज़रूर बुलाइए।"),
+            "mother": (" Last time you weren't feeling well. How are you now? If it is still happening, please call 108.",
+                       " पिछली बार आपकी तबीयत ठीक नहीं थी। अब कैसी है? अगर अभी भी वैसा ही है, तो 108 को ज़रूर "
+                       "बुलाइए।"),
+        }[alert["kind"] if alert["kind"] in ("sos", "baby", "mother") else "mind"])
+        db.add_turn(sid, "", "followup", None, say)
+        return {"kind": "hello", "say": say}
+    # First, once a day, a question about her own condition (her first-run answers, personal.json): her answer goes the
+    # normal way, so a warning sign in it is still caught. The mood check is offered the next time.
+    ask = personal.check_in(db.profile(sid), db.baby(sid), m["day"])
+    if ask and s.get("checked") != str(db.today()):
+        s["checked"] = str(db.today())
+        say = day + " " + L(s, ask["ask"], ask["ask_hi"])
+        db.add_turn(sid, "", "hello", None, say)   # so her answer ("it itches a bit") is read as about her wound
+        return {"kind": "hello", "say": say}
     if mood_due(sid, m["day"]):
         s["offer"] = "mood"
         return {"kind": "hello", "say": day + L(s, " It has been a few days. May I ask how you are? Just ten "
@@ -479,6 +589,15 @@ def handle(sid, said):
     kinds = safety.kinds(said)
     if kinds:
         return danger(sid, kinds, said, "code")
+    if safety.HURT.search(safety.plain(said)):   # someone at home hurts her: 181 and 112, and nothing else (safety.py)
+        h = safety.HURT_HELP
+        return {"kind": "danger", "say": L(s, h["say"], h["say_hi"]), "call": L(s, h["call"], h["call_hi"]),
+                "tell": None, "hospital": False}
+    if BYE.search(said):   # before the offer: "Ok, sure. Bye bye" is a goodbye, not a yes to the mood check
+        s.update(mood=None, scores=[], offer=None, paused=None)
+        return {"kind": "bye", "say": L(s, *BYE_SAY)}
+    if HOW_KNOW.search(said):
+        return {"kind": "about", "say": L(s, *SOURCES)}
     if ABOUT_RE.search(said):
         return about(s)
     m = db.mother(sid)
@@ -487,16 +606,33 @@ def handle(sid, said):
         reply = about_her(sid, s, said)
         if reply:
             return reply
-    if (s["mood"] is not None or s["offer"] == "mood") and LATER.search(said):
+    declined = s["offer"] in ("mood", "resume") and DECLINE.search(said)   # "No, I don't want to answer"
+    if (s["mood"] is not None or s["offer"] in ("mood", "resume")) and LATER.search(said) or declined:
         # Nothing is scored or saved, so the check stays due: Sakhi offers it again next time.
-        s.update(mood=None, scores=[], offer=None)
+        s.update(mood=None, scores=[], offer=None, paused=None)
         return {"kind": "general", "say": L(s, *LATER_SAY)}
     if s["mood"] is not None:
-        return mood_step(sid, s, said)
+        reply = mood_step(sid, s, said)
+        if reply:
+            return reply
+        # Not an answer: the check is paused, so this goes the normal way (the model's danger check too).
+        reply = handle(sid, said)
+        if reply["kind"] not in ("danger", "mood"):   # a danger card stays alone on screen
+            s["offer"] = "resume"   # "okay, go on" picks the check up again
+            if not reply.pop("chat", False):   # after "one second, the baby is crying" Sakhi just waits
+                reply["say"] += " " + L(s, "Shall we go back to the questions?", "क्या हम सवालों पर वापस चलें?")
+        return reply
+    if s["offer"] == "resume":
+        s["offer"] = None
+        if YES.search(said):
+            i = s["mood"] = s.pop("paused")
+            return {"kind": "mood", "say": question(s, i), "progress": f"{i + 1} / {len(mood.QUESTIONS)}"}
     if s["offer"] == "mood":
         s["offer"] = None
         if YES.search(said):
             return start_mood(s)
+    if ASK_ME.search(said):
+        return start_mood(s)
     if MOOD_ASK.search(said):
         intent = {"intent": "mood"}
     elif ELDERS.search(said):
@@ -514,14 +650,19 @@ def handle(sid, said):
         what = "other"
     if what == "card" and intent.get("card") in BY_ID:
         return card_reply(s, BY_ID[intent["card"]])
-    if what == "mood":
-        return start_mood(s)
+    if what == "mood":   # a feeling: answered first, then the check is offered (a "yes" starts it), once
+        got = word(general_prompt(sid, s, m) + FEEL, with_context(sid, said))
+        last = db.recent_turns(sid, n=1)
+        offered = bool(last) and last[0]["reply"].endswith(L(s, *OFFER_MOOD))
+        s["offer"] = "mood"
+        return {"kind": "general", "say": f"{got.get('say') or ''} {'' if offered else L(s, *OFFER_MOOD)}".strip()}
+    if what == "vaccine" and m and (v := next_vaccine(sid, m["day"])):
+        return vaccine_reply(s, v, (db.baby(sid) or {}).get("name"))
     if what == "elders":
         last = db.last_card_turn(sid)
         if not last or last["card"] not in BY_ID:
-            return {"kind": "general", "say": L(s, "First ask me a question, then I will make a voice note for "
-                                                   "Maaji.",
-                                                "पहले मुझसे कोई सवाल पूछो, फिर मैं माँजी के लिए वॉइस नोट बना दूँगी।")}
+            what = "other"   # nothing to tell them yet: answer her the normal way
+    if what == "elders":
         card = BY_ID[last["card"]]
         # Always Hindi: the note is played to her elders, whatever language she uses with Sakhi.
         prompt = ELDER_NOTE.format(script=SCRIPT["hi"], greet="माँजी, प्रणाम।",
@@ -529,7 +670,12 @@ def handle(sid, said):
         note = brain.ask_json(prompt, card["say_hi"]).get("say", "")
         return {"kind": "elders", "say": note, "source": {"name": card["source"], "url": card["url"]}}
     if what == "greeting":
-        return opener(sid)
+        return greet(sid, s, m)
+    if what == "chat":
+        got = word(CHAT.format(name=m["name"] if m else "the mother", script=SCRIPT[lang_code(s["lang"])]),
+                             with_context(sid, said))
+        if got.get("say"):
+            return {"kind": "general", "say": got["say"], "chat": True}
     if what == "about":
         return about(s)
     if what == "thanks":
@@ -538,17 +684,18 @@ def handle(sid, said):
     # About food: the verified facts for her (knowledge.py), chosen in code; the model only says them simply. A
     # question with facts for it is about her food, so the router cannot call it off-topic ("Is jaggery healthier
     # than sugar?"); the second check below still runs.
-    facts = knowledge.facts_for(knowledge.view(db.profile(sid), m), said)
+    v = knowledge.view(db.profile(sid), m)
+    facts = knowledge.facts_for(v, said)
+    if not facts and what == "other" and len(said.split()) <= 6 and (last := db.recent_turns(sid, n=1)):
+        facts = knowledge.facts_for(v, last[0]["said"])   # a follow-up ("how many cups?") keeps the facts it follows
     if what == "off_topic" and facts:
         what = "other"
     if what != "other":      # off_topic, or anything the router did not name: never answered
         return off_topic(s)
-    name, day = (m["name"], m["day"]) if m else ("the mother", "a few days")
-    prompt = GENERAL.format(name=name, day=day, script=SCRIPT[lang_code(s["lang"])], about=her_story(sid),
-                            ask="her doctor or the nearest hospital")
+    prompt = general_prompt(sid, s, m)
     if facts:
         prompt += FACTS.format(facts=knowledge.context(facts))
-    got = brain.ask_json(prompt, with_context(sid, said))
+    got = word(prompt, with_context(sid, said))
     if got.get("in_scope") is not True or not got.get("say"):   # the second check: when unsure, she declines
         return off_topic(s)
     by = ", ".join(knowledge.orgs(facts))
@@ -557,6 +704,52 @@ def handle(sid, said):
                                  "General guidance, please confirm with your doctor",
                                  f"{by}: अपने डॉक्टर से ज़रूर पूछें" if by else "सामान्य जानकारी, अपने डॉक्टर से ज़रूर पूछें"),
                        "url": knowledge.SOURCES[facts[0]["sources"][0]["id"]]["url"] if facts else ""}}
+
+
+# The model that words her answers (GENERAL, FEEL, CHAT). The router and scorer stay on brain.LLM_MODEL (fast).
+# 8 Dec, the same tricky questions to both: qwen named paracetamol (no medicine names is our rule); gpt-oss-120b
+# at medium reasoning kept every rule and sounded like a person, about 1 s slower. Empty: everything on LLM_MODEL.
+GENERAL_MODEL = os.getenv("GENERAL_MODEL", "openai/gpt-oss-120b") or None
+
+
+def word(system, user):
+    return brain.ask_json(system, user, model=GENERAL_MODEL) if GENERAL_MODEL else brain.ask_json(system, user)
+
+
+def general_prompt(sid, s, m):
+    name, day = (m["name"], m["day"]) if m else ("the mother", "a few days")
+    return GENERAL.format(name=name, day=day, script=SCRIPT[lang_code(s["lang"])], about=her_story(sid),
+                          ask="her doctor or the nearest hospital")
+
+
+def greet(sid, s, m):
+    """A hello in the middle of a conversation: a short hello back, never the whole opening again."""
+    if not m:
+        s["asked"] = True
+        return {"kind": "hello", "say": L(s, "Namaste! What is your name, and how many days since your delivery?",
+                                          "नमस्ते! आपका नाम क्या है, और डिलीवरी को कितने दिन हुए?")}
+    if mood_due(sid, m["day"]):
+        s["offer"] = "mood"
+        return {"kind": "hello", "say": L(s, f"Namaste {m['name']}! May I ask how you have been these days?",
+                                          f"नमस्ते {m['name']}! क्या मैं पूछूँ, आजकल आप कैसी हो?")}
+    return {"kind": "hello", "say": L(s, f"Namaste {m['name']}! Tell me, what is on your mind today?",
+                                      f"नमस्ते {m['name']}! बताइए, आज क्या बात करनी है?")}
+
+
+def vaccine_reply(s, v, baby=None):
+    """Her baby's next vaccine visit, from the national schedule (vaccines.json), in code."""
+    full = next(x for x in VACCINES if x["day"] == v["day"])
+    at = lambda w: w.lower() if w.lower().startswith("at ") else "at " + w   # noqa: E731  "At birth", "6 weeks"
+    n = v["in"]
+    whose = f"{baby}'s" if baby else "Your baby's"
+    when = L(s, "today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days",
+             "आज" if n == 0 else "कल" if n == 1 else f"{n} दिन बाद")
+    return {"kind": "card", "card": None, "source": {"name": full["source"], "url": full["url"]},
+            "say": L(s, f"{whose} next vaccines are "
+                        f"{at(v['when'])}, {when}: {full['looks'].lower()}. "
+                        "You can mark them as given in the Baby tab.",
+                     f"{baby or 'बच्चे'} के अगले टीके {v['when_hi']} पर हैं, यानी {when}: {full['looks_hi']}। लगने के बाद बेबी "
+                     "वाले हिस्से में निशान लगा देना।")}
 
 
 def just_answered_card(sid):
@@ -571,7 +764,7 @@ def with_context(sid, said):
     rows = db.recent_turns(sid)
     if not rows:
         return said
-    earlier = "\n".join(f"Mother: {r['said']}\nSakhi: {r['reply']}" for r in rows)
+    earlier = "\n".join((f"Mother: {r['said']}\n" if r["said"] else "") + f"Sakhi: {r['reply']}" for r in rows)
     return f"Earlier in this conversation:\n{earlier}\n\nNow she says: {said}"
 
 
@@ -589,7 +782,13 @@ def respond(sid, said):
     except brain.NoKey as e:
         return {"heard": said, "error": f"{e}: add it to .env and restart."}
     except httpx.HTTPError as e:
-        return {"heard": said, "error": f"Model call failed ({type(e).__name__}). Try again."}
+        # Every model busy or down: a gentle line in her language, spoken, never an English error on her screen.
+        print(f"[turn] model call failed: {type(e).__name__}", flush=True)
+        s = session(sid)
+        return spoken({"kind": "general", "say": L(s, "Sorry, I couldn't think of an answer just now. Please ask me "
+                                                      "that again.",
+                                                   "माफ़ करना, अभी जवाब नहीं सूझा। एक बार फिर से पूछिए।")}, heard=said)
+    reply.pop("chat", None)   # handle()'s own marker for small talk
     if reply["kind"] in ("about", "general", "off_topic", "card", "elders") and not db.mother(sid):
         s = session(sid)
         s["asked"] = True   # her next words are read as her name and days again
@@ -791,6 +990,7 @@ def me(sid: str):
         "ready": db.profile(sid) is not None, "baby": db.baby(sid),
         "person": person(sid),   # her trusted person (None: she chose no one)
         "next_vaccine": next_vaccine(sid, day),
+        "for_you": personal.for_her(db.profile(sid), db.baby(sid), day)[:3],   # her own tips, sourced
         "mood_due": mood_due(sid, day),
         "feeling_today": next((f["face"] for f in db.feelings(sid, 1)), None),   # her face today, if she tapped one
         "tip": {"id": tip["id"], "say": tip["say"], "say_hi": tip["say_hi"], "source": tip["source"], "url": tip["url"]},
@@ -887,7 +1087,8 @@ def baby(sid: str):
     """Her baby's vaccine visits, each with what she marked ('given', 'check' = show the card next time, or none),
     and what most babies do at this age."""
     m, marks = db.mother(sid), db.vaccines(sid)
-    return {"day": m["day"] if m else None, "visits": [{**v, "status": marks.get(v["day"])} for v in VACCINES],
+    return {"day": m["day"] if m else None, "name": (db.baby(sid) or {}).get("name"),   # "Pari this week"
+            "visits": [{**v, "status": marks.get(v["day"])} for v in VACCINES],
             "now": {k: v for k, v in growth_now(m["day"]).items() if k != "from"} if m else None}
 
 
