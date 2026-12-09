@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { logOut, me as loadMe, setFeeling, type Face, type Me } from './api';
 import { c, cardBox, f } from './theme';
-import { addToday, buzz, Celebrate, CSS_EASE_OUT, FaceIcon, Icon, LangPill, monthOfLife, PressScale, Rise, TileArt, Tick, useLang, useTabScroll, useTabSpace, useToday } from './ui';
+import { addToday, buzz, capital, Celebrate, CSS_EASE_OUT, FaceIcon, Icon, LangPill, monthOfLife, PressScale, Rise, TileArt, Tick, useLang, useTabScroll, useTabSpace, useToday } from './ui';
 
 // Everything about her comes from the server (/api/me): her name and day, the next vaccine visit, whether a mood check
 // is due. (Today's food plan is its own tab, Nutrition.) Iron and feeds are ticked on the phone only, until Tier 2 stores them.
@@ -203,7 +203,9 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
     setNow(Date.now());
   };
 
-  const baby = m?.baby?.name;
+  // Shown with a capital first letter ("sakshi" → "Sakshi"); Devanagari has no case and stays as it is.
+  const name = m?.name ? capital(m.name) : undefined;
+  const baby = m?.baby?.name ? capital(m.baby.name) : undefined;
   const daySub = known
     ? [t.dayWith(m!.day!, baby), monthOfLife(m!.day!, lang).name].join(' · ')
     : t.sub;
@@ -213,18 +215,20 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
       <Animated.ScrollView onScroll={tabScroll} scrollEventThrottle={16}
         contentContainerStyle={[s.scroll, { paddingTop: insets.top + 8, paddingBottom: tabSpace }]}>
         {/* The header (Direction D): plain cream, her initial, her name and day, the language and SOS. */}
+        {/* The controls on one row, her name and day on the full width under them: a name never gets cut (9 Dec) */}
         <Rise i={0} style={s.header}>
-          <PressScale onPress={() => askLogOut(t)} label={t.out} style={s.avatar}>
-            {known ? <Text style={s.avatarText}>{m!.name!.slice(0, 1)}</Text> : <Icon name="baby" size={20} color={c.roseD} />}
-          </PressScale>
-          <View style={s.fill}>
-            <Text style={s.hello} accessibilityRole="header" numberOfLines={1}>{t.hello(m?.name)}</Text>
-            <Text style={s.sub} numberOfLines={1}>{daySub}</Text>
+          <View style={s.headRow}>
+            <PressScale onPress={() => askLogOut(t)} label={t.out} style={s.avatar}>
+              {known ? <Text style={s.avatarText}>{name!.slice(0, 1)}</Text> : <Icon name="baby" size={20} color={c.roseD} />}
+            </PressScale>
+            <View style={s.fill} />
+            <LangPill />
+            <PressScale onPress={() => onGo('sos')} label={t.sos} style={s.sos}>
+              <Text style={s.sosText}>SOS</Text>
+            </PressScale>
           </View>
-          <LangPill />
-          <PressScale onPress={() => onGo('sos')} label={t.sos} style={s.sos}>
-            <Text style={s.sosText}>SOS</Text>
-          </PressScale>
+          <Text style={s.hello} accessibilityRole="header" numberOfLines={2}>{t.hello(name)}</Text>
+          <Text style={s.sub} numberOfLines={2}>{daySub}</Text>
         </Rise>
 
         {!known && m !== null ? (
@@ -379,7 +383,7 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
       {/* Once she scrolls: a slim cream bar with her name and SOS, a hairline under it */}
       <Animated.View pointerEvents={compact ? 'auto' : 'none'} style={[s.topBar, { paddingTop: insets.top + 6 }, topBar]}
         accessibilityElementsHidden={!compact} importantForAccessibility={compact ? 'auto' : 'no-hide-descendants'}>
-        <Text style={s.topName} numberOfLines={1}>{t.hello(m?.name)}</Text>
+        <Text style={s.topName} numberOfLines={1}>{t.hello(name)}</Text>
         <PressScale onPress={() => onGo('sos')} label={t.sos} style={s.sos}>
           <Text style={s.sosText}>SOS</Text>
         </PressScale>
@@ -402,14 +406,15 @@ const s = StyleSheet.create({
   },
   topName: { flex: 1, fontFamily: f.bold, fontSize: 18, lineHeight: 24, color: c.ink },
 
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, marginBottom: 4 },
+  header: { gap: 2, marginBottom: 4 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginBottom: 10 },
   avatar: {
     width: 40, height: 40, borderRadius: 20, backgroundColor: c.blush, borderWidth: 1.5, borderColor: c.pink2,
     alignItems: 'center', justifyContent: 'center',
   },
   avatarText: { fontFamily: f.bold, fontSize: 16, color: c.roseD },
-  hello: { fontFamily: f.bold, fontSize: 20, lineHeight: 26, color: c.ink, letterSpacing: -0.4 },
-  sub: { fontFamily: f.medium, fontSize: 13, lineHeight: 18, color: c.muted },
+  hello: { fontFamily: f.bold, fontSize: 24, lineHeight: 30, color: c.ink, letterSpacing: -0.4 },
+  sub: { fontFamily: f.medium, fontSize: 14, lineHeight: 20, color: c.muted },
   sos: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' },
   sosText: { fontFamily: f.bold, fontSize: 12, color: '#FFFFFF', letterSpacing: 0.4 },
 

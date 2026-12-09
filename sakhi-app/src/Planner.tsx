@@ -8,11 +8,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { changePlan, plan as loadPlan, setHabits, type Diet, type Meal, type MealSlot, type Meals3, type Nutrient, type OwnItem, type PantryGroup, type PantryItem, type Plan, type Staple } from './api';
 import { KITCHEN_ART } from './art';
-import { nowIndex, setPlanData, shownMeal, usePicked, usePlanData } from './food';
+import { ateMeal, nowIndex, setPlanData, shownMeal, useDayDone, usePicked, usePlanData } from './food';
 import Animated, { ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { c, cardBox, f, ring } from './theme';
-import { buzz, EASE_OUT, Icon, NO_RING, PressScale, Rise, setEaten, Tick, useEaten, useLang, type Lang } from './ui';
+import { buzz, Celebrate, EASE_OUT, Icon, NO_RING, PressScale, Rise, setEaten, Tick, useEaten, useLang, type Lang } from './ui';
 
 const T = {
   en: {
@@ -22,6 +22,9 @@ const T = {
     now: 'Now',
     or: 'or',
     tipsTitle: 'Kitchen & recovery tips',
+    doneTitle: (n: number) => `Well done! You ate all ${n} meals today.`,
+    doneSub: (names: string[]) => `${list(names.map((n, i) => (i ? n.toLowerCase() : n)), 'and')}: all covered.`,
+    from: 'From',
     showAll: 'Show all tips & your kitchen',
     ate: 'Ate it',
     change: 'Change',
@@ -60,6 +63,9 @@ const T = {
     now: 'अभी',
     or: 'या',
     tipsTitle: 'रसोई और सेहत की बातें',
+    doneTitle: (n: number) => `शाबाश! आज आपने सभी ${n} खाने खा लिए।`,
+    doneSub: (names: string[]) => `${list(names, 'और')}: सब पूरे हुए।`,
+    from: 'स्रोत',
     showAll: 'सारी बातें और अपनी रसोई देखो',
     ate: 'खा लिया',
     change: 'बदलो',
@@ -95,6 +101,8 @@ const T = {
 
 const DIETS: Diet[] = ['veg', 'egg', 'nonveg']; // each eats what the ones before it eat
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+// "a, b and c" / "a, b और c"
+const list = (xs: string[], and: string) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${and} ${xs[xs.length - 1]}`);
 const NUTRIENTS: Nutrient[] = ['energy', 'protein', 'iron', 'calcium', 'vitamins'];
 
 // A reminder 30 minutes before each meal, every day, on the phone itself (no server push). The night snack goes
@@ -141,6 +149,7 @@ export default function Planner() {
   const eaten = useEaten(); // what she ate, per meal time (shared with a meal's own page)
   const picked = usePicked(); // which of the two choices each meal time shows ("Swap" on the meal's page)
   const [tipsOpen, setTipsOpen] = useState(false);
+  const dayDone = useDayDone(); // petals: only when she ticks the last meal of the day (here or on its page)
 
   const load = useCallback(() => {
     loadPlan()
@@ -174,6 +183,7 @@ export default function Planner() {
     if (eaten[slot] === meal) return setEaten(slot, null);
     setEaten(slot, meal);
     buzz('tick');
+    ateMeal(slot, meal, eaten);
   };
   const openMeal = (meal: Meal) => router.push({ pathname: '/meal', params: { id: meal.id } });
   const change = () => {
@@ -187,6 +197,9 @@ export default function Planner() {
       .finally(() => setChanging(false));
   };
   const note = (n: { en: string; hi: string }) => (hi ? n.hi : n.en);
+  // Every meal time ticked. No calories or grams of what she ate: our meals have no sourced amounts (CLAUDE.md).
+  const allDone = slots.length > 0 && slots.every((x) => x.options.some((o) => o.id === eaten[x.id]));
+  const covered = NUTRIENTS.filter((n) => slots.some((x) => shownMeal(x, picked, eaten).tags.includes(n)));
   const when = (x: MealSlot) => (x.id === 'night' ? (hi ? x.title_hi : x.title) : `${hi ? x.time_hi : x.time} · ${hi ? x.title_hi : x.title}`);
 
   return (
@@ -211,6 +224,32 @@ export default function Planner() {
           return <Ring key={n} label={t.tags[n]} got={got} of={planned} color={RING[n]} said={t.ringSaid(t.tags[n], got, planned)} />;
         })}
       </Rise>
+
+      {/* All of today's meals eaten: a well-done card (and petals when the last one is ticked); for a breastfeeding
+          mother, what she needs a day, from ICMR-NIN, sent by the server */}
+      {allDone && (
+        <Rise i={2} style={[s.card, s.done]}>
+          <View style={s.doneHead}>
+            <Tick on size={22} color={c.sage} />
+            <Text style={[s.doneTitle, s.fill]} accessibilityRole="header" accessibilityLiveRegion="polite">{t.doneTitle(slots.length)}</Text>
+          </View>
+          <Text style={s.doneText}>{t.doneSub(covered.map((n) => t.tags[n]))}</Text>
+          {p.need && (
+            <>
+              <Text style={s.doneText}>{note(p.need)}</Text>
+              <View style={s.doneFrom}>
+                <Text style={s.small}>{t.from}</Text>
+                {p.need.source.map((x) => (
+                  <PressScale key={x.name} onPress={() => Linking.openURL(x.url)} role="link" style={s.doneLink}>
+                    <Text style={s.doneLinkText}>{x.name}</Text>
+                  </PressScale>
+                ))}
+              </View>
+            </>
+          )}
+          <Celebrate play={dayDone} />
+        </Rise>
+      )}
 
       {/* The day as a line: a dot per meal time (eaten: a sage tick; now: a rose ring), the meal of this hour open */}
       <Rise i={2} style={s.timeline}>
@@ -527,6 +566,13 @@ const s = StyleSheet.create({
 
   // Nutrient rings
   rings: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 8 },
+  done: { gap: 8, backgroundColor: c.tealL, borderColor: c.tealLine }, // completed: soft eucalyptus, as on Baby
+  doneHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  doneTitle: { fontFamily: f.semi, fontSize: 18, lineHeight: 24, color: c.ink },
+  doneText: { fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.ink },
+  doneFrom: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  doneLink: { minHeight: 32, justifyContent: 'center' },
+  doneLinkText: { fontFamily: f.semi, fontSize: 12, color: c.tealInk, textDecorationLine: 'underline' },
   ring: { alignItems: 'center', gap: 8, flex: 1 },
   ringCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   ringNum: { fontFamily: f.bold, fontSize: 13, fontVariant: ['tabular-nums'] },

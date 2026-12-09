@@ -920,9 +920,36 @@ assert main.meal_page(sid="tel:+919877777777", id="nope").status_code == 404
 pg = main.meals.page("rice_thali", {"have": ["rice", "moong", "curd"], "extra": [{"name": "Kulthi", "group": "dals", "as": "dal"}]},
                 {"birth": "operation", "problems": ["low_blood"]}, main.fact_sources)
 assert {u["en"] for u in pg["uses"]} == {"rice", "moong", "Kulthi", "curd"}, pg["uses"]   # moong is a dal; Kulthi filed as one
-assert pg["tip"] == main.meals.NOTES["operation"]                            # protein meal: the operation note first
-assert main.meals.page("milk_dates", {}, {"problems": ["low_blood"]}, main.fact_sources)["tip"] == main.meals.NOTES["low_blood"]
-assert main.meals.page("milk_dates", {}, {}, main.fact_sources)["tip"] == main.meals.NOTES["always"]
+# Sakhi's tip on a meal page: from a verified fact (its source shown), fitted to the meal time, and varied, so
+# breakfast, lunch and dinner don't all say the same thing (9 Dec). Her own note shows only on meals it speaks to.
+facts = {f["id"] for f in json.load(open("app/nutrition.json", encoding="utf-8"))["facts"]}
+meal_ids = {o["id"] for sl in main.meals.SLOTS for o in sl["options"]}
+for t in main.meals.TIPS:
+    assert t["fact"] in facts and t["en"] and DEV.search(t["hi"]) and set(t["meals"]) <= meal_ids, t
+    assert set(t["slots"]) <= {sl["id"] for sl in main.meals.SLOTS} and (t["slots"] or t["meals"]), t
+    assert not _re.search(r"[0-9]", t["en"].replace("B12", "")), "no numbers in a tip"
+op = {"birth": "operation", "problems": []}
+tips = {sl["id"]: [main.meals.page(o["id"], {}, op, main.fact_sources)["tip"] for o in sl["options"]] for sl in main.meals.SLOTS}
+assert len({t["en"] for ts in tips.values() for t in ts}) >= 12                      # many different tips across the day
+assert {t["en"] for t in tips["breakfast"]} != {t["en"] for t in tips["lunch"]} != {t["en"] for t in tips["dinner"]}
+for sl in main.meals.SLOTS:
+    for o, t in zip(sl["options"], tips[sl["id"]]):
+        said = {main.meals.GIVES[g]["en"] for g in o["tags"] if g in main.meals.GIVES}
+        assert t["en"] not in said, o["id"]                                          # never what "gives" already says
+        assert t["source"] or t["en"] == main.meals.NOTES["operation"]["en"], o["id"]  # sourced, unless it is her note
+        if t["en"] == main.meals.NOTES["operation"]["en"]:
+            assert "protein" in o["tags"], o["id"]                                   # her note only where it fits
+assert any(t["en"] == main.meals.NOTES["operation"]["en"] for ts in tips.values() for t in ts)
+assert main.meals.page("idli", {}, {}, main.fact_sources)["tip"]["en"].startswith("Idli, dosa and sprouts")   # its own tip
+assert main.meals.page("milk_dates", {}, {}, main.fact_sources)["tip"]["source"]   # no profile: a meal-time tip
+# All meals eaten: the card says what a breastfeeding mother needs a day (ICMR-NIN's numbers, for her baby's age);
+# nothing for formula only or after a year. What she ate is never counted in calories.
+need = main.feeding_need({"feeding": "breast_only"}, 10)
+assert "600 extra calories and 13.6 g" in need["en"] and "600 कैलोरी और 13.6 ग्राम" in need["hi"], need
+assert [x["name"] for x in need["source"]] == ["ICMR-NIN"]
+assert "520 extra calories and 10.6 g" in main.feeding_need({"feeding": "formula_too"}, 200)["en"]
+assert main.feeding_need({"feeding": "formula_only"}, 10) is None and main.feeding_need({"feeding": "breast_only"}, 400) is None
+assert main.feeding_need({}, 10) is None and main.feeding_need({"feeding": "breast_only"}, None) is None
 main.forget("tel:+919877777777")
 
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),

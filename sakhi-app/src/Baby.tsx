@@ -9,7 +9,7 @@ import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import { getBaby, markVaccine, say, voiceUrl, type BabyInfo, type Reply, type VaccineStatus, type Visit } from './api';
 import { HospitalLink, TellRow } from './Help';
 import { c, cardBox, f } from './theme';
-import { addToday, age, buzz, Celebrate, CSS_EASE_OUT, HeaderActions, Icon, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday, useTabSpace, useTabScroll } from './ui';
+import { addToday, age, buzz, capital, Celebrate, CSS_EASE_OUT, HeaderActions, Icon, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday, useTabSpace, useTabScroll } from './ui';
 
 // The baby's name (from her first run) heads "this week" when she gave one; otherwise "your baby".
 // The baby was born on the mother's day 0, so her age is the mother's day since delivery.
@@ -235,7 +235,7 @@ export default function Baby() {
         <Animated.View style={[s.profile, { paddingTop: insets.top + 12 }, rise(0)]}>
           <View style={s.babyAvatar}><BabyArt /></View>
           <View style={s.fill}>
-            <Text style={s.babyName} accessibilityRole="header" numberOfLines={1}>{baby?.name ?? t.yourBaby}</Text>
+            <Text style={s.babyName} accessibilityRole="header" numberOfLines={1}>{baby?.name ? capital(baby.name) : t.yourBaby}</Text>
             {day !== null && (
               <Text style={s.hint}>{now ? `${hi ? now.title_hi : now.title} · ${t.sub(day)}` : t.sub(day)}</Text>
             )}

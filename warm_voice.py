@@ -41,7 +41,7 @@ def main_():
     if not voice.ready():
         sys.exit("CARTESIA_API_KEY or TTS_VOICE is not set in .env")
     lines = fixed_lines()
-    missing = [(voice.prepare(t), t) for t in lines if not voice.cached(voice.prepare(t))]
+    missing = [(voice.prepare(t, now=False), t) for t in lines if not voice.cached(voice.prepare(t, now=False))]
     chars = sum(len(t) for _, t in missing)
     print(f"{len(lines)} fixed lines, {len(lines) - len(missing)} already saved, "
           f"{len(missing)} to make ({chars} characters).")
@@ -49,8 +49,8 @@ def main_():
         print("Dry run. Add --go to make them.")
         return
     for i, (h, text) in enumerate(missing, 1):
-        size = sum(len(chunk) for chunk in voice.stream(h))
-        print(f"{i}/{len(missing)} {'ok' if voice.cached(h) else 'FAILED'} {size} bytes  {text[:60]}")
+        p = voice.wait(h)
+        print(f"{i}/{len(missing)} {'ok' if p else 'FAILED'} {p.stat().st_size if p else 0} bytes  {text[:60]}")
 
 
 if __name__ == "__main__":

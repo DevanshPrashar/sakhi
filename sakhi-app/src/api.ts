@@ -278,6 +278,8 @@ export type Plan = {
   kitchen: { id: string; en: string; hi: string; own?: boolean }[]; // what she has at home; [] until she says
   source: string;
   url: string;
+  // A breastfeeding mother's extra need a day (ICMR-NIN), for the "all meals eaten" card; null if it doesn't apply
+  need?: { en: string; hi: string; source: { name: string; url: string }[] } | null;
 };
 
 export async function plan(): Promise<Plan> {
@@ -300,7 +302,7 @@ export type MealPage = Meal & {
   slot: { id: string; title: string; title_hi: string; time: string; time_hi: string };
   gives: { tag: Nutrient; en: string; hi: string; source: { name: string; url: string }[] }[];
   uses: { en: string; hi: string }[];
-  tip: { en: string; hi: string };
+  tip: { en: string; hi: string; source: { name: string; url: string }[] }; // a meal-time tip, or her own note (no source)
 };
 export const mealPage = async (id: string) => get<MealPage>(`${await withSid('/api/meal')}&id=${encodeURIComponent(id)}`);
 

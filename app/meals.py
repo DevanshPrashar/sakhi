@@ -9,6 +9,7 @@ same all day; "Change" (shift + 1) moves every meal on to its next choices.
 """
 
 import json
+import zlib
 from pathlib import Path
 
 DATA = json.loads((Path(__file__).parent / "meals.json").read_text(encoding="utf-8"))
@@ -91,7 +92,7 @@ def allowed(option, habits, problems):
 # A meal's own page (8 Dec): which slot it is in, what it gives (one sourced line per mark), what of her kitchen it
 # uses, and her own recovery note. TIP_FOR: which of her notes speaks to which mark first.
 GIVES = DATA["gives"]
-TIP_FOR = {"operation": "protein", "low_blood": "iron", "bleeding": "iron", "tear": None, "sugar": None, "bp": None}
+TIP_FOR = {"operation": "protein", "low_blood": "iron", "bleeding": "iron", "tear": "vitamins"}   # sugar, bp: on the plan
 
 
 def uses(option, habits):
@@ -105,6 +106,24 @@ def uses(option, habits):
                 if e.get("as") in alts or IMPLIES.get(e.get("as"), set()) & alts]
     seen = set()
     return [x for x in out if not (x["en"] in seen or seen.add(x["en"]))]
+
+
+TIPS = DATA["tips"]
+
+
+def tip_for(option, slot_id, problems, profile):
+    """Sakhi's tip for one meal ({en, hi, fact}): a tip written for this meal if there is one; otherwise one of its
+    meal time's tips or her own note where it speaks to this meal, chosen by the meal's id, so breakfast, lunch and
+    dinner (and the two choices of each) don't all say the same thing. Never a tip the meal's `gives` already says."""
+    said = {GIVES[t]["fact"] for t in option["tags"] if t in GIVES}
+    own = [t for t in TIPS if option["id"] in t["meals"] and t["fact"] not in said]
+    if own:
+        return own[0]
+    keys = [p for p in ("operation", "low_blood", "bleeding", "tear") if p in problems or
+            (p == "operation" and profile.get("birth") == "operation")]
+    pool = [NOTES[k] for k in keys if TIP_FOR[k] in option["tags"]]
+    pool += [t for t in TIPS if slot_id in t["slots"] and t["fact"] not in said]
+    return pool[zlib.crc32(option["id"].encode()) % len(pool)] if pool else NOTES["always"]
 
 
 def page(meal_id, habits, profile, sources):
@@ -121,15 +140,13 @@ def page(meal_id, habits, profile, sources):
     at = hours(habits.get("times"))
     clock = {"time": label(at[slot["id"]])[0], "time_hi": label(at[slot["id"]])[1]} if slot["id"] in at else \
         {"time": slot["time"], "time_hi": slot["time_hi"]}
-    keys = [p for p in ("operation", "low_blood", "bleeding", "tear", "sugar", "bp") if p in problems or
-            (p == "operation" and profile.get("birth") == "operation")]
-    keys.sort(key=lambda k: TIP_FOR[k] not in option["tags"])      # her note that speaks to this meal first
-    tip = NOTES[keys[0]] if keys else NOTES["always"]
+    tip = tip_for(option, slot["id"], problems, profile)
     return {"id": option["id"], "name": option["name"], "name_hi": option["name_hi"], "en": option["en"], "hi": option["hi"], "tags": option["tags"],
             "slot": {"id": slot["id"], "title": slot["title"], "title_hi": slot["title_hi"]} | clock,
             "gives": [{"tag": t, "en": GIVES[t]["en"], "hi": GIVES[t]["hi"], "source": sources(GIVES[t]["fact"])}
                       for t in ("energy", "protein", "iron", "calcium", "vitamins") if t in option["tags"]],
-            "uses": uses(option, habits), "tip": tip}
+            "uses": uses(option, habits),
+            "tip": {"en": tip["en"], "hi": tip["hi"], "source": sources(tip["fact"]) if "fact" in tip else []}}
 
 
 def plan(habits, profile, day, shift=0):

@@ -9,7 +9,7 @@ import Animated, { css } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { mealPage, plan as loadPlan, recipe as getRecipe, type MealPage, type Recipe } from './api';
 import { MEAL_PHOTO } from './art';
-import { setPicked, setPlanData, shownMeal, usePicked, usePlanData } from './food';
+import { ateMeal, setPicked, setPlanData, shownMeal, usePicked, usePlanData } from './food';
 import { c, cardBox, f, ring } from './theme';
 import { buzz, CSS_EASE_OUT, Icon, PressScale, Rise, setEaten, Tick, useEaten, useLang } from './ui';
 
@@ -97,6 +97,7 @@ function MealView({ id }: { id: string }) {
     if (!page) return;
     if (done) return setEaten(page.slot.id, null);
     setEaten(page.slot.id, page.id);
+    ateMeal(page.slot.id, page.id, eaten); // the last meal of the day: petals on the plan
     setPicked(page.slot.id, page.id);
     buzz('tick');
     setTimeout(back, 520); // she sees the tick land, then is back at her plan
@@ -123,7 +124,8 @@ function MealView({ id }: { id: string }) {
     };
   };
   const sources = page
-    ? page.gives.flatMap((g) => g.source).filter((x, i, all) => all.findIndex((y) => y.name === x.name) === i)
+    ? [...page.gives.flatMap((g) => g.source), ...(page.tip.source ?? [])] // the tip's source too
+        .filter((x, i, all) => all.findIndex((y) => y.name === x.name) === i)
     : [];
   const photo = MEAL_PHOTO[id];
 

@@ -37,7 +37,7 @@ for stream in (sys.stdout, sys.stderr):
 import httpx  # noqa: E402
 from fastapi import FastAPI, File, Form, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 from . import brain, db, knowledge, meals, mood, personal, safety, voice  # noqa: E402
@@ -1000,9 +1000,10 @@ def spoken(reply, **extra):
 
 @app.get("/api/voice/{h}.mp3")
 def voice_file(h: str):
-    if p := voice.cached(h):
+    # The whole file, with its length and byte ranges: an iPhone plays nothing until it has those (voice.py).
+    if p := voice.wait(h):
         return FileResponse(p, media_type="audio/mpeg")
-    return StreamingResponse(voice.stream(h), media_type="audio/mpeg")
+    return JSONResponse({"error": "no voice"}, status_code=404)
 
 
 def use_lang(sid, lang):
@@ -1153,7 +1154,7 @@ def history(sid: str):
                 continue
             seen.add(t["card"])
         card = BY_ID.get(t["card"]) if t["card"] else None
-        h = voice.prepare(t["reply"])   # replay: a line said before is on disk, so it costs nothing
+        h = voice.prepare(t["reply"], now=False)   # replay: on disk, or made only if she plays it
         items.append({
             "id": t["id"], "at": t["at"], "said": t["said"], "say": t["reply"], "kind": t["kind"], "card": t["card"],
             "day": (db.dt.date.fromisoformat(t["at"][:10]) - delivered).days if delivered else None,
@@ -1238,8 +1239,27 @@ def food_plan(sid):
     habits = p.get("habits")
     day = m["day"] if m else db.today().toordinal()
     out = {"habits": habits, "times": meals.time_choices(), "pantry": meals.pantry(),
-           "source": meals.DATA["source"], "url": meals.DATA["url"]}
+           "source": meals.DATA["source"], "url": meals.DATA["url"], "need": feeding_need(p, m["day"] if m else None)}
     return out | (meals.plan(habits, p, day, p.get("plan_shift", 0)) if habits else {"slots": [], "notes": [], "kitchen": []})
+
+
+def feeding_need(p, day):
+    """For the plan's "all meals eaten" card: the extra a breastfeeding mother needs a day, from ICMR-NIN (the fact's
+    `numbers`, which are for the food plan only), for her baby's age. None if she doesn't breastfeed, or after a year.
+    What she ate is never counted in calories: our meals have no sourced amounts (CLAUDE.md)."""
+    fact = next(f for f in knowledge.FACTS if f["id"] == "more_food_while_feeding")
+    if p.get("feeding") not in fact["applies"]["feeding"] or day is None or day > 365:
+        return None
+    first = day < 183
+    n = fact["numbers"]["0-6_months" if first else "7-12_months"]
+    kcal, g = n["extra_kcal"], f"{n['extra_protein_g']:g}"
+    return {"en": f"A feeding mother needs about {kcal} extra calories and {g} g extra protein a day "
+                  f"{'in her baby’s first six months' if first else 'from six to twelve months'}. Small meals through "
+                  "the day, like today's, make that easier.",
+            "hi": f"दूध पिलाने वाली माँ को {'बच्चे के पहले छह महीनों में' if first else 'छह से बारह महीने तक'} रोज़ "
+                  f"लगभग {kcal} कैलोरी और {g} ग्राम प्रोटीन ज़्यादा चाहिए। आज की तरह दिन भर थोड़ा-थोड़ा खाने से यह "
+                  "आसान होता है।",
+            "source": fact_sources(fact["id"])[:1]}   # the numbers are ICMR-NIN's (the fact's first source)
 
 
 @app.post("/api/recipe")

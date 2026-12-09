@@ -35,6 +35,8 @@ export function store<T>(init: T) {
 export type Lang = 'en' | 'hi';
 const langStore = store<Lang>('en'); // a new user starts in English (9 Dec); the हिं pill on every screen switches
 export const setLang = langStore.set;
+// A name as she typed it, shown with a capital first letter ("sakshi" → "Sakshi"); Devanagari has no case.
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const getLang = langStore.get; // for calls made outside a screen (api.ts)
 export const useLang = langStore.useValue;
 
