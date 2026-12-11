@@ -6,7 +6,7 @@ import Animated, {
   withSpring,
   type SharedValue,
 } from 'react-native-reanimated';
-import { c } from './theme';
+import { c, themed } from './theme';
 import { CSS_EASE_OUT, Glow } from './ui';
 
 export type OrbMode = 'idle' | 'listening' | 'thinking' | 'speaking';
@@ -17,7 +17,7 @@ export type OrbMode = 'idle' | 'listening' | 'thinking' | 'speaking';
 const SIZE = 280;
 
 // The halo's tint says the state quietly; the header says it in words. All warm (the listening design is rose).
-const HALO: Record<OrbMode, string> = { idle: c.blush, listening: c.blush, thinking: c.sand, speaking: c.blush };
+const haloTint = (m: OrbMode) => (m === 'thinking' ? c.sand : c.blush); // read at render: the colours follow the theme
 
 export function Orb({
   level, mode, reduced, onPress, label, size = SIZE,
@@ -45,7 +45,7 @@ export function Orb({
       <View style={[s.stage, { transform: [{ scale: size / SIZE }], margin: -(SIZE - size) / 2 }]}>
       {/* Opening: the orb grows in from 60% (once, when the screen opens) */}
       <Animated.View style={[s.stage, !reduced && mo.enter]}>
-        <Animated.View style={[s.layer, s.halo, { backgroundColor: HALO[mode] }, mo.tint, halo]} />
+        <Animated.View style={[s.layer, s.halo, { backgroundColor: haloTint(mode) }, mo.tint, halo]} />
         {/* A thin ring around it all, breathing out a little with the voice */}
         <Animated.View style={[s.layer, s.ring, ring]} />
 
@@ -75,7 +75,7 @@ export function Orb({
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   hit: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
   stage: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
   layer: { position: 'absolute', width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
@@ -92,9 +92,9 @@ const s = StyleSheet.create({
   },
   // A soft light on the top-left, so the core reads as a sphere.
   shine: { position: 'absolute', top: -6, left: -2, width: 96, height: 96 },
-});
+}));
 
-const mo = css.create({
+const mo = themed(() => css.create({
   enter: {
     animationName: { from: { opacity: 0, transform: [{ scale: 0.6 }] }, to: { opacity: 1, transform: [{ scale: 1 }] } },
     animationDuration: '480ms',
@@ -127,4 +127,4 @@ const mo = css.create({
     animationDuration: '360ms', animationIterationCount: 'infinite', animationDirection: 'alternate',
     animationTimingFunction: 'ease-in-out',
   },
-});
+}));

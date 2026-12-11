@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { mealPage, plan as loadPlan, recipe as getRecipe, type MealPage, type Recipe } from './api';
 import { MEAL_PHOTO } from './art';
 import { ateMeal, setPicked, setPlanData, shownMeal, usePicked, usePlanData } from './food';
-import { c, cardBox, f, ring } from './theme';
+import { c, cardBox, f, ring, themed } from './theme';
 import { buzz, CSS_EASE_OUT, Icon, PressScale, Rise, setEaten, Tick, useEaten, useLang } from './ui';
 
 const T = {
@@ -262,7 +262,7 @@ function MealView({ id }: { id: string }) {
             </PressScale>
           )}
           <PressScale onPress={markEaten} role="checkbox" checked={done} outer={s.eatOuter} style={[s.btn, done && s.btnDone]}>
-            {done ? <Tick on size={14} color={c.sage} /> : <Icon name="check" size={18} color={c.card} />}
+            {done ? <Tick on size={14} color={c.sage} /> : <Icon name="check" size={18} color={c.onRose} />}
             <Text style={[s.btnText, done && { color: c.tealInk }]}>{done ? t.eaten : t.eat}</Text>
           </PressScale>
         </View>
@@ -271,7 +271,7 @@ function MealView({ id }: { id: string }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
   gap12: { gap: 12 },
@@ -315,7 +315,7 @@ const s = StyleSheet.create({
   step: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   stepNo: {
     width: 22, height: 22, borderRadius: 11, overflow: 'hidden', textAlign: 'center', lineHeight: 22,
-    fontFamily: f.bold, fontSize: 12, color: c.card, backgroundColor: c.rose,
+    fontFamily: f.bold, fontSize: 12, color: c.onRose, backgroundColor: c.rose,
   },
   stepText: { flex: 1, fontFamily: f.regular, fontSize: 14, lineHeight: 21, color: c.ink },
 
@@ -332,14 +332,14 @@ const s = StyleSheet.create({
   btnSoft: { backgroundColor: c.blush, borderRadius: 14 },
   btnLine: { backgroundColor: c.card, borderWidth: 1.5, borderColor: c.rose },
   btnDone: { backgroundColor: c.tealL },
-  btnText: { fontFamily: f.semi, fontSize: 16, color: c.card },
+  btnText: { fontFamily: f.semi, fontSize: 16, color: c.onRose },
   fail: { fontFamily: f.medium, fontSize: 14, color: c.redInk },
-});
+}));
 
 // A nutrient bar's fill: absolute and childless, so its width animates (450 ms) without re-laying-out the rest.
-const mo = css.create({
+const mo = themed(() => css.create({
   fill: {
     position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 4,
     transitionProperty: 'width', transitionDuration: '450ms', transitionTimingFunction: CSS_EASE_OUT,
   },
-});
+}));

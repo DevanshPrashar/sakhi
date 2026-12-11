@@ -8,7 +8,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { css, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { c, f } from '../../theme';
+import { c, f, themed } from '../../theme';
 import { buzz, CSS_EASE_OUT, Glass, HeroGradient, Icon, PressScale, showTabBar, TAB_BAR_H, tabBarHidden, useLang, type IconName, useTabBarHidden } from '../../ui';
 
 // On a phone: the platform's own tab bar (NativeTabs). On iOS 26 that is Apple's Liquid Glass bar, with its lens when
@@ -229,7 +229,7 @@ export default function TabsLayout() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   fill: { flex: 1 },
   // A floating pill, inset from the edges: the glass shows the screen moving under it.
   float: {
@@ -251,12 +251,12 @@ const s = StyleSheet.create({
   orb: { width: ORB, height: ORB, borderRadius: ORB / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   text: { fontFamily: f.semi, fontSize: 12, color: c.muted },
   textOn: { fontFamily: f.bold, color: c.rose },
-});
+}));
 
 // The chosen tab's icon pops once (1.18x and back), as the pill arrives under it.
-const mo = css.create({
+const mo = themed(() => css.create({
   pop: {
     animationName: { '0%': { transform: [{ scale: 1 }] }, '40%': { transform: [{ scale: 1.18 }] }, '100%': { transform: [{ scale: 1 }] } },
     animationDuration: '360ms', animationTimingFunction: CSS_EASE_OUT,
   },
-});
+}));

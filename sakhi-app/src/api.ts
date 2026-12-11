@@ -64,6 +64,48 @@ export async function logIn(phone: string, name: string, lang: Lang) {
 // Back from the first question to Login (a wrong number): nothing was saved on the server yet.
 export const logOut = () => setLogin(null);
 
+// Her profile page (GET /api/profile): who she is, her baby, her health, her person, her food memory, her privacy choice.
+export type Profile = {
+  name?: string; phone?: string | null; day?: number | null; delivered?: string;
+  baby?: { name: string | null; sex: 'girl' | 'boy' | null; birth_kg: number | null; born: string } | null;
+  birth?: 'normal' | 'operation' | null; first_baby?: boolean | null; problems?: string[]; problems_other?: string | null;
+  feeding?: Feeding | null; person?: { relation: Relation; name: string | null; phone: string } | null;
+  tell_mood?: boolean; diet?: Diet | null; staple?: Staple | null; prefs?: Prefs;
+};
+export const getProfile = async () => get<Profile>(await withSid('/api/profile'));
+
+export async function setConsent(tellMood: boolean): Promise<Profile> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('tell_mood', String(tellMood));
+  return post<Profile>('/api/consent', f);
+}
+
+// Her trusted person (empty relation: removed) and her baby's name, changed on her profile.
+export async function setPerson(relation: Relation | '', name: string, phone: string): Promise<Profile> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('relation', relation);
+  f.append('name', name);
+  f.append('phone', phone);
+  return post<Profile>('/api/person', f);
+}
+
+export async function setBabyName(name: string): Promise<Profile> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('name', name);
+  return post<Profile>('/api/baby/name', f);
+}
+
+// "Delete everything": all Sakhi keeps about her and her baby, on the server; then she is logged out on this phone.
+export async function deleteEverything() {
+  const f = new FormData();
+  f.append('sid', await sid());
+  await post('/api/forget', f);
+  await logOut();
+}
+
 // The first run's answers (plan/05 /api/profile). Skipped questions (*) go as null.
 export type FirstRun = {
   days: number;
@@ -74,7 +116,7 @@ export type FirstRun = {
   baby_sex: 'girl' | 'boy' | null;
   baby_name: string | null;
   birth_kg: number | null;
-  feeding: 'breast_only' | 'formula_too';
+  feeding: Feeding;
   // Her trusted person: who Sakhi helps her tell when it is serious (null: she chose no one).
   person_relation: Relation | null;
   person_name: string | null;
@@ -100,7 +142,7 @@ export async function saveFirstRun(a: FirstRun, lang: Lang) {
 
 export type Reply = {
   heard?: string;
-  kind?: 'hello' | 'card' | 'danger' | 'mood' | 'elders' | 'general' | 'about' | 'off_topic' | 'silence' | 'bye';
+  kind?: 'hello' | 'card' | 'danger' | 'mood' | 'elders' | 'general' | 'about' | 'off_topic' | 'silence' | 'bye' | 'log';
   say?: string;
   card?: string | null;
   source?: { name: string; url: string };
@@ -109,6 +151,7 @@ export type Reply = {
   tell?: Tell | null; // danger or a high mood score: message her trusted person
   hospital?: boolean; // a danger sign: show "nearest hospital" (Maps)
   progress?: string;
+  log?: { feeds?: number; nappies?: number }; // "just fed him": add to today's counts on Ghar and Baby
   error?: string;
 };
 
@@ -150,6 +193,7 @@ export type Me = {
   day?: number;
   moods?: number[];
   next_vaccine?: { day: number; when: string; when_hi: string; in: number } | null; // the baby's next one not marked
+  feed_note?: FeedNote; // the line under the feed counter: no target ("As often as your baby wants"), NHS
   mood_due?: boolean;
   feeling_today?: Face | null; // her one tap today on Ghar
   ready?: boolean;
@@ -195,7 +239,8 @@ export async function turn(uri: string) {
 }
 
 // ---- Baby: vaccine visits (plan/05 /api/baby). She marks a visit, never a single vaccine. ----
-export type VaccineStatus = 'given' | 'check' | null; // check = some missed or not sure: show the card at the next visit
+// given = all; check = she is not sure: show the card at the next visit; missed = she named the ones not given (`missed`)
+export type VaccineStatus = 'given' | 'check' | 'missed' | null;
 export type Visit = {
   day: number;
   when: string;
@@ -206,18 +251,40 @@ export type Visit = {
   source: string;
   url: string;
   status: VaccineStatus;
+  missed: string[]; // the vaccines of this visit she says were not given (names from her card)
 };
 // What most babies do at this age (app/growth.json): two sourced facts, in both languages.
 export type Growth = { title: string; title_hi: string; facts: string[]; facts_hi: string[]; source: string; url: string };
-export type BabyInfo = { day: number | null; name?: string | null; visits: Visit[]; now: Growth | null };
+export type BabyInfo = {
+  day: number | null; name?: string | null; visits: Visit[]; now: Growth | null;
+  feeding?: Feeding | null; feed_note?: FeedNote; enough?: Enough | null;
+  // Her feeding tips (personal.json: combining, bottle feeds, keeping milk, making formula, latch), sourced
+  feeding_tips?: { id: string; title: string; title_hi: string; say: string; say_hi: string; source: string; url: string }[];
+};
+// How she feeds: set in the first run, changed any time on Baby (it changes week to week).
+export type Feeding = 'breast_only' | 'expressed' | 'formula_too' | 'mostly_formula';
+// The line under the feed counter, from the server (an NHS page): never a number to hit.
+export type FeedNote = { en: string; hi: string; source: string; url: string };
+type Words = { en: string; hi: string };
+// "Is your baby getting enough milk?": the NHS signs, the wet nappies for the baby's age, and "ask early".
+export type Enough = { signs: Words[]; nappies: Words & { goal: string | null }; worry: Words; source: string; url: string };
+
+export async function setFeeding(feeding: Feeding): Promise<BabyInfo> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('feeding', feeding);
+  return post<BabyInfo>('/api/feeding', f);
+}
 
 export const getBaby = async () => get<BabyInfo>(await withSid('/api/baby'));
 
-export async function markVaccine(stop: number, status: VaccineStatus): Promise<BabyInfo> {
+// missed: with 'missed', the names not given; an empty list once she has got them all (the visit becomes 'given').
+export async function markVaccine(stop: number, status: VaccineStatus, missed?: string[]): Promise<BabyInfo> {
   const f = new FormData();
   f.append('sid', await sid());
   f.append('stop', String(stop));
   f.append('status', status ?? '');
+  if (status === 'missed') f.append('missed', JSON.stringify(missed ?? []));
   return post<BabyInfo>('/api/baby/vaccine', f);
 }
 
@@ -231,7 +298,7 @@ export type TimelineItem = { at: string; day: number | null } & (
 export type Timeline = {
   day: number | null;
   items: TimelineItem[];
-  vaccines: { day: number; when: string; when_hi: string; status: VaccineStatus }[];
+  vaccines: { day: number; when: string; when_hi: string; status: VaccineStatus; missed: string[] }[];
   mood_due_in: number | null; // days until her next mood check; null until she has told Sakhi her days
   feelings: { day: number | null; face: Face }[]; // her daily faces, last 14 days, oldest first
 };
@@ -278,9 +345,27 @@ export type Plan = {
   kitchen: { id: string; en: string; hi: string; own?: boolean }[]; // what she has at home; [] until she says
   source: string;
   url: string;
+  prefs?: Prefs; // what she told Sakhi about her food (no eggs on Tuesday, foods she doesn't eat): kept, and shown
   // A breastfeeding mother's extra need a day (ICMR-NIN), for the "all meals eaten" card; null if it doesn't apply
   need?: { en: string; hi: string; source: { name: string; url: string }[] } | null;
 };
+
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export type PrefFood = { en: string; hi: string };
+export type Prefs = {
+  no_egg_days?: Weekday[]; no_meat_days?: Weekday[]; fast_days?: Weekday[];
+  avoid?: PrefFood[]; allergies?: PrefFood[]; likes?: PrefFood[]; has?: PrefFood[];
+};
+export type PrefKind = keyof Prefs;
+
+// She takes one thing away from "What Sakhi remembers"; the plan comes back without it.
+export async function forgetPref(kind: PrefKind, item: string): Promise<Plan> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('kind', kind);
+  f.append('item', item);
+  return post<Plan>('/api/prefs/forget', f);
+}
 
 export async function plan(): Promise<Plan> {
   return get<Plan>(`/api/plan?sid=${encodeURIComponent(await sid())}`);

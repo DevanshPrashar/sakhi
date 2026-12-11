@@ -3,7 +3,7 @@
 // sign, a high mood score) and Madad (SOS). The words of the message come from the server (safety.TELL).
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { HOSPITAL_MAPS, smsUrl, whatsappUrl, type Tell } from './api';
-import { c, f } from './theme';
+import { c, f, themed } from './theme';
 import { Icon, PressScale, useLang } from './ui';
 
 const T = {
@@ -46,7 +46,7 @@ export function HospitalLink({ onDark }: { onDark?: boolean }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   wrap: { gap: 8, alignSelf: 'stretch' },
   fill: { flex: 1 },
   title: { fontFamily: f.bold, fontSize: 15 },
@@ -59,4 +59,4 @@ const s = StyleSheet.create({
   btnDark: { borderColor: 'rgba(255,255,255,0.85)', backgroundColor: 'rgba(255,255,255,0.12)' },
   btnText: { fontFamily: f.bold, fontSize: 15 },
   hospital: { alignSelf: 'stretch' },
-});
+}));

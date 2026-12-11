@@ -17,6 +17,7 @@ def fits(rule, p, b):
         "problem_any": lambda v: bool(problems & set(v)),
         "birth": lambda v: p.get("birth") == v,
         "feeding": lambda v: p.get("feeding") == v,
+        "feeding_any": lambda v: p.get("feeding") in v,   # null in the list: she hasn't said
         "first_baby": lambda v: bool(p.get("first_baby")) == v,
         "birth_kg": lambda v: bool(kg) == v,
         "small_baby": lambda v: (bool(kg) and kg < 2.5) == v,   # WHO: under 2.5 kg at birth

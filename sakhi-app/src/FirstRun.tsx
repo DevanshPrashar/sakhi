@@ -3,7 +3,7 @@ import { ActivityIndicator, BackHandler, KeyboardAvoidingView, ScrollView, Style
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { currentLogin, logOut, saveFirstRun, type FirstRun as Answers, type Relation } from './api';
-import { c, f } from './theme';
+import { c, f, themed } from './theme';
 import { buzz, CSS_EASE_OUT, Icon, type IconName, type Lang, NO_RING, PressScale, Tick, useLang } from './ui';
 
 // The first run (plan/03): eight questions, one per screen (* = she may skip), then her consent, then
@@ -93,10 +93,12 @@ const T = {
       bad: 'Enter between 0.5 and 6 kg',
     },
     feeding: {
-      q: 'What are you feeding your baby?',
-      why: 'Sakhi will talk about feeding to suit you.',
-      breast_only: ["Only mother's milk", ''],
-      formula_too: ['Other milk too', 'Formula, cow or packet milk'],
+      q: 'How are you feeding your baby?',
+      why: "Every mother's milk and every baby is different. There's no right answer, and you can change it later.",
+      breast_only: ['Only my milk', ''],
+      expressed: ['My milk, from a bottle or spoon', 'I express my milk'],
+      formula_too: ['My milk and formula', 'Some of each'],
+      mostly_formula: ['Mostly formula', ''],
     },
     person: {
       q: 'Who should Sakhi tell if you need help?',
@@ -201,10 +203,12 @@ const T = {
       bad: '0.5 से 6 किलो के बीच लिखिए',
     },
     feeding: {
-      q: 'बच्चे को क्या पिला रही हो?',
-      why: 'इससे सखी दूध पिलाने की बात आपके हिसाब से करेगी।',
-      breast_only: ['सिर्फ़ माँ का दूध', ''],
-      formula_too: ['ऊपर का दूध भी', 'फ़ॉर्मूला, गाय या डिब्बे का दूध'],
+      q: 'बच्चे को कैसे पिला रही हो?',
+      why: 'हर माँ का दूध और हर बच्चा अलग होता है। कोई जवाब गलत नहीं, और बाद में बदल भी सकती हो।',
+      breast_only: ['सिर्फ़ मेरा दूध', ''],
+      expressed: ['मेरा दूध, बोतल या चम्मच से', 'मैं दूध निकालकर देती हूँ'],
+      formula_too: ['मेरा दूध और फ़ॉर्मूला', 'दोनों थोड़ा-थोड़ा'],
+      mostly_formula: ['ज़्यादातर फ़ॉर्मूला', ''],
     },
     person: {
       q: 'मदद की ज़रूरत हो तो सखी किसे बताए?',
@@ -520,7 +524,7 @@ export default function FirstRun() {
             )}
 
             {step === 'feeding' &&
-              (['breast_only', 'formula_too'] as const).map((v) => (
+              (['breast_only', 'expressed', 'formula_too', 'mostly_formula'] as const).map((v) => (
                 <Option key={v} text={t.feeding[v]} on={d.feeding === v} onPress={() => set({ feeding: v })} />
               ))}
 
@@ -782,7 +786,7 @@ function Option({ text: [title, sub], on, onPress }: { text: string[]; on: boole
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
   head: { paddingHorizontal: 16, paddingBottom: 8, gap: 14, backgroundColor: c.bg },
@@ -872,10 +876,10 @@ const s = StyleSheet.create({
   ctaOff: { backgroundColor: c.pink2 },
   ctaText: { fontFamily: f.bold, fontSize: 19, color: '#FFFFFF' },
   ctaTextOff: { color: c.roseD },
-});
+}));
 
 // Reanimated CSS: the step's entrance, the option and switch state changes, the progress segments.
-const mo = css.create({
+const mo = themed(() => css.create({
   rise: {
     animationName: { from: { opacity: 0, transform: [{ translateY: 10 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
     animationDuration: '240ms',
@@ -904,4 +908,4 @@ const mo = css.create({
     transitionProperty: 'transform', transitionDuration: '180ms', transitionTimingFunction: CSS_EASE_OUT,
   },
   knobOn: { transform: [{ translateX: 22 }] },
-});
+}));

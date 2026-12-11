@@ -1,15 +1,14 @@
 import { useAudioPlayer } from 'expo-audio';
-import { router, useFocusEffect } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
-import { getBaby, markVaccine, say, voiceUrl, type BabyInfo, type Reply, type VaccineStatus, type Visit } from './api';
+import { getBaby, markVaccine, say, setFeeding, voiceUrl, type BabyInfo, type Feeding, type Reply, type VaccineStatus, type Visit } from './api';
 import { HospitalLink, TellRow } from './Help';
-import { c, cardBox, f } from './theme';
-import { addToday, age, buzz, capital, Celebrate, CSS_EASE_OUT, HeaderActions, Icon, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday, useTabSpace, useTabScroll } from './ui';
+import { c, cardBox, f, themed } from './theme';
+import { addToday, age, buzz, capital, Celebrate, CSS_EASE_OUT, HeaderActions, Icon, type IconName, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday, useTabSpace, useTabScroll } from './ui';
 
 // The baby's name (from her first run) heads "this week" when she gave one; otherwise "your baby".
 // The baby was born on the mother's day 0, so her age is the mother's day since delivery.
@@ -31,15 +30,27 @@ const T = {
     sub: (day: number) => `Day ${day}`,
     age: (day: number) => `Age: ${age(day, 'en').n} ${age(day, 'en').unit}`,
     thisWeek: "This week's milestones",
+    thisWeekShort: 'This week',
+    allVisits: (n: number) => `See all ${n} visits`,
+    fewerVisits: 'Show less',
+    visitsDone: (d: number, n: number) => `${d} of ${n} visits done`,
+    nextVisit: 'Next visit',
+    open: 'Open',
+    close: 'Close',
+    wetSummary: (n: number, goal: string | null) => `Wet nappies ${n}${goal ? ` / ${goal}` : ''}`,
     yourBaby: 'Your baby',
     noDay: 'Tell Sakhi how many days since your delivery, and the vaccine dates will show here.',
     tell: 'Tell Sakhi',
     feeds: 'Feeds today',
-    feedGoal: '/ 8–12 times',
     feedAdd: 'Just fed',
     nappies: 'Wet nappies',
-    nappyGoal: '/ 6+',
     nappyAdd: 'One more',
+    enoughTitle: (n: string | null) => `Is ${n ?? 'your baby'} getting enough milk?`,
+    feedingTitle: 'Feeding',
+    wetToday: (n: number) => `Wet nappies today: ${n}`,
+    howFeed: 'How you feed',
+    feedChange: "It's fine for this to change, week to week.",
+    modes: { breast_only: 'Only my milk', expressed: 'My milk, from a bottle or spoon', formula_too: 'My milk and formula', mostly_formula: 'Mostly formula' },
     vaccines: 'Vaccines',
     card: 'Govt. vaccine card',
     done: 'given',
@@ -47,7 +58,18 @@ const T = {
     inDays: (n: number) => later(n, 'en'),
     asked: 'Were all of these given to your baby?',
     allGiven: 'Yes, all given',
-    someLeft: "Some were missed / I don't know",
+    someMissed: 'Some were missed',
+    notSure: "I'm not sure",
+    whichMissed: 'Which ones were missed? Look at your card and tap them.',
+    otherName: 'Another name on the card',
+    cardPh: 'For example: Hexa',
+    addName: 'Add',
+    save: 'Save',
+    cancel: 'Cancel',
+    missedCount: (n: number) => `${n} missed`,
+    missedNote: 'At the next vaccine visit, show your card and tell them these were missed.',
+    givenNow: 'Given now',
+    givenNowLabel: (n: string) => `${n}: given now`,
     cardNext: 'show the card at the next visit',
     showCard: 'Show your vaccine card at the next vaccine visit. They will check which ones are left.',
     change: 'Change',
@@ -74,15 +96,27 @@ const T = {
     sub: (day: number) => `दिन ${day}`,
     age: (day: number) => `उम्र: ${age(day, 'hi').n} ${age(day, 'hi').unit}`,
     thisWeek: 'इस हफ़्ते के पड़ाव',
+    thisWeekShort: 'इस हफ़्ते',
+    allVisits: (n: number) => `सभी ${n} विज़िट देखो`,
+    fewerVisits: 'कम दिखाओ',
+    visitsDone: (d: number, n: number) => `${n} में से ${d} विज़िट हो गईं`,
+    nextVisit: 'अगली विज़िट',
+    open: 'खोलो',
+    close: 'बंद करो',
+    wetSummary: (n: number, goal: string | null) => `गीली नैपी ${n}${goal ? ` / ${goal}` : ''}`,
     yourBaby: 'आपका बच्चा',
     noDay: 'सखी को बताओ डिलीवरी को कितने दिन हुए, फिर टीके की तारीख़ यहाँ दिखेगी।',
     tell: 'सखी को बताओ',
     feeds: 'आज दूध',
-    feedGoal: '/ 8–12 बार',
     feedAdd: 'अभी पिलाया',
     nappies: 'गीले नैपी',
-    nappyGoal: '/ 6+',
     nappyAdd: 'एक और',
+    enoughTitle: (n: string | null) => `क्या ${n ? `${n} को` : 'बच्चे को'} काफ़ी दूध मिल रहा है?`,
+    feedingTitle: 'दूध पिलाना',
+    wetToday: (n: number) => `आज गीली नैपी: ${n}`,
+    howFeed: 'आप कैसे पिलाती हैं',
+    feedChange: 'ये हफ़्ते-हफ़्ते बदलना बिल्कुल ठीक है।',
+    modes: { breast_only: 'सिर्फ़ मेरा दूध', expressed: 'मेरा दूध, बोतल या चम्मच से', formula_too: 'मेरा दूध और फ़ॉर्मूला', mostly_formula: 'ज़्यादातर फ़ॉर्मूला' },
     vaccines: 'टीके',
     card: 'सरकारी टीका कार्ड के हिसाब से',
     done: 'लग गए',
@@ -90,7 +124,18 @@ const T = {
     inDays: (n: number) => later(n, 'hi'),
     asked: 'क्या बच्चे को ये सब लगा?',
     allGiven: 'हाँ, सब लग गए',
-    someLeft: 'कुछ रह गया / पता नहीं',
+    someMissed: 'कुछ छूट गए',
+    notSure: 'पता नहीं',
+    whichMissed: 'कौन से छूट गए? कार्ड देखकर उन पर दबाओ।',
+    otherName: 'कार्ड पर कोई और नाम',
+    cardPh: 'जैसे: Hexa',
+    addName: 'जोड़ो',
+    save: 'सेव करो',
+    cancel: 'रहने दो',
+    missedCount: (n: number) => `${n} छूट गए`,
+    missedNote: 'अगली टीके की विज़िट पर कार्ड दिखाकर बताना कि ये छूट गए थे।',
+    givenNow: 'अब लग गया',
+    givenNowLabel: (n: string) => `${n}: अब लग गया`,
     cardNext: 'अगली बार कार्ड दिखाना',
     showCard: 'अगली टीके की विज़िट पर अपना टीका कार्ड दिखाओ। वहाँ देख कर बताएँगे कौन सा बाकी है।',
     change: 'बदलो',
@@ -155,25 +200,27 @@ export default function Baby() {
 
   // Shown at once; the server's answer replaces it, and a failed save puts the old mark back.
   const [burst, setBurst] = useState(0);
-  // White status-bar text over the gradient, only while Baby is open.
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle('light');
-      return () => setStatusBarStyle('dark');
-    }, []),
-  );
   const now = baby?.now;
+  const [allVisits, setAllVisits] = useState(false); // the whole vaccine schedule, or only what needs her now
+  const [openFeed, setOpenFeed] = useState(false);
+  const [openWeek, setOpenWeek] = useState(false);
+  // The visit in focus: one whose date has come and isn't answered, else one with missed vaccines, else the next one
+  const focus = !baby || day === null ? undefined
+    : baby.visits.find((v) => v.day <= day && !v.status) ?? baby.visits.find((v) => v.status === 'missed')
+      ?? baby.visits.find((v) => v.day > day);
 
-  const mark = (stop: number, status: VaccineStatus) => {
+  const mark = (stop: number, status: VaccineStatus, missed: string[] = []) => {
     if (!baby) return;
     const before = baby;
+    // The last missed one given: the whole visit is done (the server says so too)
+    if (status === 'missed' && missed.length === 0) status = 'given';
     if (status === 'given') {
       buzz('tick');
       setBurst((b) => b + 1); // a vaccine visit done: petals over the vaccines card
     }
     setSaveFailed(false);
-    setBaby({ ...baby, visits: baby.visits.map((v) => (v.day === stop ? { ...v, status } : v)) });
-    markVaccine(stop, status).then(setBaby).catch(() => {
+    setBaby({ ...baby, visits: baby.visits.map((v) => (v.day === stop ? { ...v, status, missed: status === 'missed' ? missed : [] } : v)) });
+    markVaccine(stop, status, missed).then(setBaby).catch(() => {
       setBaby(before);
       setSaveFailed(true);
     });
@@ -246,36 +293,25 @@ export default function Baby() {
 
         {/* Feeds and wet nappies today: the same counts as on Ghar */}
         <Animated.View style={[s.counters, rise(1)]}>
-          <Counter label={t.feeds} n={feeds} goal={t.feedGoal} action={t.feedAdd} main onAdd={() => add('feeds', 8)} />
-          <Counter label={t.nappies} n={nappies} goal={t.nappyGoal} action={t.nappyAdd} onAdd={() => add('nappies', 6)} />
+          <Counter label={t.feeds} n={feeds} goal="" action={t.feedAdd} main onAdd={() => add('feeds', 0)} />
+          <Counter label={t.nappies} n={nappies} goal={baby?.enough?.nappies.goal ? ` / ${baby.enough.nappies.goal}` : ''}
+            action={t.nappyAdd} onAdd={() => add('nappies', 6)} />
         </Animated.View>
 
-        {/* This week: the stage's two sourced facts (app/growth.json, never our own words), folded on a tap */}
-        {now && (
-          <Animated.View style={[s.card, s.gap10, rise(2)]}>
-            <Text style={s.h2}>{t.thisWeek}</Text>
-            {(
-              <>
-                {(hi ? now.facts_hi : now.facts).map((fact) => (
-                  <View key={fact} style={s.fact}>
-                    <View style={s.factDot} />
-                    <Text style={s.factText}>{fact}</Text>
-                  </View>
-                ))}
-                <PressScale onPress={() => Linking.openURL(now.url)} role="link" style={s.source}>
-                  <Icon name="shield" size={16} color={c.teal} />
-                  <Text style={s.sourceText}>{now.source} ↗</Text>
-                </PressScale>
-              </>
-            )}
-          </Animated.View>
-        )}
-
-        {/* Vaccines: she marks each visit in plain words; anything unsure: show the card at the next visit */}
-        <Animated.View style={[s.card, s.gap10, rise(3)]}>
+        {/* Vaccines first after today's counts (9 Dec: it was easy to miss at the bottom). The widget shows only what
+            needs her now: a visit to answer, missed ones to catch up, else the next date; the whole schedule on a tap. */}
+        <Animated.View style={[s.card, s.gap10, rise(2)]}>
           <Celebrate play={burst} />
-          <View style={s.rowBetween}>
-            <Text style={s.h2}>{t.vaccines}</Text>
+          <View style={s.widgetHead}>
+            <View style={[s.widgetIcon, { backgroundColor: c.tealL }]}>
+              <Icon name="shield" size={20} color={c.tealInk} />
+            </View>
+            <View style={s.fill}>
+              <Text style={s.h2}>{t.vaccines}</Text>
+              {baby && day !== null && (
+                <Text style={s.hint}>{t.visitsDone(baby.visits.filter((v) => v.status === 'given').length, baby.visits.length)}</Text>
+              )}
+            </View>
             <Text style={s.hint}>{t.card}</Text>
           </View>
           {baby ? (
@@ -284,20 +320,32 @@ export default function Baby() {
                 <View style={s.noDay}>
                   <Text style={s.cardNote}>{t.noDay}</Text>
                   <PressScale onPress={() => router.navigate('/talk')} style={[s.answer, s.answerMain]}>
-                    <Icon name="mic" size={18} color="#FFFFFF" />
+                    <Icon name="mic" size={18} color={c.onRose} />
                     <Text style={s.answerText}>{t.tell}</Text>
                   </PressScale>
                 </View>
               )}
-              {baby.visits.map((v, i) => (
-                <VisitRow key={v.day} v={v} day={day} hi={hi} t={t} last={i === baby.visits.length - 1}
-                  next={day !== null && v === baby.visits.find((x) => x.day > day)} onMark={mark} />
-              ))}
+              {allVisits ? (
+                baby.visits.map((v, i) => (
+                  <VisitRow key={v.day} v={v} day={day} hi={hi} t={t} last={i === baby.visits.length - 1}
+                    next={day !== null && v === baby.visits.find((x) => x.day > day)} onMark={mark} />
+                ))
+              ) : focus ? (
+                <VisitRow key={focus.day} v={focus} day={day} hi={hi} t={t} last next onMark={mark} />
+              ) : null}
               {saveFailed && <Text style={s.fail}>{t.saveFail}</Text>}
-              <PressScale onPress={() => Linking.openURL(baby.visits[0].url)} role="link" style={s.source}>
-                <Icon name="shield" size={16} color={c.teal} />
-                <Text style={s.sourceText}>{baby.visits[0].source}</Text>
-              </PressScale>
+              <View style={s.widgetFoot}>
+                <PressScale onPress={() => setAllVisits(!allVisits)} style={s.more}>
+                  <Text style={s.moreText}>{allVisits ? t.fewerVisits : t.allVisits(baby.visits.length)}</Text>
+                  <View style={allVisits ? s.chevUp : s.chevDown}>
+                    <Icon name="chevron" size={16} color={c.roseD} />
+                  </View>
+                </PressScale>
+                <PressScale onPress={() => Linking.openURL(baby.visits[0].url)} role="link" style={s.source}>
+                  <Icon name="shield" size={14} color={c.teal} />
+                  <Text style={s.sourceText}>MoHFW</Text>
+                </PressScale>
+              </View>
             </>
           ) : loadFailed ? (
             <View style={s.gap10}>
@@ -308,6 +356,42 @@ export default function Baby() {
             </View>
           ) : null}
         </Animated.View>
+
+        {/* Feeding, her way: a one-line summary; the NHS signs, how she feeds and her tips on a tap. No target. */}
+        {baby && (
+          <Widget i={3} icon="drop" tint={c.blush} ink={c.roseD} open={openFeed} onToggle={() => setOpenFeed(!openFeed)}
+            title={t.feedingTitle}
+            summary={[baby.enough ? t.wetSummary(nappies, baby.enough.nappies.goal) : hi ? baby.feed_note?.hi : baby.feed_note?.en,
+              baby.feeding ? t.modes[baby.feeding] : null].filter(Boolean).join('  ·  ')} t={t}>
+            <FeedingBody info={baby} nappies={nappies} hi={hi} t={t} name={baby.name ? capital(baby.name) : null}
+              onChange={(feeding) => {
+                const before = baby;
+                setBaby({ ...baby, feeding });
+                setSaveFailed(false);
+                setFeeding(feeding).then(setBaby).catch(() => {
+                  setBaby(before);
+                  setSaveFailed(true);
+                });
+              }} />
+          </Widget>
+        )}
+
+        {/* This week: the stage's two sourced facts (app/growth.json); the first as the summary, both on a tap */}
+        {now && (
+          <Widget i={4} icon="sparkle" tint={c.noteYellow} ink={c.goldInk} open={openWeek} onToggle={() => setOpenWeek(!openWeek)}
+            title={t.thisWeek} summary={(hi ? now.facts_hi : now.facts)[0]} t={t}>
+            {(hi ? now.facts_hi : now.facts).map((fact) => (
+              <View key={fact} style={s.fact}>
+                <View style={s.factDot} />
+                <Text style={s.factText}>{fact}</Text>
+              </View>
+            ))}
+            <PressScale onPress={() => Linking.openURL(now.url)} role="link" style={s.source}>
+              <Icon name="shield" size={16} color={c.teal} />
+              <Text style={s.sourceText}>{now.source} ↗</Text>
+            </PressScale>
+          </Widget>
+        )}
 
         {/* Baby danger signs: one tap, and Sakhi calls for help */}
         {showHelp && !isDanger && answer ? (
@@ -393,17 +477,21 @@ export default function Baby() {
 
 type Words = (typeof T)['en'];
 
-// One vaccine visit. Its date has come and nothing is marked: she is asked in plain words, not vaccine names.
+// One vaccine visit. Its date has come and nothing is marked: she is asked in plain words first ("were all of these
+// given?"). A mother who has her card and knows names (often in a city) taps "Some were missed" and picks them, or
+// types one her card names (a private hospital's "Hexa"); a mother who isn't sure shows the card at the next visit.
 function VisitRow({ v, day, hi, t, last, next, onMark }: {
   v: Visit; day: number | null; hi: boolean; t: Words; last: boolean; next: boolean;
-  onMark: (stop: number, status: VaccineStatus) => void;
+  onMark: (stop: number, status: VaccineStatus, missed?: string[]) => void;
 }) {
+  const [picking, setPicking] = useState(false);
   const when = hi ? v.when_hi : v.when;
   const due = day !== null && v.day <= day;
   const state = v.status ?? (due ? 'ask' : 'later');
   const title =
     state === 'given' ? `${when} · ${t.done}`
     : state === 'check' ? `${when} · ${t.cardNext}`
+    : state === 'missed' ? `${when} · ${t.missedCount(v.missed.length)}`
     : state === 'ask' ? (v.day === day ? `${when} · ${t.today}` : when)
     : day === null ? when : `${when} · ${t.inDays(v.day - day)}`;
   return (
@@ -415,35 +503,232 @@ function VisitRow({ v, day, hi, t, last, next, onMark }: {
         {!last && <View style={s.line} />}
       </View>
       <View style={[s.fill, s.gap6, !last && s.stopBody]}>
-        <Text style={[s.when, (state === 'ask' || state === 'check' || next) && s.whenNext, state === 'later' && !next && s.whenLater]}>
+        <Text style={[s.when, (state === 'ask' || state === 'check' || state === 'missed' || next) && s.whenNext,
+          state === 'later' && !next && s.whenLater]}>
           {title}
         </Text>
-        {state === 'ask' && (
+        {state === 'ask' && !picking && (
           <View style={s.looks}>
             <Text style={s.looksQ}>{t.asked}</Text>
             <Text style={s.looksText}>{hi ? v.looks_hi : v.looks}</Text>
           </View>
         )}
-        <Text style={s.names}>{v.names}</Text>
-        {state === 'ask' && (
+        {state !== 'missed' && !picking && <Text style={s.names}>{v.names}</Text>}
+        {state === 'ask' && !picking && (
           <View style={s.answers}>
             <PressScale onPress={() => onMark(v.day, 'given')} style={[s.answer, s.answerMain]} outer={s.answerOuter}>
               <Icon name="check" size={16} color="#FFFFFF" />
               <Text style={s.answerText}>{t.allGiven}</Text>
             </PressScale>
-            <PressScale onPress={() => onMark(v.day, 'check')} style={[s.answer, s.answerSoft]} outer={s.answerOuter}>
-              <Text style={[s.answerText, { color: c.roseD }]}>{t.someLeft}</Text>
-            </PressScale>
+            <View style={s.answerPair}>
+              <PressScale onPress={() => setPicking(true)} style={[s.answer, s.answerSoft]} outer={s.fill}>
+                <Text style={[s.answerText, s.answerTextSoft]}>{t.someMissed}</Text>
+              </PressScale>
+              <PressScale onPress={() => onMark(v.day, 'check')} style={[s.answer, s.answerQuiet]} outer={s.fill}>
+                <Text style={[s.answerText, s.answerTextQuiet]}>{t.notSure}</Text>
+              </PressScale>
+            </View>
+          </View>
+        )}
+        {picking && (
+          <MissedPicker key={v.day} v={v} t={t} onCancel={() => setPicking(false)}
+            onSave={(names) => {
+              setPicking(false);
+              onMark(v.day, 'missed', names);
+            }} />
+        )}
+        {state === 'missed' && !picking && (
+          <View style={s.gap6}>
+            {v.missed.map((n) => (
+              <View key={n} style={s.missedRow}>
+                <View style={s.missedDot} />
+                <Text style={s.missedName}>{n}</Text>
+                <PressScale onPress={() => onMark(v.day, 'missed', v.missed.filter((x) => x !== n))}
+                  label={t.givenNowLabel(n)} style={s.givenNow}>
+                  <Icon name="check" size={14} color={c.tealInk} />
+                  <Text style={s.givenNowText}>{t.givenNow}</Text>
+                </PressScale>
+              </View>
+            ))}
+            <Text style={s.cardNote}>{t.missedNote}</Text>
           </View>
         )}
         {state === 'check' && <Text style={s.cardNote}>{t.showCard}</Text>}
-        {(state === 'given' || state === 'check') && (
+        {(state === 'given' || state === 'check' || state === 'missed') && !picking && (
           <PressScale onPress={() => onMark(v.day, null)} label={`${t.change}: ${when}`} style={s.change}>
             <Text style={s.changeText}>{t.change}</Text>
           </PressScale>
         )}
       </View>
     </View>
+  );
+}
+
+// "Which ones were missed?": the visit's own vaccines as chips (tap = missed), and any other name from her card.
+function MissedPicker({ v, t, onSave, onCancel }: {
+  v: Visit; t: Words; onSave: (names: string[]) => void; onCancel: () => void;
+}) {
+  const listed = v.names.split(',').map((n) => n.trim()).filter(Boolean);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [own, setOwn] = useState<string[]>([]);
+  const [draft, setDraft] = useState('');
+  const flip = (n: string) => setChosen((xs) => (xs.includes(n) ? xs.filter((x) => x !== n) : [...xs, n]));
+  const addOwn = () => {
+    const n = draft.trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (n && ![...listed, ...own].some((x) => x.toLowerCase() === n.toLowerCase())) {
+      setOwn([...own, n]);
+      setChosen([...chosen, n]);
+    }
+    setDraft('');
+  };
+  const picked = [...listed, ...own].filter((n) => chosen.includes(n));
+  return (
+    <View style={s.picker}>
+      <Text style={s.looksQ}>{t.whichMissed}</Text>
+      <View style={s.vChips}>
+        {[...listed, ...own].map((n) => {
+          const on = chosen.includes(n);
+          return (
+            <PressScale key={n} onPress={() => flip(n)} role="checkbox" checked={on} label={n} style={[s.vChip, on && s.vChipOn]}>
+              {on && <Icon name="check" size={14} color={c.roseD} />}
+              <Text style={[s.vChipText, on && s.vChipTextOn]}>{n}</Text>
+            </PressScale>
+          );
+        })}
+      </View>
+      <Text style={s.otherLabel}>{t.otherName}</Text>
+      <View style={s.otherRow}>
+        <TextInput value={draft} onChangeText={setDraft} placeholder={t.cardPh} placeholderTextColor={c.faint}
+          onSubmitEditing={addOwn} returnKeyType="done" maxLength={40} accessibilityLabel={t.otherName}
+          selectionColor={c.pink3} cursorColor={c.rose} style={s.cardInput} />
+        <PressScale onPress={addOwn} disabled={!draft.trim()} label={t.addName} style={[s.otherAdd, !draft.trim() && s.off]}>
+          <Icon name="plus" size={18} color={c.roseD} />
+        </PressScale>
+      </View>
+      <View style={s.answerPair}>
+        <PressScale onPress={onCancel} style={[s.answer, s.answerQuiet]} outer={s.fill}>
+          <Text style={[s.answerText, s.answerTextQuiet]}>{t.cancel}</Text>
+        </PressScale>
+        <PressScale onPress={() => onSave(picked)} disabled={!picked.length} style={[s.answer, s.answerMain, !picked.length && s.off]}
+          outer={s.fill}>
+          <Text style={s.answerText}>{t.save}</Text>
+        </PressScale>
+      </View>
+    </View>
+  );
+}
+
+// One widget on Baby: an icon, a heading and a one-line summary; the detail opens under it on a tap (9 Dec: an app,
+// not an article). The chevron turns as it opens; the detail rises in.
+function Widget({ i, icon, tint, ink, title, summary, open, onToggle, t, children }: {
+  i: number; icon: IconName; tint: string; ink: string; title: string; summary?: string; open: boolean;
+  onToggle: () => void; t: Words; children: ReactNode;
+}) {
+  const still = useReducedMotion();
+  return (
+    <Animated.View style={[s.card, s.gap10, still ? null : [mo.rise, { animationDelay: `${i * 40}ms` as const }]]}>
+      <PressScale onPress={onToggle} role="checkbox" checked={open} label={`${title}. ${open ? t.close : t.open}`} style={s.widgetHead}>
+        <View style={[s.widgetIcon, { backgroundColor: tint }]}>
+          <Icon name={icon} size={20} color={ink} />
+        </View>
+        <View style={s.fill}>
+          <Text style={s.h2} numberOfLines={2}>{title}</Text>
+          {!!summary && !open && <Text style={s.hint} numberOfLines={1}>{summary}</Text>}
+        </View>
+        <View style={open ? s.chevUp : s.chevDown}>
+          <Icon name="chevron" size={18} color={c.muted} />
+        </View>
+      </PressScale>
+      {open && <Animated.View style={[s.gap10, still ? null : mo.rise]}>{children}</Animated.View>}
+    </Animated.View>
+  );
+}
+
+// One of her feeding tips: its title, and the words on a tap.
+function TipRow({ tip, hi }: { tip: NonNullable<BabyInfo['feeding_tips']>[number]; hi: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={s.feedTip}>
+      <PressScale onPress={() => setOpen(!open)} role="checkbox" checked={open} style={s.tipHead}>
+        <Text style={[s.feedMode, s.fill]}>{hi ? tip.title_hi : tip.title}</Text>
+        <View style={open ? s.chevUp : s.chevDown}>
+          <Icon name="chevron" size={16} color={c.muted} />
+        </View>
+      </PressScale>
+      {open && (
+        <>
+          <Text style={s.factText}>{hi ? tip.say_hi : tip.say}</Text>
+          <PressScale onPress={() => Linking.openURL(tip.url)} role="link" style={s.source}>
+            <Icon name="shield" size={16} color={c.teal} />
+            <Text style={s.sourceText}>{tip.source} ↗</Text>
+          </PressScale>
+        </>
+      )}
+    </View>
+  );
+}
+
+// Inside the feeding widget: the NHS signs (a mother who gives her own milk) or the bottle note, her wet nappies
+// today, how she feeds (Change), and her tips, each a row that opens.
+function FeedingBody({ info, nappies, hi, t, name, onChange }: {
+  info: BabyInfo; nappies: number; hi: boolean; t: Words; name: string | null; onChange: (f: Feeding) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const e = info.enough;
+  const note = info.feed_note;
+  const say = (w: { en: string; hi: string }) => (hi ? w.hi : w.en);
+  const link = e ?? note;
+  return (
+    <>
+      {e ? (
+        <>
+          <Text style={s.feedMode} accessibilityRole="header">{t.enoughTitle(name)}</Text>
+          {e.signs.map((x) => (
+            <View key={x.en} style={s.fact}>
+              <View style={[s.factDot, { backgroundColor: c.sage }]} />
+              <Text style={s.factText}>{say(x)}</Text>
+            </View>
+          ))}
+          <View style={s.looks}>
+            <Text style={s.feedMode}>{t.wetToday(nappies)}</Text>
+            <Text style={s.looksText}>{say(e.nappies)}</Text>
+          </View>
+          <Text style={s.cardNote}>{say(e.worry)}</Text>
+        </>
+      ) : note ? (
+        <Text style={s.cardNote}>{say(note)}</Text>
+      ) : null}
+      {link && (
+        <PressScale onPress={() => Linking.openURL(link.url)} role="link" style={s.source}>
+          <Icon name="shield" size={16} color={c.teal} />
+          <Text style={s.sourceText}>{link.source} ↗</Text>
+        </PressScale>
+      )}
+      {(info.feeding_tips ?? []).map((x) => <TipRow key={x.id} tip={x} hi={hi} />)}
+      <View style={s.feedRow}>
+        <View style={s.fill}>
+          <Text style={s.hint}>{t.howFeed}</Text>
+          <Text style={s.feedMode}>{info.feeding ? t.modes[info.feeding] : '—'}</Text>
+        </View>
+        <PressScale onPress={() => setOpen(!open)} label={`${t.change}: ${t.howFeed}`} style={s.change}>
+          <Text style={s.changeText}>{t.change}</Text>
+        </PressScale>
+      </View>
+      {open && (
+        <View style={s.gap6}>
+          <View style={s.vChips}>
+            {(['breast_only', 'expressed', 'formula_too', 'mostly_formula'] as const).map((f) => (
+              <PressScale key={f} onPress={() => { onChange(f); setOpen(false); }} role="checkbox" checked={info.feeding === f}
+                style={[s.vChip, info.feeding === f && s.vChipOn]}>
+                {info.feeding === f && <Icon name="check" size={14} color={c.roseD} />}
+                <Text style={[s.vChipText, info.feeding === f && s.vChipTextOn]}>{t.modes[f]}</Text>
+              </PressScale>
+            ))}
+          </View>
+          <Text style={s.hint}>{t.feedChange}</Text>
+        </View>
+      )}
+    </>
   );
 }
 
@@ -467,7 +752,7 @@ function Counter({ label, n, goal, action, main, onAdd }: {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
   scroll: { paddingHorizontal: 16, gap: 12 },
@@ -527,6 +812,46 @@ const s = StyleSheet.create({
   answerMain: { backgroundColor: c.rose },
   answerSoft: { backgroundColor: c.blush },
   answerText: { fontFamily: f.bold, fontSize: 16, color: '#FFFFFF' },
+  answerPair: { flexDirection: 'row', gap: 8 },
+  answerQuiet: { backgroundColor: c.card, borderWidth: 1, borderColor: c.border },
+  answerTextSoft: { color: c.roseD, fontSize: 15, textAlign: 'center' },
+  answerTextQuiet: { color: c.muted, fontSize: 15, textAlign: 'center' },
+  picker: { backgroundColor: c.sand, borderRadius: 12, padding: 12, gap: 10 },
+  vChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  vChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, paddingHorizontal: 12, borderRadius: 999,
+    backgroundColor: c.card, borderWidth: 1, borderColor: c.border,
+  },
+  vChipOn: { backgroundColor: c.blush, borderColor: c.roseD },
+  vChipText: { fontFamily: f.semi, fontSize: 14, color: c.ink },
+  vChipTextOn: { color: c.roseD },
+  otherLabel: { fontFamily: f.semi, fontSize: 13, color: c.muted },
+  otherRow: { flexDirection: 'row', gap: 8 },
+  cardInput: {
+    flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.card,
+    paddingHorizontal: 12, fontFamily: f.medium, fontSize: 15, color: c.ink, ...NO_RING,
+  },
+  otherAdd: { width: 44, height: 44, borderRadius: 12, backgroundColor: c.blush, alignItems: 'center', justifyContent: 'center' },
+  off: { opacity: 0.45 },
+  feedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 10 },
+  feedMode: { fontFamily: f.semi, fontSize: 15, color: c.ink },
+  feedTip: { gap: 6, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 },
+  tipHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
+  widgetHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  widgetIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  widgetFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
+  moreText: { fontFamily: f.semi, fontSize: 14, color: c.roseD },
+  chevDown: { transform: [{ rotate: '90deg' }] },
+  chevUp: { transform: [{ rotate: '-90deg' }] },
+  missedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  missedDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.roseD },
+  missedName: { flex: 1, fontFamily: f.semi, fontSize: 15, color: c.ink },
+  givenNow: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 12, borderRadius: 999,
+    backgroundColor: c.tealL,
+  },
+  givenNowText: { fontFamily: f.semi, fontSize: 13, color: c.tealInk },
   cardNote: { fontFamily: f.regular, fontSize: 15, lineHeight: 22, color: c.ink },
   change: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   changeText: { fontFamily: f.semi, fontSize: 14, color: c.roseD },
@@ -559,10 +884,10 @@ const s = StyleSheet.create({
   callText: { fontFamily: f.bold, fontSize: 16, color: '#FFFFFF' },
   okBtn: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   okText: { fontFamily: f.semi, fontSize: 15, color: '#FFFFFF', textDecorationLine: 'underline' },
-});
+}));
 
 // Styles that carry Reanimated CSS animations (RN's own StyleSheet types don't know them).
-const mo = css.create({
+const mo = themed(() => css.create({
   // First open: each block rises 12 px and fades in, 40 ms apart. The tab stays mounted, so this plays once.
   rise: {
     animationName: { from: { opacity: 0, transform: [{ translateY: 12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
@@ -576,7 +901,7 @@ const mo = css.create({
     animationDuration: '140ms',
     animationTimingFunction: CSS_EASE_OUT,
   },
-});
+}));
 
 // A small drawn baby for the hero: a round face, closed happy eyes, pink cheeks, one curl, wrapped in a blush blanket.
 function BabyArt() {

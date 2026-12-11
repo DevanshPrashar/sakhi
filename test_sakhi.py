@@ -5,6 +5,7 @@ import os
 import tempfile
 
 os.environ["GROQ_API_KEY"] = ""          # never call the model from here
+os.environ["OPENROUTER_API_KEY"] = ""    # nor its backup
 os.environ["CARTESIA_API_KEY"] = ""
 os.environ["GENERAL_MODEL"] = ""         # one model in tests: the fakes below stand in for it
 os.environ["SAKHI_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
@@ -13,6 +14,7 @@ os.environ["DEMO_SEED"] = "0"
 from pydantic import ValidationError  # noqa: E402
 
 from app import db, main, mood, safety  # noqa: E402
+_ASK_JSON = main.brain.ask_json   # the real one, before tests stand in for the model
 
 # Conversations here are in English unless a test says Hindi (in the app, every call sends her language).
 _new_session = main.session
@@ -275,6 +277,21 @@ main.handle("vac", "Sita, 45 din")
 main.mark_vaccine("vac", 42, "check")
 row = next(m for m in main.asha()["mothers"] if m["sid"] == "vac")
 assert row["teeka_check"] == ["6 weeks"] and row["open"] == 0 and main.baby("vac")["day"] == 45
+# She knows from her card which were missed (an urban mother often does): she names them, her own names too.
+r = main.mark_vaccine("vac", 70, "missed", json.dumps(["Rota-2", " rota-2 ", "Hexa  booster", ""]))
+v70 = next(v for v in r["visits"] if v["day"] == 70)
+assert v70["status"] == "missed" and v70["missed"] == ["Rota-2", "Hexa booster"]                # tidy, no repeats
+assert all(v["missed"] == [] for v in r["visits"] if v["day"] != 70)
+assert main.mark_vaccine("vac", 70, "missed", "not json") == {"error": "missed: a list of up to 10 names"}
+assert main.mark_vaccine("vac", 70, "missed", json.dumps(["x"] * 11)) == {"error": "missed: a list of up to 10 names"}
+assert main.still_missed("vac") == ["Rota-2", "Hexa booster"]
+assert "Rota-2, Hexa booster" in main.vaccine_reply({"lang": "en"}, {"day": 98, "when": "14 weeks", "when_hi": "14 हफ़्ते",
+                                                                     "in": 3}, None, main.still_missed("vac"))["say"]
+assert [x for x in main.timeline("vac")["vaccines"] if x["day"] == 70][0]["missed"] == ["Rota-2", "Hexa booster"]
+main.mark_vaccine("vac", 70, "missed", json.dumps(["Hexa booster"]))                         # Rota-2 given since
+assert main.still_missed("vac") == ["Hexa booster"]
+assert main.mark_vaccine("vac", 70, "missed", "[]")["visits"][2]["status"] == "given"       # all caught up
+assert main.still_missed("vac") == []
 main.forget("vac")
 assert db.vaccines("vac") == {}
 
@@ -361,6 +378,152 @@ assert any(t["ask"] in ask for t in main.personal.for_her(db.profile("tel:+91987
                                                          db.baby("tel:+919876543210"), 10) if "ask" in t), ask
 assert main.personal.check_in(db.profile("tel:+919876543210"), db.baby("tel:+919876543210"), 10)["ask"] not in \
     main.opener("tel:+919876543210")["say"]                                           # once a day
+# Feeding, her way (9 Dec): no feed target to hit; the "enough milk" signs by age for a mother who gives her own milk;
+# she can change how she feeds at any time, and the tips follow. Every line from an NHS page.
+db.add_mother("feedgoal", "Asha", 6)
+db.set_profile("feedgoal", {"feeding": "breast_only"})
+assert main.feed_note("feedgoal")["en"] == "As often as your baby wants"
+b = main.baby("feedgoal")
+assert b["feeding"] == "breast_only" and b["enough"]["nappies"]["goal"] == "6+" and len(b["enough"]["signs"]) == 4
+assert all(x["en"] and x["hi"] for x in b["enough"]["signs"]) and b["enough"]["url"].startswith("https://www.nhs.uk/")
+assert main.enough_milk("feedgoal", 1)["nappies"]["goal"] == "2–3" and main.enough_milk("feedgoal", 3)["nappies"]["goal"] is None
+r = main.set_feeding("feedgoal", "mostly_formula")
+assert r["feeding"] == "mostly_formula" and r["enough"] is None and r["feed_note"]["en"] == "Follow your baby's lead"
+assert [t["id"] for t in r["feeding_tips"]] == ["bottle_lead", "formula"]                 # her feeding tips, on Baby
+assert main.set_feeding("feedgoal", "cow").status_code == 400 and main.set_feeding("nobody", "expressed").status_code == 400
+tips = lambda f: [t["id"] for t in main.personal.for_her({"feeding": f, "first_baby": True}, None, 6)]
+assert "latch" not in tips("mostly_formula") and "latch" in tips("breast_only")             # no latch tips without the breast
+assert {"formula", "bottle_lead"} <= set(tips("mostly_formula")) and "enough_milk" not in tips("mostly_formula")
+assert {"combine", "formula", "bottle_lead", "enough_milk"} <= set(tips("formula_too"))
+assert {"store_milk", "bottle_lead", "enough_milk"} <= set(tips("expressed")) and "formula" not in tips("expressed")
+assert "about 8 times a day" in next(t for t in main.personal.TIPS if t["id"] == "combine")["say"]
+# The "less milk" answer: no pressure, no feed count, no warning against bottles; giving both has its own answer
+less = main.BY_ID["less_milk"]
+assert "eight to twelve" not in less["say"] and "bottle" not in less["say"].lower() and "ask early" in less["say"]
+assert "usually possible to give both" in main.BY_ID["combine_feeding"]["say"]
+# 11 Dec: what Cartesia hears in a Hindi line (Sonic 3.6 + this read best by ear): names in Devanagari, abbreviations
+# letter by letter, a helpline digit by digit; an English line keeps its words. The screen keeps the line as written.
+from app import voice
+_names = {"Priya": "प्रिया", "Aarav": "आरव"}.get
+_known = lambda ws: {w: _names(w) for w in ws if _names(w)}
+assert voice.speakable("नमस्ते Priya! Aarav के अगले टीके 6 हफ़्ते पर हैं। मन की मदद के लिए Tele-MANAS 14416 पर कॉल कीजिए।",
+                       _known) == ("नमस्ते प्रिया! आरव के अगले टीके 6 हफ़्ते पर हैं। मन की मदद के लिए टेली-मानस, एक चार चार एक "
+                                   "छह, पर कॉल कीजिए।")
+assert voice.speakable("ये WHO और NHS से है, सुबह 6–7 बजे, 4°C में", _known) == \
+    "ये डब्ल्यू एच ओ और एन एच एस से है, सुबह 6 से 7 बजे, 4 डिग्री में"
+assert voice.speakable("Rimjhim के लिए", _known) == "Rimjhim के लिए"            # not known yet: said as it is
+assert voice.speakable("Call Tele-MANAS on 14416, free.", _known) == "Call Tele-Manas on one four four one six, free."
+# 11 Dec, a real talk: her English words come back from Whisper in Devanagari
+assert main.PREF_GATE.search("बट आज मैं अंडा नहीं का सकती, आज थर्स्टे है")
+assert main.PREF_GATE.search("शुक्रवार को मैं अंडे नहीं खाती") and main.PREF_GATE.search("संडे को नॉनवेज नहीं")
+assert main.NOT_DONE.search("दूध पिला दिया बट वो फिर रो रहा है") and not main.NOT_DONE.search("बटन")
+# 11 Dec eval: spit-up has its own NHS card; every card has a topic name; the baby's outcome is never promised
+assert "very common" in main.BY_ID["spit_up"]["say"] and main.BY_ID["spit_up"]["url"].startswith("https://www.nhs.uk")
+assert all(c["id"] in main.TOPIC and c["id"] in main.TOPIC_HI for c in main.CARDS)
+assert main.no_promise("They are fine in moderation, and your baby will likely be okay, but watch for any tummy "
+                       "upset.") == "They are fine in moderation, but watch for any tummy upset."
+assert main.no_promise("चिंता मत कीजिए, आपका बच्चा ठीक रहेगा। दूध पिलाते रहिए।") == "चिंता मत कीजिए। दूध पिलाते रहिए।"
+assert "her milk, formula or both" in main.GENERAL and "never" in main.GENERAL
+main.forget("feedgoal")
+# The balanced plate (9 Dec): ICMR-NIN's half the plate vegetables and half the grains whole, and with high sugar the
+# CDC diabetes plate. Every main meal of a sugar plan: protein, vegetables or fruit, one grain, whole first.
+M = main.meals
+ALL = {o["id"]: o for x in M.SLOTS for o in x["options"]}
+for diet in M.DIETS:
+    for staple in M.STAPLES:
+        for day in range(0, 30, 3):
+            sp = M.plan({"diet": diet, "staple": staple}, {"problems": ["sugar"]}, day)
+            for x in sp["slots"]:
+                o = ALL[x["options"][0]["id"]]
+                if x["id"] in M.MAIN:
+                    assert M.plate(o)["grains"] <= 1 and M.plate(o)["protein"], (diet, staple, day, x["id"], o["id"])
+                assert not o.get("sweet")
+            np_ = M.plan({"diet": diet, "staple": staple}, {}, day)
+            firsts = [M.plate(ALL[x["options"][0]["id"]]) for x in np_["slots"]]
+            grainy = [f for f in firsts if f["grains"]]
+            if any(M.plate(o)["whole"] for o in ALL.values() if M.allowed(o, {"diet": diet, "staple": staple}, [])):
+                assert 2 * sum(f["whole"] for f in grainy) >= len(grainy) or staple == "rice", (diet, staple, day)
+# Her days and her foods: no eggs on Tuesday, nothing she is allergic to; a note says why
+tue = M.plan({"diet": "egg", "staple": "both", "prefs": {"no_egg_days": ["tue"], "allergies": [{"en": "peanut", "hi": "मूंगफली"}]}},
+             {}, 5, 0, "tue")
+assert not any(ALL[o["id"]]["diet"] == "egg" for x in tue["slots"] for o in x["options"])
+assert not any("peanut" in ALL[o["id"]]["en"].lower() for x in tue["slots"] for o in x["options"])
+assert tue["notes"][0]["en"] == "Today is Tuesday: no eggs today, as you told Sakhi."
+wed = M.plan({"diet": "egg", "staple": "both", "prefs": {"no_egg_days": ["tue"]}}, {}, 5, 0, "wed")
+assert wed["notes"][0]["en"].startswith("Eat a small meal")
+# What she says about her food is kept (one model call, read into fixed fields; code keeps only what fits)
+db.add_mother("prefs", "Gul", 1)
+db.set_profile("prefs", {"problems": ["sugar"], "habits": {"diet": "nonveg", "staple": "both"}})
+main.brain.ask_json = lambda system, user: {"no_egg_days": ["tue", "thu", "someday"], "avoid": [{"en": "Karela", "hi": "करेला"}],
+                                            "has": [{"en": "panjiri", "hi": "पंजीरी"}], "diet": "egg", "likes": ["bad"]}
+memo = main.remember("prefs", {"lang": "en"}, "I don't eat eggs on Tuesday and Thursday")
+assert memo["en"] == ("I'll remember: no eggs on Tuesday and Thursday; you don't eat karela; you have panjiri; "
+                      "you eat eggs but not meat or fish.")
+pr = db.profile("prefs")
+assert pr["prefs"]["no_egg_days"] == ["tue", "thu"] and pr["habits"]["diet"] == "egg" and "likes" not in pr["prefs"]
+assert main.remember("prefs", {"lang": "en"}, "again") is None                              # nothing new: nothing said
+assert main.remember("prefs", {"lang": "en"}, "remember that")["en"] == "I already remember that."   # unless she asks
+main.brain.ask_json = lambda system, user: {"no_egg_days": list(main.DAYS), "conditions": ["thyroid", "operation"]}
+memo = main.remember("prefs", {"lang": "en"}, "I don't eat eggs, and I have thyroid and had a C-section")
+pr = db.profile("prefs")
+assert "no_egg_days" not in pr["prefs"] or set(pr["prefs"]["no_egg_days"]) == {"tue", "thu"}, pr["prefs"]
+assert pr["habits"]["diet"] == "veg" and "thyroid" in pr["problems"] and pr["birth"] == "operation", pr
+assert "Monday" not in memo["en"] and "thyroid" in memo["en"]                    # a whole week is her diet, not days
+story = main.her_story("prefs")
+assert "no eggs on Tuesday and Thursday" in story and "does not eat karela" in story
+assert "one grain per meal" in story and "panjiri" in story and "six to thirteen weeks" in story   # sugar: the plate
+main.forget_pref("prefs", "no_egg_days", "tue")
+assert db.profile("prefs")["prefs"]["no_egg_days"] == ["thu"]
+assert main.forget_pref("prefs", "nonsense", "x").status_code == 400
+main.forget("prefs")
+# Her name, her baby's name and her day, said in conversation: kept and said back; the last "call me" wins
+db.add_mother("who", "Priya", 10)
+db.set_baby("who", "Aarav", "boy", db.mother("who")["delivered"], 3.0)
+r = main.handle("who", "My name is Lakshmi Rani. Actually, no, my family calls me Lakshmi.")
+assert r["say"] == "Yes, I'll keep that: I'll call you Lakshmi." and db.mother("who")["name"] == "Lakshmi"
+r = main.handle("who", "My baby's name is Kabir, and today is day 20 after delivery.")
+assert db.baby("who")["name"] == "Kabir" and db.mother("who")["day"] == 20 and "day 20" in r["say"]
+assert main.handle("who", "Why are you asking me the questions again?")["say"].startswith("I ask every few days")
+main.forget("who")
+# Her profile page: who she is, her baby, her health, her person, her food memory; her privacy choice can change
+first_run(sid="tel:+919811112222", problems=["sugar"], person_relation="husband", person_name="Ravi",
+          person_phone="+919812345678")
+pf = main.get_profile("tel:+919811112222")
+assert pf["phone"] == "+919811112222" and pf["problems"] == ["sugar"] and pf["person"]["name"] == "Ravi", pf
+assert main.set_consent("tel:+919811112222", True)["tell_mood"] is True
+assert main.set_consent("tel:+919811112222", False)["tell_mood"] is False
+assert main.mood_shared("tel:+919811112222") is False and main.get_profile("nobody") == {}
+# Her trusted person and her baby's name, changed on her profile (11 Dec)
+pf = main.set_person("tel:+919811112222", "sister", "Meena 2!", "+919898989898")
+assert pf["person"] == {"relation": "sister", "name": "Meena", "phone": "+919898989898"}
+assert main.set_person("tel:+919811112222", "sister", "Meena", "12345").status_code == 400      # not a +91 mobile
+assert main.set_person("tel:+919811112222", "boss", "X", "+919898989898").status_code == 400    # not a relation
+assert main.set_person("tel:+919811112222", "", "", "")["person"] is None                                    # removed
+assert main.set_baby_name("tel:+919811112222", "kabir")["baby"]["name"] == "Kabir"
+assert main.set_baby_name("tel:+919811112222", "  ").status_code == 400
+main.forget("tel:+919811112222")
+# The myths in Indian families: the cards by name, no model; a complaint about Sakhi is not her mood
+assert main.handle("tel:+919876543210", "what are the myths in Indian families that are bad for a newborn?")["say"] \
+    .startswith("Many family customs are kind")
+assert main.CRITIQUE.search("You should have been considerate about it.") and main.PAIN.search("I am in pain. My life is sad.")
+db.add_mother("sweet", "Gul", 3)
+db.set_profile("sweet", {"problems": ["sugar"]})
+assert main.handle("sweet", "Can I eat panjiri?")["say"].startswith("With your high sugar, it's best to leave panjiri out")
+db.set_profile("sweet", {"problems": []})
+assert not main.handle("sweet", "Can I eat panjiri?")["say"].startswith("With your high sugar")   # only with high sugar
+main.forget("sweet")
+assert main.PREF_GATE.search("मैं मंगलवार को अंडा नहीं खाती") and not main.PREF_GATE.search("Can I eat papaya?")
+# "Just fed him" / "doodh pila diya": a count for Ghar and Baby, in code, no model; anything more goes the normal way.
+for said, log in [("I just fed him", {"feeds": 1}), ("doodh pila diya", {"feeds": 1}), ("दूध पिला दिया", {"feeds": 1}),
+                  ("changed his nappy", {"nappies": 1}), ("nappy badli", {"nappies": 1}),
+                  ("fed him and changed nappy", {"feeds": 1, "nappies": 1})]:
+    assert (main.logged({"lang": "en"}, said) or {}).get("log") == log, said
+for said in ["should I feed him now?", "he didn't feed", "doodh nahi pi raha", "fed him but he vomited",
+             "दूध पिलाया लेकिन रो रहा है", "what to feed", "I fed him and now he keeps crying and crying for hours tonight"]:
+    assert main.logged({"lang": "en"}, said) is None, said
+assert main.handle("tel:+919876543210", "just fed her")["log"] == {"feeds": 1}             # before any model call
+assert main.handle("logtest", "baby is not feeding at all")["kind"] == "danger"             # a danger sign stays first
+main.forget("logtest")
 v = main.next_vaccine("tel:+919876543210", 10)
 assert main.vaccine_reply(s, v, "Pari")["say"].startswith("Pari's next vaccines are at 6 weeks, in 32 days")
 seen = []
@@ -431,10 +594,11 @@ assert "ASHA" not in main.mood.result(20)[0] and main.mood.result(20)[1] and "�
 for sid in ("tel:+919833333333", "tel:+919844444444"):
     main.forget(sid)
 
+assert safety.check("baby ko baar baar ulti ho rahi hai, hara rang ki") == "baby"                   # green vomit: NHS, in code (11 Dec)
 # The model can flag a danger the patterns miss; about the baby it gets the baby's help line, else the mother's.
 main.brain.ask_json = lambda system, user: {"danger": True, "intent": "other"}
-assert safety.check("baby ko baar baar ulti ho rahi hai, hara rang ki") is None          # no pattern: the model decides
-r = main.handle("bz", "baby ko baar baar ulti ho rahi hai, hara rang ki")
+assert safety.check("baby ka pet phool ke sakht ho gaya hai") is None                 # no pattern: the model decides
+r = main.handle("bz", "baby ka pet phool ke sakht ho gaya hai")
 assert r["kind"] == "danger" and r["say"].startswith("This could be a danger sign in your baby"), r["say"]
 assert main.handle("mz", "mujhe chakkar aa rahe hain aur haath sunn ho gaye")["say"].startswith("This could be a danger sign.")
 assert db.recent_alert("bz")["kind"] == "baby" and db.recent_alert("mz")["kind"] == "mother"
@@ -538,7 +702,7 @@ asked = []
 
 class _Reply:
     def __init__(self, j, status_code=200):
-        self.j, self.status_code, self.headers = j, status_code, {"retry-after": "0"}
+        self.j, self.status_code, self.headers, self.text = j, status_code, {"retry-after": "0"}, str(j)
 
     def raise_for_status(self):
         pass
@@ -564,6 +728,48 @@ _tries = []
 main.brain.httpx.post = lambda url, **kw: _tries.append(url) or (
     _Reply({}, 429) if len(_tries) == 1 else _Reply({"language": "english", "text": "hello"}))
 assert main.brain.transcribe(b"", "x.webm") == ("hello", "en") and len(_tries) == 2
+# A model's limit for the day (11 Dec): no waiting and no second round, each model once, then her "ask again".
+class _Daily(_Reply):
+    def raise_for_status(self):
+        raise main.brain.httpx.HTTPStatusError("429", request=None, response=self)
+
+
+_tries, _waits, _sleep = [], [], main.brain.time.sleep
+main.brain.time.sleep = _waits.append
+main.brain.httpx.post = lambda url, **kw: _tries.append(kw["json"]["model"]) or _Daily(
+    {"error": {"message": "Rate limit reached ... on tokens per day (TPD): Limit 200000"}}, 429)
+try:
+    _ASK_JSON("system", "user")
+    raise AssertionError("a spent day must fail her turn at once")
+except main.brain.httpx.HTTPStatusError:
+    pass
+assert len(_tries) == len(set(_tries)) == 3 and not _waits, (_tries, _waits)
+main.brain.time.sleep = _sleep
+# OpenRouter, Groq's backup (11 Dec): the same question, the same model ids, once Groq can't answer; JSON mode
+# and no data kept are asked of its hosts. Whisper too. Without its key nothing changes.
+os.environ["OPENROUTER_API_KEY"] = "test"
+_tries = []
+def _either(url, headers, timeout, **kw):
+    _tries.append((url.split("/")[2], kw["json"]["model"] if "json" in kw else kw["data"]["model"]))
+    if "openrouter" not in url:
+        return _Daily({"error": {"message": "on tokens per day (TPD)"}}, 429)
+    if "json" in kw:
+        assert kw["json"]["provider"] == {"require_parameters": True, "data_collection": "deny"}, kw["json"]
+        return _Reply({"choices": [{"message": {"content": '{"ok": true}'}}]})
+    return _Reply({"text": "मुझे बुखार है"})   # a host that sends no language back
+main.brain.httpx.post = _either
+assert _ASK_JSON("system", "user") == {"ok": True}
+assert _tries == [("api.groq.com", m) for m in ("qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b")] + \
+    [("openrouter.ai", "qwen/qwen3.8-27b")], _tries
+_tries.clear()
+assert main.brain.transcribe(b"", "x.webm") == ("मुझे बुखार है", "hi")
+assert _tries == [("api.groq.com", "whisper-large-v3"), ("openrouter.ai", "openai/whisper-large-v3")], _tries
+os.environ["LLM_PROVIDERS"] = "openrouter,groq"
+_tries.clear()
+_ASK_JSON("system", "user")
+assert _tries == [("openrouter.ai", "qwen/qwen3.8-27b")], _tries
+del os.environ["LLM_PROVIDERS"]
+os.environ["OPENROUTER_API_KEY"] = ""
 main.brain.httpx.post, os.environ["GROQ_API_KEY"] = _post, ""
 
 # "Baad mein": she can stop the mood check halfway, or say not now to the offer. Nothing is scored, it stays due.
@@ -669,8 +875,12 @@ for diet in main.meals.DIETS:
                     for shift in range(2):
                         a, b = (main.meals.plan({"diet": diet, "staple": staple}, {"problems": problems}, day, k)
                                 for k in (shift, shift + 1))
-                        assert all(not {o["id"] for o in x["options"]} & {o["id"] for o in y["options"]}
-                                   for x, y in zip(a["slots"], b["slots"])), (diet, staple, problems, day, shift)
+                        if "sugar" in problems:   # the plate leaves fewer meals: a new first choice, always
+                            assert all(x["options"][0]["id"] != y["options"][0]["id"]
+                                       for x, y in zip(a["slots"], b["slots"])), (diet, staple, problems, day, shift)
+                        else:
+                            assert all(not {o["id"] for o in x["options"]} & {o["id"] for o in y["options"]}
+                                       for x, y in zip(a["slots"], b["slots"])), (diet, staple, problems, day, shift)
                 assert not ("sugar" in problems and any(opts[o["id"]].get("sweet") for x in p["slots"] for o in x["options"]))
 # Sugar: no sweet foods. Low blood: iron first. Breastfeeding, BP, operation: a note each.
 db.set_profile("food", {"problems": ["sugar", "low_blood", "bp"], "feeding": "breast_only", "birth": "operation",
@@ -679,7 +889,7 @@ p = main.get_plan("food")
 assert not any(opts[o["id"]].get("sweet") for x in p["slots"] for o in x["options"])
 assert sum("iron" in x["options"][0]["tags"] for x in p["slots"]) >= 5
 assert [n["en"].split(":")[0] for n in p["notes"]][1:] == ["Feeding makes you hungry and thirsty",
-    "For low blood", "Because of high sugar", "Because of high BP", "After an operation, protein helps your stitches heal"]
+    "For low blood", "Because of high sugar, each meal is built as a plate", "Because of high BP", "After an operation, protein helps your stitches heal"]
 assert "eats eggs" in main.her_story("food")                                            # the AI's answers know too
 main.forget("food")
 

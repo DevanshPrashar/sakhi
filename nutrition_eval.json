@@ -89,6 +89,14 @@
   {"q": "Who will win the cricket match?", "none": true},
   {"q": "How do I take care of my stitches?", "none": true},
   {"q": "Sun, mujhe ek baat batao", "none": true},
-  {"q": "My belly band is too tight", "none": true}
+  {"q": "My belly band is too tight", "none": true},
+  {"q": "What should I make for dinner today?", "who": {"diet": "egg", "problems": ["sugar"]}, "first": "diabetes_plate", "say_any": ["vegetable", "sabzi", "half", "one"]},
+  {"q": "This is a lot of carbs.", "who": {"diet": "egg", "problems": ["sugar"]}, "first": "diabetes_plate", "say_any": ["vegetable", "sabzi", "half"]},
+  {"q": "Can I eat panjiri?", "who": {"diet": "veg", "problems": ["sugar"]}, "must": ["diabetes_plate", "traditional_laddoos"]},
+  {"q": "When should I check my sugar after delivery?", "who": {"problems": ["sugar"]}, "first": "gdm_after_birth", "say_any": ["6", "13", "six"]},
+  {"q": "delivery ke baad sugar test kab karaun", "who": {"problems": ["sugar"]}, "first": "gdm_after_birth"},
+  {"q": "शुगर में क्या खाऊँ?", "who": {"diet": "veg", "problems": ["sugar"]}, "first": "diabetes_plate"},
+  {"q": "How much sabzi should be on my plate?", "who": {"diet": "veg"}, "must": ["half_plate_veg"]},
+  {"q": "What should I make for dinner today?", "who": {"diet": "veg"}, "must_not": ["diabetes_plate", "gdm_after_birth"]}
  ]
 }

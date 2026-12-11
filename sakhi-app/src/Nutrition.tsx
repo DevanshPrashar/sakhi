@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Planner from './Planner';
-import { c } from './theme';
+import { c, themed } from './theme';
 import { useTabScroll, useTabSpace } from './ui';
 
 export default function Nutrition() {
@@ -19,7 +19,7 @@ export default function Nutrition() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   scroll: { paddingHorizontal: 16 },
-});
+}));

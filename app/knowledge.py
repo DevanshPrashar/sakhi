@@ -84,6 +84,11 @@ TOPIC_WORDS = {
     "activity": r"\b(exercise|work\s*out|workout|walk\w*|gym|yoga|weight|vazan|wazan|lose\s*weight)\b|कसरत|वज़न|वजन|योग",
     "nuts": r"\b(peanuts?|nuts?|badam|almonds?|moongphali)\b|मूंगफली|बादाम",
     "allergy": r"\b(allerg\w*)\b|एलर्जी",
+    # High sugar, in pregnancy or now (9 Dec): the diabetes plate and the test after birth
+    "sugar_diet": r"\b(diabet\w*|gestational|gdm|blood\s*sugar|sugar\s*(level|test|patient|problem|high|badh\w*|hai|thi|ho)"
+                  r"|carbs?|carbohydrates?|glyc(a)?emic|madhumeh)\b|डायबिटीज़|डायबिटीज|मधुमेह|शुगर|ब्लड शुगर",
+    "sugar_test": r"\b(sugar|diabet\w*)\b.{0,25}\b(test\w*|check\w*|jaanch|janch|kab)\b"
+                  r"|\b(test|check)\w*\b.{0,20}\b(sugar|diabet\w*)\b|(शुगर|डायबिटीज).{0,15}(जाँच|जांच|टेस्ट)",
     "beliefs": r"\b(taboo|avoid|not\s*allowed|parhez|parhej|thanda|thandi|garam\s*taseer|taseer|cold\s*(food|things)"
                r"|hot\s*and\s*cold|special\s*diet)\b|परहेज़|परहेज|तासीर|ठंडी चीज़|ठंडी चीज",
     "medicines": r"\b(medicines?|dawai|dawa|crocin|ibuprofen|paracetamol|painkillers?)\b|दवा|दवाई",
@@ -123,9 +128,16 @@ def first(fact, v):
     return n
 
 
+SUGAR_TOO = {"meals", "millets", "greens", "protein", "laddoo", "jaggery", "processed", "fruit", "drinks", "dry_fruit",
+             "energy", "ghee_oil", "weight"}
+
+
 def facts_for(v, text, limit=4):
     """The verified facts for her question: by topic, those that apply to her, hers first."""
     found = topics_in(text)
+    # A mother with high sugar (her first-run answer): any food question is also a sugar question for her
+    if "sugar" in (v.get("problems") or []) and found & SUGAR_TOO:
+        found.add("sugar_diet")
     if found - {"meals"}:
         found.discard("meals")      # "can I eat X?": X is the question, not eating in general
     if not found:

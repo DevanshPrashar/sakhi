@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS babies (sid TEXT PRIMARY KEY, name TEXT, sex TEXT, bo
 CREATE TABLE IF NOT EXISTS feelings (sid TEXT, day TEXT, face INTEGER, PRIMARY KEY (sid, day));
 """)
 for column in ("alerts ADD COLUMN done TEXT",       # when the ASHA marked it visited
-               "mothers ADD COLUMN profile TEXT"):  # her first-run answers and consent, JSON (plan/05)
+               "mothers ADD COLUMN profile TEXT",   # her first-run answers and consent, JSON (plan/05)
+               "vaccines ADD COLUMN missed TEXT"):  # the vaccines of a visit she says were missed, JSON list
     try:
         _conn.execute(f"ALTER TABLE {column}")
     except sqlite3.OperationalError:
@@ -148,23 +149,30 @@ def alert_done(alert_id):
 
 
 def vaccines(sid):
-    """{visit day: 'given' | 'check'} for one baby. 'check' = some were missed or she is not sure: the ASHA reads the card."""
+    """{visit day: 'given' | 'check' | 'missed'} for one baby. 'check' = she is not sure: the card is read at the next
+    visit. 'missed' = she named the vaccines of that visit that were not given (vaccine_missed)."""
     return {r["stop"]: r["status"] for r in vaccine_marks(sid)}
+
+
+def vaccine_missed(sid):
+    """{visit day: [vaccine names she says were missed]}, for the visits marked 'missed'."""
+    return {r["stop"]: json.loads(r["missed"] or "[]") for r in vaccine_marks(sid) if r["status"] == "missed"}
 
 
 def vaccine_marks(sid):
     """The same marks with when she made them, for her timeline."""
-    return q("SELECT stop, status, at FROM vaccines WHERE sid=? ORDER BY at", (sid,))
+    return q("SELECT stop, status, at, missed FROM vaccines WHERE sid=? ORDER BY at", (sid,))
 
 
 def alerts_for(sid):
     return q("SELECT * FROM alerts WHERE sid=? ORDER BY id", (sid,))
 
 
-def set_vaccine(sid, stop, status):
-    """Mark one vaccine visit; no status takes the mark away (she tapped by mistake)."""
+def set_vaccine(sid, stop, status, missed=None):
+    """Mark one vaccine visit; no status takes the mark away (she tapped by mistake). missed: the names, for 'missed'."""
     if status:
-        q("INSERT OR REPLACE INTO vaccines VALUES (?,?,?,?)", (sid, int(stop), status, now()))
+        q("INSERT OR REPLACE INTO vaccines (sid, stop, status, at, missed) VALUES (?,?,?,?,?)",
+          (sid, int(stop), status, now(), json.dumps(missed, ensure_ascii=False) if missed else None))
     else:
         q("DELETE FROM vaccines WHERE sid=? AND stop=?", (sid, int(stop)))
 
@@ -177,7 +185,7 @@ def overview():
         m["moods"] = [r["score"] for r in moods(m["sid"])]
         m["open"] = q("SELECT COUNT(*) n FROM alerts WHERE sid=? AND done IS NULL", (m["sid"],))[0]["n"]
         m["asked"] = q("SELECT COUNT(*) n FROM turns WHERE sid=?", (m["sid"],))[0]["n"]
-        m["teeka_check"] = sorted(d for d, st in vaccines(m["sid"]).items() if st == "check")
+        m["teeka_check"] = sorted(d for d, st in vaccines(m["sid"]).items() if st in ("check", "missed"))
     topics = q("SELECT card, COUNT(*) n FROM turns WHERE card IS NOT NULL GROUP BY card ORDER BY n DESC LIMIT 6")
     return mothers, topics
 

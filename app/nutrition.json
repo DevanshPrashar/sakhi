@@ -1,6 +1,6 @@
 {
  "about": "Verified nutrition facts for a mother after birth, for Sakhi's answers and food plan. Each fact is in plain words (no numbers: Sakhi never says a dose or a diet target), with who it applies to, what to ask if unknown, the numbers for code only, and the exact quote and page of its source. Read from the primary documents on the date below. applies: a fact is used only when her profile matches (an unknown value matches, and 'ask' says what to find out). first_for: ranks a fact first for these profiles. lead_for: the topics for which this fact is the first one to say.",
- "checked": "2026-12-08",
+ "checked": "2026-12-09",
  "sources": {
   "who_pnc_2022": {
    "org": "WHO",
@@ -77,6 +77,27 @@
    "year": 2018,
    "url": "https://www.bfmed.org/assets/DOCUMENTS/PROTOCOLS/9-galactogogues-protocol-english.pdf",
    "kind": "clinical protocol (Breastfeeding Medicine)"
+  },
+  "cdc_diabetes_plate": {
+   "org": "CDC",
+   "title": "Diabetes Meal Planning",
+   "year": 2024,
+   "url": "https://www.cdc.gov/diabetes/healthy-eating/diabetes-meal-planning.html",
+   "kind": "national health agency"
+  },
+  "nhs_gdm": {
+   "org": "NHS",
+   "title": "Gestational diabetes",
+   "year": 2022,
+   "url": "https://www.nhs.uk/conditions/gestational-diabetes/",
+   "kind": "national health service"
+  },
+  "nhs_t2d": {
+   "org": "NHS",
+   "title": "Treatment for type 2 diabetes",
+   "year": 2025,
+   "url": "https://www.nhs.uk/conditions/type-2-diabetes/food-and-keeping-active/",
+   "kind": "national health service"
   }
  },
  "facts": [
@@ -91,6 +112,7 @@
    "applies": {
     "feeding": [
      "breast_only",
+     "expressed",
      "formula_too"
     ]
    },
@@ -138,7 +160,9 @@
    "applies": {
     "feeding": [
      "breast_only",
-     "formula_too"
+     "expressed",
+     "formula_too",
+     "mostly_formula"
     ]
    },
    "ask": [
@@ -925,6 +949,7 @@
    "applies": {
     "feeding": [
      "breast_only",
+     "expressed",
      "formula_too"
     ]
    },
@@ -963,7 +988,9 @@
    "applies": {
     "feeding": [
      "breast_only",
-     "formula_too"
+     "expressed",
+     "formula_too",
+     "mostly_formula"
     ]
    },
    "ask": [],
@@ -1669,6 +1696,102 @@
    "lead_for": [
     "fruit"
    ]
+  },
+  {
+   "id": "half_plate_veg",
+   "topics": [
+    "greens",
+    "millets"
+   ],
+   "fact": "A balanced day: vegetables, fruits and green leafy sabzi make about half of what you eat, and at least half of your grains are whole grains or millets, like wheat roti, ragi, bajra or jowar.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "nin_dgi_2024",
+     "where": "PDF p. 23 (My Plate for the Day)",
+     "quote": "vegetables, fruits, green leafy vegetables, tubers and roots forming essentially half the plate of the recommended foods per day. At least half of the recommended cereals should be whole grains such as millets"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {},
+   "lead_for": []
+  },
+  {
+   "id": "diabetes_plate",
+   "topics": [
+    "sugar_diet",
+    "millets",
+    "processed"
+   ],
+   "fact": "With high sugar, build each meal like this: half the plate vegetables, a quarter dal, eggs, paneer or chicken, and a quarter roti or rice (one, not both). Whole grains over white rice, water to drink, and few sweets, gur or sugary drinks.",
+   "applies": {},
+   "ask": [],
+   "numbers": {},
+   "sources": [
+    {
+     "id": "cdc_diabetes_plate",
+     "where": "The Diabetes Plate Method",
+     "quote": "Fill half with nonstarchy veggies, such as salad, green beans, and broccoli. ... Fill one quarter with a lean protein, such as chicken, beans, tofu, or eggs. ... Fill one quarter with carb foods."
+    },
+    {
+     "id": "cdc_diabetes_plate",
+     "where": "Diabetes Meal Planning",
+     "quote": "Include fewer added sugars and refined grains, such as white bread, rice, and pasta."
+    },
+    {
+     "id": "nhs_t2d",
+     "where": "Diet",
+     "quote": "including fruit, vegetables, wholegrain foods such as wholemeal bread and oats, and pulses such as chickpeas and lentils"
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {
+    "problems": [
+     "sugar"
+    ]
+   },
+   "lead_for": [
+    "sugar_diet"
+   ]
+  },
+  {
+   "id": "gdm_after_birth",
+   "topics": [
+    "sugar_diet",
+    "sugar_test"
+   ],
+   "fact": "Sugar in pregnancy usually goes away after birth, but it raises the chance of diabetes later: get a blood test for diabetes six to thirteen weeks after birth, then once a year. A balanced diet, a healthy weight and being active help.",
+   "applies": {},
+   "ask": [],
+   "numbers": {
+    "test_weeks": [
+     6,
+     13
+    ]
+   },
+   "sources": [
+    {
+     "id": "nhs_gdm",
+     "where": "Long-term effects of gestational diabetes",
+     "quote": "You should have a blood test to check for diabetes 6 to 13 weeks after giving birth, and once every year after that if the result is normal."
+    },
+    {
+     "id": "nhs_gdm",
+     "where": "Long-term effects of gestational diabetes",
+     "quote": "such as maintaining a healthy weight, eating a balanced diet and exercising regularly."
+    }
+   ],
+   "strength": "guideline",
+   "first_for": {
+    "problems": [
+     "sugar"
+    ]
+   },
+   "lead_for": [
+    "sugar_test"
+   ]
   }
  ],
  "ask": [
@@ -1682,9 +1805,17 @@
      "Only my milk",
      "सिर्फ़ मेरा दूध"
     ],
+    "expressed": [
+     "My milk, from a bottle or spoon",
+     "मेरा दूध, बोतल या चम्मच से"
+    ],
     "formula_too": [
-     "Formula too",
-     "ऊपर का दूध भी"
+     "My milk and formula",
+     "मेरा दूध और फ़ॉर्मूला"
+    ],
+    "mostly_formula": [
+     "Mostly formula",
+     "ज़्यादातर फ़ॉर्मूला"
     ]
    }
   },

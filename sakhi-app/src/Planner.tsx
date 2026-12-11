@@ -6,12 +6,12 @@ import { AndroidImportance } from 'expo-notifications';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { changePlan, plan as loadPlan, setHabits, type Diet, type Meal, type MealSlot, type Meals3, type Nutrient, type OwnItem, type PantryGroup, type PantryItem, type Plan, type Staple } from './api';
+import { changePlan, forgetPref, plan as loadPlan, setHabits, type PrefKind, type Diet, type Meal, type MealSlot, type Meals3, type Nutrient, type OwnItem, type PantryGroup, type PantryItem, type Plan, type Staple } from './api';
 import { KITCHEN_ART } from './art';
 import { ateMeal, nowIndex, setPlanData, shownMeal, useDayDone, usePicked, usePlanData } from './food';
 import Animated, { ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
-import { c, cardBox, f, ring } from './theme';
+import { c, cardBox, f, ring, themed } from './theme';
 import { buzz, Celebrate, EASE_OUT, Icon, NO_RING, PressScale, Rise, setEaten, Tick, useEaten, useLang, type Lang } from './ui';
 
 const T = {
@@ -20,8 +20,14 @@ const T = {
     sub: '7 small meals · every 2–3 hours',
     ringSaid: (n: string, got: number, of: number) => `${n}: ${got} of today's ${of} meals with it eaten`,
     now: 'Now',
+    ateSoFar: (n: number) => (n === 1 ? 'Ate your meal so far? Tick it' : `Ate your ${n} meals so far? Tick them all`),
     or: 'or',
     tipsTitle: 'Kitchen & recovery tips',
+    remembers: 'What Sakhi remembers',
+    remembersSub: 'From what you told Sakhi. Tap × to take anything away.',
+    prefKind: { no_egg_days: 'No eggs', no_meat_days: 'No meat', fast_days: 'Fast', avoid: "Doesn't eat", allergies: 'Allergic to', likes: 'Likes', has: 'Has at home' },
+    days: { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' },
+    forget: (x: string) => `Forget: ${x}`,
     doneTitle: (n: number) => `Well done! You ate all ${n} meals today.`,
     doneSub: (names: string[]) => `${list(names.map((n, i) => (i ? n.toLowerCase() : n)), 'and')}: all covered.`,
     from: 'From',
@@ -60,9 +66,15 @@ const T = {
     title: 'आज का खाना',
     sub: '7 छोटे खाने · हर 2–3 घंटे',
     ringSaid: (n: string, got: number, of: number) => `${n}: आज के ${of} खानों में से ${got} खाए`,
+    ateSoFar: (n: number) => (n === 1 ? 'अब तक का खाना खा लिया? निशान लगाओ' : `अब तक के ${n} खाने खा लिए? सब पर निशान लगाओ`),
     now: 'अभी',
     or: 'या',
     tipsTitle: 'रसोई और सेहत की बातें',
+    remembers: 'सखी को याद है',
+    remembersSub: 'जो आपने सखी को बताया। कुछ हटाना हो तो × दबाइए।',
+    prefKind: { no_egg_days: 'अंडा नहीं', no_meat_days: 'मांस नहीं', fast_days: 'व्रत', avoid: 'नहीं खातीं', allergies: 'एलर्जी', likes: 'पसंद', has: 'घर में है' },
+    days: { mon: 'सोम', tue: 'मंगल', wed: 'बुध', thu: 'गुरु', fri: 'शुक्र', sat: 'शनि', sun: 'रवि' },
+    forget: (x: string) => `भूल जाओ: ${x}`,
     doneTitle: (n: number) => `शाबाश! आज आपने सभी ${n} खाने खा लिए।`,
     doneSub: (names: string[]) => `${list(names, 'और')}: सब पूरे हुए।`,
     from: 'स्रोत',
@@ -179,6 +191,20 @@ export default function Planner() {
 
   const slots = p.slots;
   const current = slots.length ? nowIndex(slots, new Date().getHours()) : -1;
+  // One tap for the day so far (9 Dec): the meal times whose hour has come and aren't ticked, each with the choice
+  // it shows. No wrap past midnight: before the first meal time nothing has come yet today.
+  const hour = new Date().getHours();
+  const pastOpen = slots.filter((x) => hour >= x.hour && !x.options.some((o) => o.id === eaten[x.id]));
+  const tickSoFar = () => {
+    let next = eaten;
+    for (const x of pastOpen) {
+      const meal = shownMeal(x, picked, next).id;
+      setEaten(x.id, meal);
+      ateMeal(x.id, meal, next);
+      next = { ...next, [x.id]: meal };
+    }
+    buzz('tick');
+  };
   const toggle = (slot: string, meal: string) => {
     if (eaten[slot] === meal) return setEaten(slot, null);
     setEaten(slot, meal);
@@ -197,6 +223,14 @@ export default function Planner() {
       .finally(() => setChanging(false));
   };
   const note = (n: { en: string; hi: string }) => (hi ? n.hi : n.en);
+  // "No eggs · Tue, Thu", "Doesn't eat · karela": one chip per day rule and per food
+  const prefs = p.prefs ?? {};
+  const remembered: { kind: PrefKind; item: string; label: string }[] = [
+    ...(['no_egg_days', 'no_meat_days', 'fast_days'] as const).flatMap((k) =>
+      (prefs[k] ?? []).map((d) => ({ kind: k, item: d, label: `${t.prefKind[k]} · ${t.days[d]}` }))),
+    ...(['avoid', 'allergies', 'likes', 'has'] as const).flatMap((k) =>
+      (prefs[k] ?? []).map((x) => ({ kind: k, item: x.en, label: `${t.prefKind[k]} · ${hi ? x.hi : x.en}` }))),
+  ];
   // Every meal time ticked. No calories or grams of what she ate: our meals have no sourced amounts (CLAUDE.md).
   const allDone = slots.length > 0 && slots.every((x) => x.options.some((o) => o.id === eaten[x.id]));
   const covered = NUTRIENTS.filter((n) => slots.some((x) => shownMeal(x, picked, eaten).tags.includes(n)));
@@ -224,6 +258,16 @@ export default function Planner() {
           return <Ring key={n} label={t.tags[n]} got={got} of={planned} color={RING[n]} said={t.ringSaid(t.tags[n], got, planned)} />;
         })}
       </Rise>
+
+      {/* Meals whose time has passed and aren't ticked: one tap for all of them, not one by one */}
+      {pastOpen.length > 0 && (
+        <Rise i={1}>
+          <PressScale onPress={tickSoFar} style={s.soFar}>
+            <Icon name="check" size={18} color={c.tealInk} />
+            <Text style={s.soFarText}>{t.ateSoFar(pastOpen.length)}</Text>
+          </PressScale>
+        </Rise>
+      )}
 
       {/* All of today's meals eaten: a well-done card (and petals when the last one is ticked); for a breastfeeding
           mother, what she needs a day, from ICMR-NIN, sent by the server */}
@@ -262,7 +306,7 @@ export default function Planner() {
             <View key={x.id} style={s.step}>
               <View style={s.rail}>
                 <View style={[s.node, done ? s.nodeDone : now ? s.nodeNow : s.nodeNext]}>
-                  {done && <Icon name="check" size={12} color={c.card} />}
+                  {done && <Icon name="check" size={12} color={c.onRose} />}
                 </View>
                 {!last && <View style={[s.line, done && s.lineDone]} />}
               </View>
@@ -344,6 +388,23 @@ export default function Planner() {
         )}
       </Rise>
 
+      {/* What she told Sakhi about her food, in Talk: kept, used by the plan and the answers, and hers to take away */}
+      {remembered.length > 0 && (
+        <Rise i={5} style={[s.card, s.gap6]}>
+          <Text style={s.cardTitle}>{t.remembers}</Text>
+          <Text style={s.sub}>{t.remembersSub}</Text>
+          <View style={s.memChips}>
+            {remembered.map((x) => (
+              <PressScale key={`${x.kind}:${x.item}`} label={t.forget(x.label)}
+                onPress={() => forgetPref(x.kind, x.item).then(setPlanData).catch(() => setFailed(true))} style={s.memChip}>
+                <Text style={s.memText}>{x.label}</Text>
+                <Icon name="close" size={14} color={c.muted} />
+              </PressScale>
+            ))}
+          </View>
+        </Rise>
+      )}
+
       <View style={[s.rowBetween, s.wrap]}>
         <PressScale onPress={() => Linking.openURL(p.url)} role="link" style={s.source}>
           <Icon name="shield" size={16} color={c.teal} />
@@ -378,7 +439,8 @@ function Ring({ label, got, of, color, said }: { label: string; got: number; of:
             strokeDasharray={`${RING_LEN} ${RING_LEN}`} animatedProps={arc} transform="rotate(-90 26 26)" />
         </Svg>
         <View style={s.ringCenter}>
-          <Text style={[s.ringNum, { color }]}>{Math.round((of ? got / of : 0) * 100)}%</Text>
+          {/* Nothing ticked yet: a dash, not a row of 0% (she likely ate and just hasn't ticked) */}
+          <Text style={[s.ringNum, { color: got ? color : c.faint }]}>{got ? `${Math.round((of ? got / of : 0) * 100)}%` : '–'}</Text>
         </View>
       </View>
       <Text style={s.ringLabel} numberOfLines={1}>{label}</Text>
@@ -468,7 +530,7 @@ function Habits({ t, hi, choices, pantry, start, onSave, onCancel }: {
                   )}
                   <Text style={s.tileText} numberOfLines={2}>{hi ? x.hi : cap(x.en)}</Text>
                   <View style={[s.tileTick, on && s.tileTickOn]}>
-                    {on && <Icon name="check" size={12} color={c.card} />}
+                    {on && <Icon name="check" size={12} color={c.onRose} />}
                   </View>
                 </PressScale>
               );
@@ -489,7 +551,7 @@ function Habits({ t, hi, choices, pantry, start, onSave, onCancel }: {
                 )}
                 <Text style={s.tileText} numberOfLines={2}>{x.name}</Text>
                 <View style={[s.tileTick, s.tileTickOn]}>
-                  <Icon name="close" size={12} color={c.card} />
+                  <Icon name="close" size={12} color={c.onRose} />
                 </View>
               </PressScale>
             ))}
@@ -546,7 +608,7 @@ function Habits({ t, hi, choices, pantry, start, onSave, onCancel }: {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   section: { gap: 16 },
   card: { ...cardBox, padding: 16 },
   fill: { flex: 1 },
@@ -566,6 +628,17 @@ const s = StyleSheet.create({
 
   // Nutrient rings
   rings: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 8 },
+  memChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  memChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 999,
+    backgroundColor: c.sand, borderWidth: 1, borderColor: c.border,
+  },
+  memText: { fontFamily: f.medium, fontSize: 14, color: c.ink },
+  soFar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: 14,
+    backgroundColor: c.tealL, borderWidth: 1, borderColor: c.tealLine, paddingHorizontal: 16,
+  },
+  soFarText: { fontFamily: f.semi, fontSize: 15, color: c.tealInk, flexShrink: 1 },
   done: { gap: 8, backgroundColor: c.tealL, borderColor: c.tealLine }, // completed: soft eucalyptus, as on Baby
   doneHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   doneTitle: { fontFamily: f.semi, fontSize: 18, lineHeight: 24, color: c.ink },
@@ -593,7 +666,7 @@ const s = StyleSheet.create({
   mealName: { fontFamily: f.regular, fontSize: 14, lineHeight: 20, color: c.muted },
   nowCard: { backgroundColor: c.blush, borderRadius: 16, padding: 14, gap: 8, marginBottom: 14 },
   nowBadge: {
-    fontFamily: f.bold, fontSize: 12, color: c.card, backgroundColor: c.rose, borderRadius: 999,
+    fontFamily: f.bold, fontSize: 12, color: c.onRose, backgroundColor: c.rose, borderRadius: 999,
     paddingHorizontal: 10, paddingVertical: 3, overflow: 'hidden',
   },
   nowBody: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -624,7 +697,7 @@ const s = StyleSheet.create({
   },
   choiceOn: { backgroundColor: c.rose, borderColor: c.rose },
   choiceText: { fontFamily: f.semi, fontSize: 14, color: c.ink },
-  choiceTextOn: { color: c.card },
+  choiceTextOn: { color: c.onRose },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tileOuter: { width: '31%', flexGrow: 0 },
   tile: {
@@ -651,7 +724,7 @@ const s = StyleSheet.create({
     fontFamily: f.medium, fontSize: 15, color: c.ink, backgroundColor: c.sand, ...NO_RING,
   },
   addBtn: { minHeight: 44, borderRadius: 14, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: c.rose },
-  btnText: { fontFamily: f.bold, fontSize: 15, color: c.card },
+  btnText: { fontFamily: f.bold, fontSize: 15, color: c.onRose },
   off: { opacity: 0.5 },
   fail: { fontFamily: f.medium, fontSize: 14, color: c.redInk },
-});
+}));

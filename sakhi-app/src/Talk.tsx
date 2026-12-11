@@ -8,14 +8,14 @@ import {
 } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, { css, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { hello, say, turn, voiceUrl, type Reply } from './api';
 import { HospitalLink, TellRow } from './Help';
 import { Orb } from './Orb';
-import { c, f } from './theme';
-import { buzz, CSS_EASE_OUT, Glow, Icon, PressScale, TEL, useLang } from './ui';
+import { c, f, themed } from './theme';
+import { addToday, buzz, CSS_EASE_OUT, Glow, Icon, NO_RING, PressScale, TEL, useLang } from './ui';
 
 // Everything Sakhi says comes from the server: cards, danger help and mood questions are fixed text there.
 type Msg =
@@ -58,7 +58,9 @@ const T = {
     hint: { idle: 'Tap and speak', listening: "Speak; when you stop, I'll understand", thinking: 'One moment…', speaking: 'Tap to speak in between' },
     back: 'Close',
     big: 'Large text',
-    chat: 'See the written conversation',
+    chat: 'Type, or see the written conversation',
+    typePh: 'Type to Sakhi…',
+    send: 'Send',
     orb: 'Voice conversation',
     offline: "Can't reach Sakhi's server. Is the server running on the laptop?",
     moodAsk: 'Ask me how I am',
@@ -68,7 +70,9 @@ const T = {
     noMic: 'No microphone permission. Turn the mic on in Settings.',
     call: 'Call',
     listeningCaption: "I'm listening…",
-    short: { idle: 'Tap to speak', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…' },
+    type: 'Type',
+    typeLabel: 'Type to Sakhi: she answers out loud',
+    typeOff: 'Stop typing, talk instead',
     plan: "Today's food plan",
     replay: 'Replay answer',
     showChat: 'Show conversation',
@@ -86,7 +90,9 @@ const T = {
     hint: { idle: 'दबाओ और बोलो', listening: 'बोलो, रुक जाओगी तो मैं समझ जाऊँगी', thinking: 'एक पल…', speaking: 'बीच में बोलने के लिए दबाओ' },
     back: 'बंद करो',
     big: 'बड़े अक्षर',
-    chat: 'लिखी हुई बात देखो',
+    chat: 'लिखो, या लिखी हुई बात देखो',
+    typePh: 'सखी को लिखो…',
+    send: 'भेजो',
     orb: 'आवाज़ वाली बात',
     offline: 'सखी के सर्वर से जुड़ नहीं पा रहे। लैपटॉप पर सर्वर चल रहा है?',
     moodAsk: 'मेरा हाल पूछो',
@@ -96,7 +102,9 @@ const T = {
     noMic: 'माइक की इजाज़त नहीं मिली। सेटिंग्स में माइक चालू करो।',
     call: 'कॉल करो',
     listeningCaption: 'मैं सुन रही हूँ…',
-    short: { idle: 'दबाकर बोलो', listening: 'सुन रही हूँ…', thinking: 'सोच रही हूँ…', speaking: 'बोल रही हूँ…' },
+    type: 'लिखो',
+    typeLabel: 'सखी को लिखो: वो बोलकर जवाब देगी',
+    typeOff: 'लिखना बंद करो, बोलकर बात करो',
     plan: 'आज का खाने का प्लान',
     replay: 'जवाब फिर सुनो',
     showChat: 'पूरी बात देखो',
@@ -140,6 +148,21 @@ export default function Talk() {
   const [mode, setMode] = useState<Mode>('thinking');
   const [saved, setSaved] = useState<Set<number>>(new Set());
   const [big, setBig] = useState(false);
+  const [draft, setDraft] = useState(''); // what she is typing
+  // Typing in the voice view (11 Dec, Divya: some days she doesn't feel like talking): one tap on Type opens a box
+  // under the orb; Sakhi still answers out loud, the orb and the caption as always.
+  const [typing, setTyping] = useState(false);
+  const [focused, setFocused] = useState(false);
+  // She typed (or opened the box): after Sakhi's answer the mic stays off until she taps it.
+  const noListen = useRef(false);
+  const send = () => {
+    const q = draft.trim().replace(/\s+/g, ' ');
+    if (!q || modeRef.current === 'thinking') return;
+    setDraft('');
+    noListen.current = true;
+    if (view === 'orb') Keyboard.dismiss(); // the answer, the orb and the caption get the room back
+    ask(q);
+  };
   const scroll = useRef<ScrollViewInstance>(null);
   const nextId = useRef(1);
 
@@ -179,6 +202,9 @@ export default function Talk() {
     if (r.error) return note(r.error);
     if (r.kind === 'silence' || !r.say) return note(t.silence);
     if (r.heard && echo) add({ who: 'maa', text: r.heard });
+    // "Just fed him": counted where she would have tapped (Ghar's and Baby's counters), the same as a tap
+    if (r.log?.feeds) addToday('feeds');
+    if (r.log?.nappies) addToday('nappies');
     lastKind.current = r.kind;
     setSpoken(0);
     add({ who: 'sakhi', text: r.say, kind: r.kind, source: r.source, call: r.call, progress: r.progress,
@@ -224,6 +250,7 @@ export default function Talk() {
   };
 
   const startListening = async () => {
+    noListen.current = false; // she is talking again: hands-free from here
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) return note(t.noMic);
@@ -297,7 +324,7 @@ export default function Talk() {
         if (lastKind.current === 'bye') leave.current();
         // Hands-free: she just talks again. In the conversation the danger card (calls, her person, the hospital)
         // stays in the thread above the orb; in the big-orb view listening would cover it, so there Sakhi waits.
-        else if (lastKind.current !== 'danger' || viewRef.current === 'chat') listenNext.current();
+        else if (!noListen.current && (lastKind.current !== 'danger' || viewRef.current === 'chat')) listenNext.current();
       }
     });
     return () => sub.remove();
@@ -314,6 +341,7 @@ export default function Talk() {
 
   // The one button (and the orb): start, end her turn, or cut Sakhi off and listen.
   const mic = () => {
+    setTyping(false); // the mic means she wants to talk: the box closes
     if (mode === 'idle') startListening();
     else if (mode === 'listening') finishTurn();
     else if (mode === 'speaking') {
@@ -323,8 +351,14 @@ export default function Talk() {
     }
   };
 
+  // A tapped or typed question is answered aloud (11 Dec, Divya; this reverses 9 Dec's quiet typed answers), unless
+  // she muted Sakhi (the speaker button, beside the box too). After a typed one Sakhi doesn't start listening.
   const ask = async (q: string) => {
-    if (mode === 'listening') await giveUp();
+    if (modeRef.current === 'listening') await giveUp();
+    if (modeRef.current === 'speaking') {
+      player.pause();
+      level.set(0);
+    }
     setChips((all) => all.filter((x) => x !== q));
     add({ who: 'maa', text: q });
     setModeBoth('thinking');
@@ -348,6 +382,12 @@ export default function Talk() {
   const toggleMute = () => {
     silence(player, !muted);
     setMuted(!muted);
+  };
+  const toggleTyping = () => {
+    if (typing) return setTyping(false);
+    if (modeRef.current === 'listening') giveUp();
+    noListen.current = true;
+    setTyping(true);
   };
 
   const close = () => {
@@ -392,7 +432,11 @@ export default function Talk() {
     else if (a.id === 'chat') setView('chat');
     else ask(a.label);
   };
-  const showActions = !!lastSakhi && lastSakhi.kind !== 'danger' && (mode === 'idle' || mode === 'listening') && !inMood;
+  const showActions = !!lastSakhi && lastSakhi.kind !== 'danger' && (mode === 'idle' || mode === 'listening') && !inMood &&
+    !(typing && focused);
+  // The orb steps back for a danger answer's buttons, or for a phone's keyboard while she types (once she sends, the
+  // keyboard goes and the orb is big again for the answer). The web has no keyboard that takes the room.
+  const small = dangerShown || (typing && focused && Platform.OS !== 'web');
 
   return (
     <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
@@ -424,15 +468,15 @@ export default function Talk() {
       </View>
 
       {view === 'orb' ? (
-        // ---- Voice view: the orb, a caption, and one button ----
-        <View style={s.voice}>
+        // ---- Voice view: the orb, a caption, and one button (or a box to type in) ----
+        <KeyboardAvoidingView style={s.voice} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           {/* A danger reply is read whole: the orb steps back (60%) to give its words and buttons the room */}
-          <View style={[s.orbArea, dangerShown && s.orbAreaDanger]}>
+          <View style={[s.orbArea, small && s.orbAreaDanger]}>
             {/* A soft rose wash behind the orb */}
             <View style={s.wash} pointerEvents="none">
               <Glow color={c.heroC} opacity={0.3} />
             </View>
-            <Animated.View style={[mo.orbFit, dangerShown && mo.orbFitDanger]}>
+            <Animated.View style={[mo.orbFit, small && mo.orbFitDanger]}>
               <Orb level={level} mode={mode} reduced={reduced} onPress={mic} label={t.hint[mode]} />
             </Animated.View>
           </View>
@@ -496,11 +540,28 @@ export default function Talk() {
             </ScrollView>
           )}
 
-          {/* The controls: who has the turn (with her voice's level) · the one button · sound and the conversation */}
+          {/* Type instead of talking: the answer still comes in Sakhi's voice */}
+          {typing && (
+            <Animated.View style={[s.typeRowVoice, !reduced && mo.arrive]}>
+              <TextInput autoFocus value={draft} onChangeText={setDraft} placeholder={t.typePh} placeholderTextColor={c.faint}
+                onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={send} returnKeyType="send"
+                multiline maxLength={300} submitBehavior="submit" accessibilityLabel={t.typePh}
+                selectionColor={c.pink3} cursorColor={c.rose} style={s.typeBox} />
+              <PressScale onPress={send} disabled={!draft.trim() || mode === 'thinking'} label={t.send}
+                style={[s.sendBtn, (!draft.trim() || mode === 'thinking') && { opacity: 0.5 }]}>
+                <Icon name="send" size={20} color={c.onRose} />
+              </PressScale>
+            </Animated.View>
+          )}
+
+          {/* The controls: Type · the one button · sound and the conversation (who has the turn is in the header) */}
           <View style={s.controls}>
             <View style={s.controlSide}>
-              <Wave level={level} still={reduced || mode !== 'listening'} mini />
-              <Text style={s.controlText} numberOfLines={1}>{t.short[mode]}</Text>
+              <PressScale onPress={toggleTyping} role="checkbox" checked={typing} label={typing ? t.typeOff : t.typeLabel}
+                style={[s.typePill, typing && s.typePillOn]}>
+                <Icon name="keyboard" size={18} color={typing ? c.roseD : c.muted} />
+                <Text style={[s.typePillText, typing && { color: c.roseD }]} numberOfLines={1}>{t.type}</Text>
+              </PressScale>
             </View>
             <PressScale onPress={mic} disabled={mode === 'thinking'} label={t.hint[mode]}
               style={[s.mic, mode === 'thinking' && { opacity: 0.6 }]}>
@@ -517,10 +578,10 @@ export default function Talk() {
             </View>
           </View>
           {laterBtn}
-        </View>
+        </KeyboardAvoidingView>
       ) : (
-        // ---- Chat view: the written conversation, sources, saving, question chips ----
-        <>
+        // ---- Chat view: the written conversation, sources, saving, question chips, and a box to type in ----
+        <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
             ref={scroll}
             style={s.fill}
@@ -625,12 +686,28 @@ export default function Talk() {
           </ScrollView>
 
           <View style={s.dock}>
-            {/* The same orb, small: it moves with her voice and Sakhi's, and listens by itself after each answer */}
-            <Orb level={level} mode={mode} reduced={reduced} onPress={mic} label={t.hint[mode]} size={92} />
+            {/* Type, or talk: the same orb, small, beside the box; once she has typed, it becomes Send */}
+            <View style={s.typeRow}>
+              <PressScale onPress={toggleMute} role="checkbox" checked={muted} label={muted ? t.unmute : t.mute}
+                style={[s.round, s.bigBtn, muted && { backgroundColor: c.blush, borderColor: c.pink3 }]}>
+                <Icon name={muted ? 'volumeOff' : 'volume'} size={18} color={muted ? c.roseD : c.muted} />
+              </PressScale>
+              <TextInput value={draft} onChangeText={setDraft} placeholder={t.typePh} placeholderTextColor={c.faint}
+                onFocus={() => modeRef.current === 'listening' && giveUp()} onSubmitEditing={send} returnKeyType="send"
+                multiline maxLength={300} submitBehavior="submit" accessibilityLabel={t.typePh}
+                selectionColor={c.pink3} cursorColor={c.rose} style={s.typeBox} />
+              {draft.trim() ? (
+                <PressScale onPress={send} disabled={mode === 'thinking'} label={t.send} style={[s.sendBtn, mode === 'thinking' && { opacity: 0.5 }]}>
+                  <Icon name="send" size={20} color={c.onRose} />
+                </PressScale>
+              ) : (
+                <Orb level={level} mode={mode} reduced={reduced} onPress={mic} label={t.hint[mode]} size={56} />
+              )}
+            </View>
             <Text style={s.hint}>{t.hint[mode]}</Text>
             {laterBtn}
           </View>
-        </>
+        </KeyboardAvoidingView>
       )}
     </SafeAreaView>
   );
@@ -647,7 +724,7 @@ function Dots({ reduced }: { reduced: boolean }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
 
@@ -658,7 +735,7 @@ const s = StyleSheet.create({
   status: { flexShrink: 1, fontFamily: f.semi, fontSize: 16, lineHeight: 22, color: c.ink },
   bigBtn: { borderWidth: 1, borderColor: c.border, backgroundColor: c.card },
   sos: { height: 32, borderRadius: 16, paddingHorizontal: 12, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' },
-  sosText: { fontFamily: f.bold, fontSize: 12, color: c.card, letterSpacing: 0.4 },
+  sosText: { fontFamily: f.bold, fontSize: 12, color: c.onRose, letterSpacing: 0.4 },
   bigA: { fontFamily: f.bold, fontSize: 14, color: c.muted },
   bigAPlus: { fontSize: 20 },
 
@@ -677,9 +754,6 @@ const s = StyleSheet.create({
   controls: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', paddingTop: 8, paddingBottom: 10 },
   controlSide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   controlRight: { justifyContent: 'flex-end' },
-  controlText: { flexShrink: 1, fontFamily: f.semi, fontSize: 14, color: c.muted },
-  waveMini: { gap: 3, height: 22 },
-  waveBarMini: { width: 3, height: 20, borderRadius: 1.5, backgroundColor: c.rose },
   orbAreaDanger: { flexGrow: 0, flexShrink: 0, minHeight: 168, height: 168 },
   caption: { minHeight: 132, width: '100%', alignItems: 'center', justifyContent: 'flex-start', gap: 6 },
   captionInner: { alignItems: 'center', gap: 12, width: '100%' },
@@ -754,11 +828,25 @@ const s = StyleSheet.create({
     shadowColor: c.rose, shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: -6 }, elevation: 8,
   },
   hint: { fontFamily: f.semi, fontSize: 15, color: c.muted, textAlign: 'center' },
+  typeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', paddingHorizontal: 16 },
+  typeRowVoice: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', paddingTop: 8 },
+  typePill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20,
+    borderWidth: 1, borderColor: c.border, backgroundColor: c.card,
+  },
+  typePillOn: { backgroundColor: c.blush, borderColor: c.pink3 },
+  typePillText: { fontFamily: f.semi, fontSize: 14, color: c.muted },
+  typeBox: {
+    flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24, borderWidth: 1, borderColor: c.border, backgroundColor: c.bg,
+    paddingHorizontal: 16, paddingTop: 13, paddingBottom: 13, fontFamily: f.regular, fontSize: 16, lineHeight: 21, color: c.ink,
+    ...NO_RING,
+  },
+  sendBtn: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.rose, alignItems: 'center', justifyContent: 'center' },
   laterBtn: { minHeight: 48, paddingHorizontal: 20, justifyContent: 'center', alignSelf: 'center' },
   laterText: { fontFamily: f.semi, fontSize: 16, color: c.roseD, textDecorationLine: 'underline' },
-});
+}));
 
-const mo = css.create({
+const mo = themed(() => css.create({
   // The orb steps back for a danger reply: 280 -> 168 px of room, 200 ms.
   orbFit: {
     transform: [{ scale: 1 }], marginVertical: 0,
@@ -783,7 +871,7 @@ const mo = css.create({
     animationDirection: 'alternate',
     animationTimingFunction: 'ease-in-out',
   },
-});
+}));
 
 // Sakhi's line, lit word by word as she says it: the whole line is laid out from the start (nothing jumps), the
 // words still to come are a lighter, still readable tone. A word lights just before it is heard (1.08x), never after.
@@ -800,14 +888,14 @@ function Spoken({ text, said, style, whole }: { text: string; said: number; styl
 
 // While she talks: five bars that move with her voice (the same level that drives the orb), on the UI thread.
 const WAVE = [0.55, 0.85, 1, 0.8, 0.6];
-function Wave({ level, still, small, mini }: { level: SharedValue<number>; still: boolean; small?: boolean; mini?: boolean }) {
+function Wave({ level, still, small }: { level: SharedValue<number>; still: boolean; small?: boolean }) {
   return (
-    <View style={[s.wave, small && s.waveSmall, mini && s.waveMini]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {WAVE.map((k, i) => <Bar key={i} k={k} level={level} still={still} small={small} mini={mini} />)}
+    <View style={[s.wave, small && s.waveSmall]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {WAVE.map((k, i) => <Bar key={i} k={k} level={level} still={still} small={small} />)}
     </View>
   );
 }
-function Bar({ k, level, still, small, mini }: { k: number; level: SharedValue<number>; still: boolean; small?: boolean; mini?: boolean }) {
+function Bar({ k, level, still, small }: { k: number; level: SharedValue<number>; still: boolean; small?: boolean }) {
   const look = useAnimatedStyle(() => ({ transform: [{ scaleY: still ? 0.35 : 0.2 + Math.min(1, level.get() * k * 1.4) * 0.8 }] }));
-  return <Animated.View style={[s.waveBar, small && s.waveBarSmall, mini && s.waveBarMini, look]} />;
+  return <Animated.View style={[s.waveBar, small && s.waveBarSmall, look]} />;
 }

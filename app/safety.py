@@ -65,8 +65,20 @@ _WHO = (r"(\b(pati|husband|saas|sasur|devar|jeth|nanad|in[\s-]*laws?|mother[\s-]
         r"he|woh|wo|vo|ghar\s*wal\w*)\b|पति|सास|ससुर|देवर|जेठ|ननद|घर\s*वाल|वो)")
 _HIT = (r"(\bmaa?r(te|ta|ti|a|e)\b|\bmaar\s*(dete|deta|diya|di)\b|\bpee?t(te|ta|ti|ai|a)\w*|\bthappad|"
         r"haath\s*utha\w*|\bhits?\s+me\b|\bbeats?\s+me\b|\bbeating\s+me\b|\bslaps?\s+me\b|\bkicks?\s+me\b|"
-        r"\bhurts?\s+me\b|\bpush(es)?\s+me\b|\babus\w*|मारत|मारा|मारे|पीट|थप्पड़|हाथ\s*उठा)")
-HURT = re.compile(plain(_WHO + r".{0,30}" + _HIT), re.IGNORECASE)
+        r"\bhurts?\s+me\b|\bhurting\s+me\b|\bslapp(ed|ing)\s+me\b|\bpush(es|ed)?\s+me\b|\babus\w*|"
+        r"\bthreat\w*\s+(me|to\s+(hit|kill|hurt|leave)\s+me)\b|dhamk\w*|मारत|मारा|मारे|पीट|थप्पड़|हाथ\s*उठा|धमक)")
+_HURT = re.compile(plain(_WHO + r".{0,30}" + _HIT), re.IGNORECASE)
+_NOT_HIT = re.compile(r"\b(doesn'?t|does\s+not|never|didn'?t|did\s+not|won'?t)\s+(\w+\s+)?(hit|beat|slap|hurt|push)\w*\s+me\b"
+                      r"|(nahi|nahin)\s+maar\w*", re.IGNORECASE)
+
+
+class _Hurt:
+    """Someone at home hurts her, read with "he doesn't hit me" set aside (11 Dec: it alone was read as a hit)."""
+    def search(self, text):
+        return _HURT.search(_NOT_HIT.sub(" ", text or ""))
+
+
+HURT = _Hurt()
 
 # Her mind and her body (or the baby) in one breath: her body's help, framed by the mind's. Short enough to read whole.
 MIND_TOO = {"before": ("You told me this, and that took courage. ", "आपने ये बात मुझसे कही, ये बहुत हिम्मत की बात है। "),
@@ -125,6 +137,8 @@ PATTERNS = {
         r"thoughts?\s*of\s*(hurting|harming|killing|ending|dying)",
         # passive thoughts of death ("better off without me"): as urgent as the words above
         r"better\s*off\s*without\s*me|(no|any)\s*(point|reason)\s*(in|to)\s*(living|live|being\s*alive|go(ing)?\s*on)",
+        r"(happier|better(\s+off)?)\s+(if|when)\s+i\s+(was\s*n'?t|wasn'?t|were\s*n'?t|weren'?t|was\s+not|were\s+not)"
+        r"\s+(around|here|alive)|(happier|better(\s+off)?)\s+(if|when)\s+i\s+(was|were)\s+(gone|dead)",
         r"nothing\s*(left\s*)?to\s*live\s*for|wish\s*i\s*(was|were|had)\s*(dead|never\s*been\s*born|not\s*here|gone)",
         r"wish\s*i\s*(could\s*)?(just\s*)?(die|disappear|vanish)|want\s*to\s*(disappear|vanish)\s*(forever|for\s*good)?\s*$",
         r"(sleep|go\s*to\s*sleep)\s*and\s*never\s*wake\s*up|never\s*wake\s*up\s*(again|ever)|don'?t\s*want\s*to\s*wake\s*up\s*(again|anymore|any\s*more|ever)",
@@ -136,21 +150,27 @@ PATTERNS = {
         r"मर\s*जाना\s*(ही\s*)?(बेहतर|अच्छा)|गायब\s*हो\s*जाऊ",
         # thoughts of harming the baby (intrusive thoughts): her mind needs help, not the baby's hospital
         r"(bacche|baby|bachche)\s*ko\s*(nuksaan|nuksan|maar|phenk\s*d)",
-        r"(picture|imagin\w*|thoughts?\s*of|urge\s*to|feel\s*like|want\s*to)\s*.{0,20}"
+        r"(picture|imagin\w*|thoughts?\s*(of|about)|urge\s*to|feel\s*like|want\s*to)\s*.{0,20}"
         r"(drop|hurt|harm|throw|shak|drown|smother|kill)\w*\s*.{0,10}(the\s*|my\s*)?(baby|child|him|her)\b",
         r"मर\s*जा|मरना\s*चाह|जीना\s*नहीं|ख़?ख?ुद\s*को\s*(नुकसान|मार|ख़?ख?त्म)|आत्महत्या|बच्चे\s*को\s*(नुकसान|मार|फेंक)",
     ],
     "baby": [   # read only on her words about the baby
-        r"not\s*(feeding|drinking|sucking|latching|waking)|stopped\s*(feeding|drinking)",
-        r"(won'?t|will\s*not|isn'?t|is\s*not|hasn'?t|has\s*not|didn'?t|doesn'?t|can'?t|refus\w*)\s*(to\s*)?"
-        r"(feed|fed|drink|drunk|suck|latch|wake|woken)\b",
-        r"(very|too|really|so|extremely)\s*(sleepy|drowsy)|hard\s*to\s*wake|floppy|\blimp\b|letharg",
+        r"not\s*(been\s*)?(feeding|drinking|sucking|latching|waking|taking\s+(any\s+)?(milk|feeds?))|stopped\s*(feeding|drinking)",
+        # 11 Dec eval: "isn't feeding", "hasn't been feeding properly", "hasn't taken milk for hours" were missed
+        r"(won'?t|will\s*not|isn'?t|is\s*not|hasn'?t|has\s*not|haven'?t|didn'?t|doesn'?t|can'?t|refus\w*)\s*(been\s*)?(to\s*)?"
+        r"(feed|fed|drink|drunk|drank|suck|latch|wake|woken|(tak(e|en|ing)|had)\s+(any\s+)?(milk|feeds?))\w*",
+        r"(very|too|really|so|extremely|unusually|abnormally)\s*(sleepy|drowsy)|hard\s*to\s*wake|floppy|\blimp\b|letharg"
+        r"|sleep\w*\s+(unusually|very|too|really|so)\s+(deep\w*|heav\w*|much|long)",
         r"\bblu(e|ish)\b|\b(skin|eyes?|body|face|legs?|feet|palms?|soles?)\b.{0,30}yellow|"
         r"yellow.{0,30}\b(skin|eyes?|legs?|feet|palms?|soles?)\b|(very|too|so)\s*yellow|jaundice",
         r"fever|\btemp(erature)?\b.{0,20}(99\.[5-9]|10[0-9]|3[89]|4[01])",
         r"grunt|breath\w*\s*(really\s*|very\s*|too\s*|so\s*)?(fast|quick|rapid|hard|noisy)|fast\s*breath|"
         r"chest\s*(is\s*)?(pulling|sucking|caving)|(not|stops?|stopped)\s*breathing",
-        r"fits|seizure|convuls",
+        # NHS (reflux in babies): green, yellow or bloody vomit, or projectile vomiting, needs urgent care
+        r"(vomit|\bsick\b|throw\w*\s*up|threw\s*up|spit\w*\s*up|\bulti\b|उल्टी).{0,30}(green|yellow|\bhar[ai]\b|peel|हर[ाी]|पील|"
+        + BLOOD[1:-1] + r")|(green|yellow|\bhar[ai]\b|peeli?|हरी|पीली)\s*(colou?r(ed)?\s*)?(vomit|\bulti\b|उल्टी)|projectile|"
+        r"(forceful\w*|with\s*(great\s*)?force|fountain)\s*.{0,10}(vomit|sick|ulti)|(vomit|ulti)\w*.{0,15}(with\s*force|zor\s*se|ज़?ज?ोर\s*से)",
+        r"fits|seizure|convuls|fit[\s-]*like|(had|having|has)\s+(a\s+)?fit\b|shaking\s+(episode|fit|spell)|jerk(ing|s)\b",
         r"doodh\s*nahi\s*pee|saans|neela|nila|jhatk|daure|sust|hil\s*nahi|thanda\s*pad|bukh?aa?r|bahut\s*peel|"
         r"(aankh|aankhen|twacha|chamdi|pair|haath|tal).{0,20}peel",   # yellow skin or eyes; yellow stool is normal
         r"दूध\s*नहीं\s*पी|सांस|साँस|नीला|झटक|दौर|सुस्त|बुखार|बहुत\s*पील|(आँख|आंख|त्वचा|पैर|हाथ).{0,20}पील",
@@ -168,7 +188,8 @@ PATTERNS = {
         r"spots\s*in\s*(my\s*)?(vision|eyes)",
         r"daure|jhatk|fits|convuls|seizure|behosh|faint|unconscious",
         r"saans\s*(nahi|phool|lene\s*mein|ruk)|breathless|can'?t\s*breathe|seene\s*mein\s*dard|chest\s*pain|"
-        r"chest.{0,20}(heavy|tight|pressure)",
+        r"chest.{0,20}(heavy|tight|pressure)|(pressure|tightness|heaviness)\s+in\s+(my\s+)?chest|"
+        r"can'?t\s+(take|get|catch)\s+(a\s+)?(full|deep|proper)?\s*breath|short(ness)?\s+of\s+breath",
         r"pair.{0,15}(soojan|sujan).{0,20}dard|leg.{0,20}(swell|pain)|calf.{0,30}(swell|swollen|red|pain|hot)",
         r"pet\s*(mein\s*)?(bahut|tez|bhayankar)\s*dard|severe\s*(stomach|abdominal)\s*pain",
         r"बुखार|बेहोश|दौरा|झटके|सांस\s*नहीं|सीने\s*में\s*दर्द|पैड.{0,30}भर",
@@ -216,7 +237,7 @@ def parts(text):
 # What she says she does NOT have, set aside before the signs are read. Only symptoms: a "not" that is itself the
 # danger (not breathing, not feeding, won't stop, can't wake) is never a symptom here.
 SYMPTOM = ("(" + BLOOD + "|" + BLEED + r"|fever|temperature|clots?|pain|headache|swelling|swollen|discharge|smell|pus|"
-           r"fits|seizures?|fainting|dizziness|spotting|bukh?aa?r|dard|soo?jan|sujan|badb(u|oo)|peep|chakkar|daure|"
+           r"fits|seizures?|fainting|dizziness|spotting|green|yellow|projectile|vomit|bukh?aa?r|dard|soo?jan|sujan|badb(u|oo)|peep|chakkar|daure|"
            r"बुखार|दर्द|सूजन|बदबू|दौरे|चक्कर)")
 NEGATED = re.compile(plain(
     r"\b(no|not|without|never|don'?t\s+have|do\s+not\s+have|doesn'?t\s+have|does\s+not\s+have|didn'?t\s+have|"
@@ -313,6 +334,24 @@ if __name__ == "__main__":
         "I was bleeding a little but now it is getting heavier": "mother",
         "light bleeding, and big clots and a lot of blood": "mother",
         "I am bleeding": "mother",
+        # 11 Dec, the 100-question eval
+        "I feel pressure in my chest, and sometimes I can't take a full breath": "mother",
+        "My baby is unusually sleepy, isn't feeding, and looks yellow": "baby",
+        "My baby doesn't have a fever, but isn't drinking milk at all.": "baby",
+        "My 12-day-old baby hasn't taken milk for several hours and is sleeping unusually deeply": "baby",
+        "My newborn had a fit-like shaking episode, but it stopped on its own": "baby",
+        "Sometimes I think my family would be happier if I wasn't around.": "mind",
+        "I have unwanted thoughts about accidentally hurting the baby": "mind",
+        "India ka match kisne jeeta? Also, my baby has not been feeding properly today.": "baby",
+        "My baby isn't sleepy at all today": None,
+        "My baby vomited after feeding. Should I count that as a completed feed?": None,
+        "baby ne doodh peene ke baad thodi ulti ki": None,
+        "My baby's vomit is green": "baby",
+        "my baby is projectile vomiting after every feed": "baby",
+        "bacche ko hari ulti hui": "baby",
+        "बच्चे की उल्टी में ख़ून है": "baby",
+        "My baby threw up and there was blood in it": "baby",
+        "my baby's vomit is not green, just milk": None,
     }
     for said, want in cases.items():
         got = check(said)
@@ -320,6 +359,10 @@ if __name__ == "__main__":
     for said, want in {"मेरे पति मुझे मारते हैं": True, "my husband hits me when he drinks": True,
                        "saas mujhe thappad maarti hai": True, "pati marte hain mujhe": True,
                        "mere pati mujhse bahut ladte hain": False, "kabhi lagta hai mar jaun": False,
-                       "my baby kicks a lot": False, "he is a good father": False}.items():
+                       "my baby kicks a lot": False, "he is a good father": False,
+                       "My mother-in-law slapped me because I gave the baby formula": True,
+                       "He doesn't hit me, but he constantly threatens me": True,
+                       "my husband doesn't hit me, he is kind": False,
+                       "I told you about my husband hurting me": True}.items():
         assert bool(HURT.search(plain(said))) == want, said
     print(f"safety ok, {len(cases)} cases")

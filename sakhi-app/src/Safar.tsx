@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { timeline, type Face, type Timeline } from './api';
-import { c, cardBox, f } from './theme';
+import { c, cardBox, f, themed } from './theme';
 import { CSS_EASE_OUT, FaceIcon, Icon, later, monthOfLife, PressScale, useLang, type IconName, type Lang, useTabSpace, useTabScroll, Hero } from './ui';
 
 // The server sends these too; this copy draws the calendar while it loads or when it can't be reached.
@@ -19,6 +19,7 @@ const T = {
     ahead: 'Coming up',
     vaccineNext: (w: string) => `Vaccines (${w})`,
     vaccineAsk: (w: string) => `Vaccines (${w}): were they given? Tell me in Baby`,
+    vaccineMissed: (names: string) => `Missed vaccines: ${names}. Tell them at the next visit`,
     moodNext: 'Check-in',
     today: 'Today',
     gone: 'Gone by',
@@ -42,6 +43,7 @@ const T = {
     ahead: 'आगे',
     vaccineNext: (w: string) => `टीके (${w})`,
     vaccineAsk: (w: string) => `टीके (${w}): लग गए? बच्चा टैब में बताओ`,
+    vaccineMissed: (names: string) => `छूटे टीके: ${names}। अगली विज़िट पर बताना`,
     moodNext: 'हाल-चेक',
     today: 'आज',
     gone: 'बीत गए',
@@ -86,6 +88,7 @@ export default function Safar() {
   const vaccines = data?.vaccines ?? [];
   const unmarked = day === null ? undefined : vaccines.find((v) => v.status === null && v.day <= day); // ask on Baby
   const nextVaccine = day === null ? undefined : vaccines.find((v) => v.status === null && v.day > day);
+  const missed = vaccines.flatMap((v) => v.missed ?? []); // the ones she named as missed and not given since
   const w = (v: { when: string; when_hi: string }) => (hi ? v.when_hi : v.when);
 
   return (
@@ -111,7 +114,7 @@ export default function Safar() {
             <Text style={s.emptyTitle}>{t.noDay}</Text>
             <Text style={s.sub}>{t.noDaySub}</Text>
             <PressScale onPress={() => router.navigate('/talk')} style={s.askBtn}>
-              <Icon name="mic" size={20} color={c.card} />
+              <Icon name="mic" size={20} color={c.onRose} />
               <Text style={s.askText}>{t.tell}</Text>
             </PressScale>
           </Animated.View>
@@ -129,12 +132,15 @@ export default function Safar() {
         )}
 
         {/* Aage: what comes next */}
-        {day !== null && (unmarked || nextVaccine || data?.mood_due_in != null) && (
+        {day !== null && (unmarked || missed.length > 0 || nextVaccine || data?.mood_due_in != null) && (
           <Animated.View style={[s.card, s.gap4, rise(3)]}>
             <Text style={[s.h2, s.headGap]}>{t.ahead}</Text>
             {/* A visit whose date came and is not marked, and the next real date: both, so neither hides the other */}
             {unmarked && (
               <Ahead icon="shield" text={t.vaccineAsk(w(unmarked))} onPress={() => router.navigate('/baby')} />
+            )}
+            {missed.length > 0 && (
+              <Ahead icon="shield" text={t.vaccineMissed(missed.join(', '))} onPress={() => router.navigate('/baby')} />
             )}
             {nextVaccine && (
               <Ahead icon="shield" text={t.vaccineNext(w(nextVaccine))} when={later(nextVaccine.day - day, lang)} />
@@ -264,7 +270,7 @@ function Legend({ swatch, text }: { swatch: object; text: string }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   feltRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   feltScale: { justifyContent: 'space-between', paddingTop: 10, paddingBottom: 8 },
   safe: { flex: 1, backgroundColor: c.bg },
@@ -289,7 +295,7 @@ const s = StyleSheet.create({
   ahead: { backgroundColor: c.bg },
   cellText: { fontFamily: f.medium, fontSize: 14, color: c.muted, fontVariant: ['tabular-nums'] },
   goneText: { color: c.roseD },
-  todayText: { color: c.card, fontFamily: f.bold },
+  todayText: { color: c.onRose, fontFamily: f.bold },
   dot: { position: 'absolute', bottom: 3, width: 5, height: 5, borderRadius: 3, backgroundColor: c.sage },
   dotOnToday: { backgroundColor: c.card },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
@@ -313,17 +319,17 @@ const s = StyleSheet.create({
     minHeight: 48, borderRadius: 14, paddingHorizontal: 18, marginTop: 4, backgroundColor: c.rose,
     flexDirection: 'row', gap: 8, alignItems: 'center',
   },
-  askText: { fontFamily: f.bold, fontSize: 16, color: c.card },
+  askText: { fontFamily: f.bold, fontSize: 16, color: c.onRose },
   fail: { fontFamily: f.medium, fontSize: 15, color: c.redInk },
   retryBtn: { minHeight: 48, borderRadius: 14, paddingHorizontal: 18, backgroundColor: c.blush, justifyContent: 'center' },
   retryText: { fontFamily: f.bold, fontSize: 16, color: c.roseD },
 
   after: { backgroundColor: c.tealL, borderRadius: 16, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' },
   afterText: { flex: 1, fontFamily: f.regular, fontSize: 14, lineHeight: 21, color: c.tealInk },
-});
+}));
 
 // Styles that carry Reanimated CSS animations (RN's own StyleSheet types don't know them).
-const mo = css.create({
+const mo = themed(() => css.create({
   // First open: each block rises 12 px and fades in, 40 ms apart. The tab stays mounted, so this plays once.
   rise: {
     animationName: { from: { opacity: 0, transform: [{ translateY: 12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
@@ -331,4 +337,4 @@ const mo = css.create({
     animationTimingFunction: CSS_EASE_OUT,
     animationFillMode: 'backwards',
   },
-});
+}));

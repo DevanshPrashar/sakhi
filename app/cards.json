@@ -18,10 +18,20 @@
   {
     "id": "less_milk",
     "myth": "Doodh kam hai ya patla hai, bottle ka doodh shuru karo",
-    "say": "If your milk feels low, feed your baby often, eight to twelve times a day and night: the more you feed, the more milk you make. Starting a bottle makes your own milk even less.",
-    "say_hi": "दूध कम लगे तो बच्चे को बार बार, दिन रात में आठ से बारह बार पिलाओ, जितना पिलाओगी उतना दूध बनेगा। बोतल शुरू करने से अपना दूध और कम हो जाता है।",
-    "source": "WHO: Breastfeeding",
-    "url": "https://www.who.int/health-topics/breastfeeding"
+    "say": "Many mothers worry about their milk, and it can take a while to feel sure. Feed your baby as often as they want and keep them close, skin to skin, and ask a doctor, nurse or breastfeeding specialist to watch a feed: ask early. Wet nappies, swallowing and a calm baby after feeds show the milk is enough.",
+    "say_hi": "बहुत सी माँओं को अपने दूध की चिंता होती है, और भरोसा आने में थोड़ा समय लगता है। बच्चा जितनी बार और जितनी देर चाहे, पिलाइए, और उसे अपनी छाती से लगाकर रखिए। किसी डॉक्टर, नर्स या दूध पिलाने की जानकार से एक बार पिलाते हुए देखने को कहिए, जल्दी पूछिए। गीली नैपी, निगलने की आवाज़ और पिलाने के बाद शांत बच्चा बताते हैं कि दूध काफ़ी है।",
+    "source": "NHS: Is my baby getting enough milk?",
+    "url": "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding-problems/enough-milk/",
+    "quote": "Feed your baby as often as they want and for as long as they want. ... If you have concerns about how much milk your baby is getting, it's important to ask for help early."
+  },
+  {
+    "id": "combine_feeding",
+    "myth": "Kya formula / upar ka doodh bhi de sakti hoon, apne doodh ke saath? Can I give formula along with my milk?",
+    "say": "It is usually possible to give both, your milk and formula. Formula can lower how much milk you make, so change slowly, and expressing your milk regularly helps keep it going. If you later want to breastfeed more and give fewer bottles, a doctor, nurse or breastfeeding specialist can help you, and help you decide how much formula to give.",
+    "say_hi": "आमतौर पर दोनों दे सकते हैं, अपना दूध और फ़ॉर्मूला। फ़ॉर्मूला से आपका अपना दूध कम बन सकता है, इसलिए बदलाव धीरे धीरे कीजिए, और अपना दूध नियम से निकालते रहने से वो बना रहता है। बाद में ज़्यादा दूध पिलाना और बोतल कम करना चाहें, तो डॉक्टर, नर्स या दूध पिलाने की जानकार आपकी मदद करेंगी, और फ़ॉर्मूला कितना देना है, ये तय करने में भी।",
+    "source": "NHS: How to combine breast and bottle feeding",
+    "url": "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/bottle-feeding/combine-breast-and-bottle/",
+    "quote": "it's usually possible to offer your baby bottles of expressed milk or formula alongside breastfeeding. ... Introducing formula feeds can affect the amount of breast milk you produce. ... it's best to do it gradually ... If you want to start breastfeeding more and give your baby fewer bottles, it's a good idea to ask your midwife, health visitor or breastfeeding supporter for support."
   },
   {
     "id": "papaya",
@@ -46,6 +56,15 @@
     "say_hi": "हरी पत्ते वाली सब्ज़ी, दाल और चना ख़ून बढ़ाते हैं, और इनसे बच्चे को गैस होना ज़रूरी नहीं। अगर किसी एक चीज़ के बाद बच्चा बार बार परेशान हो, तब सिर्फ़ वो चीज़ कम करके देखो।",
     "source": "ICMR-NIN: Dietary Guidelines for Indians",
     "url": "https://www.nin.res.in"
+  },
+  {
+    "id": "spit_up",
+    "myth": "Doodh peene ke baad bachcha ulti kar deta hai ya doodh nikal deta hai, kuch gadbad hai? My baby vomited or brought up milk after a feed",
+    "say": "Bringing up some milk during or soon after a feed is very common, and it usually gets better on its own. Hold your baby upright during the feed and for as long as you can after it, and burp your baby during feeds. If the vomit is green, yellow or has blood in it, comes out with force, or your baby refuses to feed, see a doctor urgently.",
+    "say_hi": "दूध पीते समय या थोड़ी देर बाद बच्चे का कुछ दूध निकाल देना बहुत आम है, और ये अक्सर अपने आप ठीक हो जाता है। दूध पिलाते समय और उसके बाद जितनी देर हो सके, बच्चे को सीधा पकड़िए, और पिलाते हुए बीच बीच में डकार दिलाइए। अगर उल्टी हरी या पीली हो, उसमें ख़ून हो, ज़ोर से निकले, या बच्चा दूध न पिए, तो तुरंत डॉक्टर को दिखाइए।",
+    "source": "NHS: Reflux in babies",
+    "url": "https://www.nhs.uk/conditions/reflux-in-babies/",
+    "quote": "Reflux is when a baby brings up milk, or is sick, during or shortly after feeding. It's very common and usually gets better on its own. ... hold your baby upright during feeding and for as long as possible after feeding ... burp your baby regularly during feeds ... Ask for an urgent GP appointment or call NHS 111 if your baby: has vomit that's green or yellow, or has blood in it; is projectile vomiting (being sick with more force than usual); is refusing to feed"
   },
   {
     "id": "less_water",

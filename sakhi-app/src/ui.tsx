@@ -1,11 +1,12 @@
 // Shared by every screen: press feedback, the icon set, haptics, motion constants, and the language.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, useColorScheme, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   css, cubicBezier, Easing, makeMutable, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue,
@@ -13,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
-import { c, f } from './theme';
+import { c, f, scheme, themed, type Scheme } from './theme';
 
 // ---- One tiny shared store (no state library; plan/02): a value, its setter, and the hook that re-renders ----
 export function store<T>(init: T) {
@@ -28,6 +29,43 @@ export function store<T>(init: T) {
     },
     useValue: () => useSyncExternalStore(subscribe, () => value),
   };
+}
+
+// ---- Light or dark (9 Dec): the app follows the phone's own light/dark setting; the moon in the header switches it by
+// hand, and her choice is kept on the phone. The root layout swaps the palette (theme.ts) and draws the app again. ----
+type ThemeMode = 'auto' | 'light' | 'dark';
+const THEME_KEY = 'sakhi.theme';
+const themeStore = store<ThemeMode>('auto');
+const themeLoaded = store(false);
+AsyncStorage.getItem(THEME_KEY)
+  .then((v) => (v === 'light' || v === 'dark') && themeStore.set(v))
+  .catch(() => {})
+  .finally(() => themeLoaded.set(true));
+export const useThemeLoaded = () => themeLoaded.useValue();
+
+// The scheme to draw now: her choice, else the phone's.
+export function useScheme(): Scheme {
+  const mode = themeStore.useValue();
+  const phone = useColorScheme();
+  return mode === 'auto' ? (phone === 'dark' ? 'dark' : 'light') : mode;
+}
+
+// The moon in the header: dark now, or light again.
+export function NightToggle() {
+  const dark = useScheme() === 'dark';
+  const hi = useLang() === 'hi';
+  const flip = () => {
+    const next: ThemeMode = dark ? 'light' : 'dark';
+    AsyncStorage.setItem(THEME_KEY, next).catch(() => {});
+    themeStore.set(next);
+  };
+  return (
+    <PressScale onPress={flip} role="switch" checked={dark}
+      label={hi ? (dark ? 'हल्की स्क्रीन करो' : 'गहरी स्क्रीन करो (रात के लिए)') : (dark ? 'Switch to light' : 'Switch to dark (for the night)')}
+      style={[hero.moon, dark && hero.moonOn]}>
+      <Icon name="moon" size={18} color={dark ? c.roseD : c.muted} fill={dark ? c.roseD : undefined} />
+    </PressScale>
+  );
 }
 
 // ---- Language: Hindi (Devanagari) or English, one switch for the whole app; never Hinglish ----
@@ -143,19 +181,20 @@ export function Glass({ style, children }: { style?: StyleProp<ViewStyle>; child
   if (LIQUID) return <GlassView glassEffectStyle="regular" style={[style, glass.clip]}>{children}</GlassView>;
   if (Platform.OS === 'android') return <View style={[style, glass.frost]}>{children}</View>;
   return (
-    <BlurView intensity={50} tint={Platform.OS === 'ios' ? 'systemThinMaterialLight' : 'light'} style={[style, glass.clip, glass.edge]}>
+    <BlurView intensity={50} tint={scheme() === 'dark' ? (Platform.OS === 'ios' ? 'systemThinMaterialDark' : 'dark') : (Platform.OS === 'ios' ? 'systemThinMaterialLight' : 'light')}
+      style={[style, glass.clip, glass.edge]}>
       {children}
     </BlurView>
   );
 }
-const glass = StyleSheet.create({
+const glass = themed(() => StyleSheet.create({
   clip: { overflow: 'hidden' },
-  edge: { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'rgba(255,255,255,0.35)' },
+  edge: { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: c.glassEdge, backgroundColor: c.glassFill },
   frost: {
-    overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
+    overflow: 'hidden', backgroundColor: c.frost, borderWidth: 1, borderColor: c.frostEdge,
     elevation: 3,
   },
-});
+}));
 
 // The floating glass tab bar (68 high on the web; the platform's own on a phone) and the Sakhi orb cover the bottom
 // of each tab: scroll content ends this far up, so nothing hides under them.
@@ -252,7 +291,7 @@ export function Tick({ on, color = c.teal, size = 14 }: { on: boolean; color?: s
   );
 }
 
-const press = css.create({
+const press = themed(() => css.create({
   tick: {
     width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: c.rose, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'transparent',
@@ -275,7 +314,7 @@ const press = css.create({
   },
   on: { transform: [{ scale: 0.97 }] },
   clear: { backgroundColor: 'transparent', borderWidth: 0, overflow: 'hidden' },
-});
+}));
 
 // ---- The rose gradient: Ghar's hero, its shrunk top bar, and the Sakhi orb. Drawn in SVG (no extra package). ----
 // Fills its parent (absolute), behind the parent's content (zIndex -1: on the web an absolute layer otherwise paints
@@ -354,6 +393,7 @@ export function HeaderActions() {
   return (
     <View style={hero.actions}>
       <LangPill />
+      <NightToggle />
       <PressScale onPress={() => router.push('/madad')} label={hi ? 'मदद, इमरजेंसी' : 'Help, emergency'} style={hero.sos}>
         <Text style={hero.sosText}>SOS</Text>
       </PressScale>
@@ -361,7 +401,7 @@ export function HeaderActions() {
   );
 }
 
-const hero = StyleSheet.create({
+const hero = themed(() => StyleSheet.create({
   top: { paddingHorizontal: 16, paddingBottom: 12, gap: 12, backgroundColor: c.bg },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   fill: { flex: 1 },
@@ -377,22 +417,28 @@ const hero = StyleSheet.create({
   langText: { fontFamily: f.semi, fontSize: 13, color: c.muted },
   langOn: { color: c.ink, fontFamily: f.bold },
   sos: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' },
+  moon: {
+    width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: c.border, backgroundColor: c.sand,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  moonOn: { backgroundColor: c.blush, borderColor: c.pink3 },
   sosText: { fontFamily: f.bold, fontSize: 12, color: '#FFFFFF', letterSpacing: 0.4 },
-});
+}));
 
 // ---- How she feels: five drawn faces, very low (1) to very good (5). Colour and mouth both change, so the face reads
 // without colour too. Drawn in SVG like the icons: no emoji (plan/04). ----
-const FACE_TINT = [c.switchOff, c.pink2, c.sand, c.pink3, c.rose];
-const FACE_INK = [c.muted, c.roseD, c.roseD, c.roseD, '#FFFFFF'];
+// Read at render, so the faces follow the theme
+const faceTint = (i: number) => [c.switchOff, c.pink2, c.sand, c.pink3, c.rose][i];
+const faceInk = (i: number) => [c.muted, c.roseD, c.roseD, c.roseD, c.onRose][i];
 export function FaceIcon({ face, size }: { face: 1 | 2 | 3 | 4 | 5; size: number }) {
   const k = (face - 3) / 2; // -1 sad ... +1 happy: the mouth's curve
   const mouth = `M8.2 ${15.6 - k * 0.8} Q12 ${15.6 + k * 3.2} 15.8 ${15.6 - k * 0.8}`;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <Circle cx="12" cy="12" r="11" fill={FACE_TINT[face - 1]} />
-      <Circle cx="8.6" cy="10" r="1.3" fill={FACE_INK[face - 1]} />
-      <Circle cx="15.4" cy="10" r="1.3" fill={FACE_INK[face - 1]} />
-      <Path d={mouth} stroke={FACE_INK[face - 1]} strokeWidth={1.7} strokeLinecap="round" fill="none" />
+      <Circle cx="12" cy="12" r="11" fill={faceTint(face - 1)} />
+      <Circle cx="8.6" cy="10" r="1.3" fill={faceInk(face - 1)} />
+      <Circle cx="15.4" cy="10" r="1.3" fill={faceInk(face - 1)} />
+      <Path d={mouth} stroke={faceInk(face - 1)} strokeWidth={1.7} strokeLinecap="round" fill="none" />
     </Svg>
   );
 }
@@ -475,6 +521,11 @@ const PATHS = {
   volume: 'M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14',
   volumeOff: 'M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6',
   replay: 'M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5',
+  send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+  keyboard: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M8 15.5h8',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  drop: 'M12 2.5s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z',
+  sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
 };
 export type IconName = keyof typeof PATHS;
 

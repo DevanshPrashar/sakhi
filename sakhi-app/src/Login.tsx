@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { logIn } from './api';
 import { WELCOME_ART } from './art';
-import { c, f } from './theme';
+import { c, f, themed } from './theme';
 import { CSS_EASE_OUT, Glow, Icon, LangPill, NO_RING, PressScale, useLang } from './ui';
 
 // Login (plan/03, the 9 Dec design): a short opening (the Sakhi wordmark over two soft glows, 1.8 s, once per app
@@ -237,7 +237,7 @@ function SignIn({ t, onClose }: { t: (typeof T)['en']; onClose: () => void }) {
 
               {failed && <Text style={s.err} accessibilityLiveRegion="polite">{t.offline}</Text>}
               <PressScale onPress={next} disabled={!ready} label={t.next} style={[s.cta, !ready && s.ctaOff]}>
-                {busy ? <ActivityIndicator color={c.card} /> : <Text style={s.ctaText}>{t.next}</Text>}
+                {busy ? <ActivityIndicator color={c.onRose} /> : <Text style={s.ctaText}>{t.next}</Text>}
               </PressScale>
             </ScrollView>
           </SafeAreaView>
@@ -261,7 +261,7 @@ function Lotus({ size }: { size: number }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
 
@@ -282,7 +282,7 @@ const s = StyleSheet.create({
   actions: { gap: 12 },
   cta: { minHeight: 54, borderRadius: 999, backgroundColor: c.rose, alignItems: 'center', justifyContent: 'center' },
   ctaOff: { opacity: 0.45 },
-  ctaText: { fontFamily: f.semi, fontSize: 17, color: c.card },
+  ctaText: { fontFamily: f.semi, fontSize: 17, color: c.onRose },
 
   // The opening
   splash: { ...StyleSheet.absoluteFill, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
@@ -322,10 +322,10 @@ const s = StyleSheet.create({
   err: { fontFamily: f.medium, fontSize: 14, color: c.redInk },
   note: { flexDirection: 'row', gap: 10, backgroundColor: c.tealL, borderRadius: 14, padding: 12 },
   noteText: { flex: 1, fontFamily: f.regular, fontSize: 14, lineHeight: 20, color: c.tealInk },
-});
+}));
 
 const EASE_SINE = cubicBezier(0.45, 0, 0.55, 1);
-const mo = css.create({
+const mo = themed(() => css.create({
   // The two glows: grow 0.85 → 1.1 and drift 12 px diagonally over the first 900 ms
   driftA: {
     animationName: { from: { transform: [{ scale: 0.85 }, { translateX: 0 }, { translateY: 0 }] }, to: { transform: [{ scale: 1.1 }, { translateX: 12 }, { translateY: 12 }] } },
@@ -376,13 +376,13 @@ const mo = css.create({
     animationName: { from: { transform: [{ translateY: 480 }] }, to: { transform: [{ translateY: 0 }] } },
     animationDuration: '320ms', animationTimingFunction: CSS_EASE_OUT,
   },
-});
+}));
 
 // Text animations live apart: css.create types every entry by its widest member.
-const moText = css.create({
+const moText = themed(() => css.create({
   // "Always with you": 500–1000 ms
   always: {
     animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
     animationDuration: '500ms', animationDelay: '500ms', animationTimingFunction: CSS_EASE_OUT, animationFillMode: 'backwards',
   },
-});
+}));

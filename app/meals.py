@@ -81,6 +81,58 @@ def from_kitchen(options, have):
     return [o for o in options if near(o) == best] if best else options
 
 
+# The plate (9 Dec): what a meal is made of, read from its `needs` (kitchen ids), so the day is balanced by the
+# guidelines, in code: ICMR-NIN 2024 "My Plate for the Day" (vegetables, fruits and greens about half; at least half of
+# the cereals whole grains or millets: fact half_plate_veg) and, with high sugar, the CDC diabetes plate (half
+# non-starchy vegetables, a quarter protein, a quarter carb foods; fewer added sugars and refined grains such as white
+# rice: fact diabetes_plate). A group "a|b" is either; it counts as whole when it can be made whole.
+WHOLE = {"atta", "ragi", "millet", "oats", "dalia"}
+REFINED = {"rice", "poha", "suji", "bread", "murmura", "idli_dosa"}
+PROTEIN = {"dal", "moong", "chana", "rajma", "soya", "besan", "sattu", "milk", "curd", "paneer", "egg", "meat", "fish",
+           "peanuts", "nuts", "makhana", "til"}
+VEG = {"greens", "vegetables", "potato", "sweet_potato", "corn"}
+FRUIT = {"fruit", "apple", "banana", "coconut", "dates"}
+MAIN = {"breakfast", "lunch", "dinner"}
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def plate(option):
+    """{grains, whole, protein, veg, fruit} of one meal."""
+    groups = [set(g.split("|")) for g in option.get("needs", [])]
+    grains = [g for g in groups if g & (WHOLE | REFINED)]
+    return {"grains": len(grains), "whole": bool(grains) and all(g & WHOLE for g in grains),
+            "protein": any(g & PROTEIN for g in groups), "veg": any(g & VEG for g in groups),
+            "fruit": any(g & FRUIT for g in groups)}
+
+
+def balanced(option, slot_id, sugar):
+    """Lunch and dinner (every main meal, with high sugar): protein, vegetables or fruit, and one grain at most. With
+    high sugar a small meal has protein, not a starch or a fruit on its own."""
+    p = plate(option)
+    if slot_id in MAIN and (slot_id != "breakfast" or sugar):
+        return p["protein"] and (p["veg"] or p["fruit"]) and p["grains"] <= 1
+    return p["protein"] if sugar else True
+
+
+def avoided(option, words):
+    """She said she doesn't eat it, or can't (her memory: habits["prefs"] "avoid" and "allergies"): the meal names it,
+    or every choice of one of its parts is something she named."""
+    text = f"{option['en']} {option['name']} {option['hi']}".lower()
+    hers = {k for k, v in KITCHEN.items() if any(w in v["en"].lower() or w in v["hi"] for w in words)}
+    return any(w in text for w in words) or any(set(g.split("|")) <= hers for g in option.get("needs", []))
+
+
+def today_habits(habits, weekday):
+    """Her diet today: no eggs (or no meat) on the days she keeps (habits["prefs"], said in Talk)."""
+    prefs = habits.get("prefs") or {}
+    diet = habits["diet"]
+    if weekday in prefs.get("no_egg_days", []):
+        diet = "veg"
+    elif weekday in prefs.get("no_meat_days", []) and diet == "nonveg":
+        diet = "egg"
+    return habits | {"diet": diet}
+
+
 def allowed(option, habits, problems):
     if DIETS.index(option["diet"]) > DIETS.index(habits["diet"]):
         return False
@@ -149,31 +201,87 @@ def page(meal_id, habits, profile, sources):
             "tip": {"en": tip["en"], "hi": tip["hi"], "source": sources(tip["fact"]) if "fact" in tip else []}}
 
 
-def plan(habits, profile, day, shift=0):
-    """{slots: [{id, hour, time, time_hi, title, title_hi, options: [{id, en, hi, tags}]}], notes: [{en, hi}]}."""
+def plan(habits, profile, day, shift=0, weekday=None):
+    """{slots: [{id, hour, time, time_hi, title, title_hi, options: [{id, en, hi, tags}]}], notes: [{en, hi}]}.
+    weekday: "mon".."sun", for the days she keeps (no eggs on Tuesday)."""
     profile = profile or {}
     problems = profile.get("problems") or []
-    slots = []
+    sugar = "sugar" in problems
+    base, habits = habits, today_habits(habits, weekday)
+    prefs = habits.get("prefs") or {}
+    # her foods are {en, hi}: both names are looked for (an old plain word still works)
+    words = [w for x in prefs.get("avoid", []) + prefs.get("allergies", [])
+             for w in ([x.get("en", "").lower(), x.get("hi", "")] if isinstance(x, dict) else [str(x).lower()]) if w]
+    slots, pools = [], []
     at = hours(habits.get("times"))
     have = stocked(habits.get("have"), habits.get("extra"))
     for i, slot in enumerate(SLOTS):
-        options = [o for o in slot["options"] if allowed(o, habits, problems)]
+        options = [o for o in slot["options"] if allowed(o, habits, problems) and not (words and avoided(o, words))]
         options = from_kitchen(options, have)
+        options = [o for o in options if balanced(o, slot["id"], sugar)] or options   # the plate, where it can be
+        if sugar:   # whole grains first (refined grains such as white rice raise sugar faster: CDC)
+            whole = [o for o in options if not plate(o)["grains"] or plate(o)["whole"]]
+            options = whole if len(whole) >= min(CHOICES, len(options)) else options
         if {"low_blood", "bleeding"} & set(problems):   # iron first: low blood, or blood lost at delivery
             options = [o for o in options if "iron" in o["tags"]] or options
         n = len(options)
         start = (day + i + shift * (CHOICES if n > CHOICES else 1)) % n   # a change shows new choices where there are any
         picked = [options[(start + j) % n] for j in range(min(CHOICES, n))]
+        pools.append(options[start:] + options[:start])   # in today's turn: the swap below rotates too
         clock = {"hour": at[slot["id"]], "time": label(at[slot["id"]])[0], "time_hi": label(at[slot["id"]])[1]}             if slot["id"] in at else {}
         slots.append({k: slot[k] for k in ("id", "hour", "time", "time_hi", "title", "title_hi")} | clock |
                      {"options": [{k: o[k] for k in ("id", "name", "name_hi", "en", "hi", "tags")} for o in picked],
                       "home": bool(have) and all(can_make(o, have) for o in picked)})
+    if not shift:   # the day's own plan; "Change" is her asking for other food, so it only moves on
+        whole_half(slots, pools)
+    else:           # and "Change" always shows new choices, none from the plan she just had (where there are enough)
+        before = plan(base, profile, day, shift - 1, weekday)["slots"]
+        keep = ("id", "name", "name_hi", "en", "hi", "tags")
+        for x, old, pool in zip(slots, before, pools):
+            had = {o["id"] for o in old["options"]}
+            fresh = [o for o in pool if o["id"] not in had]
+            if len(fresh) >= len(x["options"]):
+                x["options"] = [{k: o[k] for k in keep} for o in fresh[:len(x["options"])]]
+            elif x["options"] and old["options"] and x["options"][0]["id"] == old["options"][0]["id"]:
+                x["options"] = x["options"][::-1] if len(x["options"]) > 1 else x["options"]
     keys = ["always"]
-    if profile.get("feeding") == "breast_only":
+    if profile.get("feeding") in ("breast_only", "expressed", "formula_too"):   # she gives her own milk
         keys.append("breast_only")
     keys += [p for p in ("low_blood", "bleeding", "sugar", "bp", "tear") if p in problems]
     if profile.get("birth") == "operation":
         keys.append("operation")
     kitchen = [{"id": k, "en": KITCHEN[k]["en"], "hi": KITCHEN[k]["hi"]} for k in KITCHEN if k in (habits.get("have") or [])]
     kitchen += [{"id": "own:" + e["name"], "en": e["name"], "hi": e["name"], "own": True} for e in habits.get("extra") or []]
-    return {"slots": slots, "notes": [NOTES[k] for k in keys], "kitchen": kitchen}
+    notes = [NOTES[k] for k in keys]
+    if habits["diet"] != base["diet"]:   # a day she keeps: say why the eggs (or meat) are gone today
+        notes.insert(0, {"en": f"Today is {DAY_NAME[weekday][0]}: no {'eggs' if habits['diet'] == 'veg' else 'meat'} "
+                               "today, as you told Sakhi.",
+                         "hi": f"आज {DAY_NAME[weekday][1]} है: आपने बताया था, इसलिए आज "
+                               f"{'अंडा' if habits['diet'] == 'veg' else 'मांस'} नहीं।"})
+    return {"slots": slots, "notes": notes, "kitchen": kitchen}
+
+
+DAY_NAME = {"mon": ("Monday", "सोमवार"), "tue": ("Tuesday", "मंगलवार"), "wed": ("Wednesday", "बुधवार"),
+            "thu": ("Thursday", "गुरुवार"), "fri": ("Friday", "शुक्रवार"), "sat": ("Saturday", "शनिवार"),
+            "sun": ("Sunday", "रविवार")}
+
+
+def whole_half(slots, pools):
+    """ICMR-NIN: at least half of the day's grains whole grains or millets. Where the meals shown first fall short, a
+    meal time with a whole-grain choice of its own shows that one first (its other choice stays)."""
+    def shown(i):
+        return next(o for o in pools[i] if o["id"] == slots[i]["options"][0]["id"])
+    grainy = [i for i in range(len(slots)) if slots[i]["options"] and plate(shown(i))["grains"]]
+    whole = [i for i in grainy if plate(shown(i))["whole"]]
+    for i in grainy:
+        if 2 * len(whole) >= len(grainy):
+            return
+        if i in whole:
+            continue
+        shown_ids = {o["id"] for o in slots[i]["options"]}
+        alt = next((o for o in pools[i] if plate(o)["grains"] and plate(o)["whole"] and o["id"] not in shown_ids), None) \
+            or next((o for o in pools[i] if plate(o)["grains"] and plate(o)["whole"]), None)
+        if alt:
+            first = {k: alt[k] for k in ("id", "name", "name_hi", "en", "hi", "tags")}
+            slots[i]["options"] = [first] + [o for o in slots[i]["options"] if o["id"] != alt["id"]][:CHOICES - 1]
+            whole.append(i)

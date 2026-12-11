@@ -6,3 +6,4 @@ server.log
 data/
 tunnel.log
 share/
+conversation_report.json

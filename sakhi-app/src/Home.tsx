@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   css,
   Extrapolation,
@@ -11,9 +11,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { logOut, me as loadMe, setFeeling, type Face, type Me } from './api';
-import { c, cardBox, f } from './theme';
-import { addToday, buzz, capital, Celebrate, CSS_EASE_OUT, FaceIcon, Icon, LangPill, monthOfLife, PressScale, Rise, TileArt, Tick, useLang, useTabScroll, useTabSpace, useToday } from './ui';
+import { me as loadMe, setFeeling, type Face, type Me } from './api';
+import { c, cardBox, f, themed } from './theme';
+import { addToday, buzz, capital, Celebrate, CSS_EASE_OUT, FaceIcon, NightToggle, Icon, LangPill, monthOfLife, PressScale, Rise, TileArt, Tick, useLang, useTabScroll, useTabSpace, useToday } from './ui';
 
 // Everything about her comes from the server (/api/me): her name and day, the next vaccine visit, whether a mood check
 // is due. (Today's food plan is its own tab, Nutrition.) Iron and feeds are ticked on the phone only, until Tier 2 stores them.
@@ -45,7 +45,6 @@ const T = {
     ironYes: 'Taken',
     ironNo: 'Not yet taken',
     feed: 'Feeds today',
-    feedHint: '8–12 recommended',
     ago: (min: number) => (min < 60 ? `${Math.max(1, min)} min ago` : `${Math.floor(min / 60)}h ago`),
     care: "Today's care",
     monthDone: (d: number) => `${d} of 30 days completed`,
@@ -54,10 +53,7 @@ const T = {
     lang: 'हिं',
     langLabel: 'हिंदी में देखो',
     sos: 'Help, emergency',
-    out: 'Log out',
-    outQ: 'Log out of this phone? Sakhi keeps your conversations; enter your number to come back.',
-    outYes: 'Yes, log out',
-    outNo: 'No',
+    profile: 'Your profile',
   },
   hi: {
     hello: (n?: string) => (n ? `नमस्ते ${n}` : 'नमस्ते'),
@@ -85,7 +81,6 @@ const T = {
     ironYes: 'ले ली',
     ironNo: 'अभी नहीं ली',
     feed: 'आज दूध पिलाया',
-    feedHint: 'दिन में 8–12 बार',
     ago: (min: number) => (min < 60 ? `${Math.max(1, min)} मिनट पहले` : `${Math.floor(min / 60)} घंटे पहले`),
     care: 'आज की देखभाल',
     monthDone: (d: number) => `30 में से ${d} दिन पूरे`,
@@ -94,25 +89,9 @@ const T = {
     lang: 'En',
     langLabel: 'See in English',
     sos: 'मदद, इमरजेंसी',
-    out: 'लॉग आउट करो',
-    outQ: 'इस फ़ोन से लॉग आउट करें? आपकी बातें सखी के पास रहेंगी, नंबर डाल कर वापस आ सकती हो।',
-    outYes: 'हाँ, लॉग आउट',
-    outNo: 'नहीं',
+    profile: 'आपकी प्रोफ़ाइल',
   },
 };
-
-// Her initial on Ghar logs this phone out, after asking (a stray tap must not). Nothing on the server is deleted:
-// her number brings her straight back. React Native's Alert does nothing on the web, so the browser's own confirm.
-function askLogOut(t: (typeof T)['hi']) {
-  if (Platform.OS === 'web') {
-    if (window.confirm(t.outQ)) logOut();
-    return;
-  }
-  Alert.alert(t.out, t.outQ, [
-    { text: t.outNo, style: 'cancel' },
-    { text: t.outYes, style: 'destructive', onPress: () => logOut() },
-  ]);
-}
 
 // Motion: each block arrives with Rise (ui.tsx) every time Ghar comes into view, one after another.
 
@@ -162,7 +141,9 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   const known = !!m?.name;
   const jab = m?.next_vaccine;
   const moodDone = known && !m?.mood_due;
-  const count = (ironNow: boolean, feedsNow: number) => Number(ironNow) + Number(feedsNow >= 8) + Number(moodDone);
+  // Feeds: no number to reach (milk differs from mother to mother); any feed logged today counts as done
+  const feedsDone = 1;
+  const count = (ironNow: boolean, feedsNow: number) => Number(ironNow) + Number(feedsNow >= feedsDone) + Number(moodDone);
   const doneCount = count(iron, feeds);
 
   // Her face today: what she tapped (shown at once), else what the server remembers from earlier today.
@@ -197,7 +178,7 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
     setIron(!iron);
   };
   const addFeed = () => {
-    buzz(feeds + 1 === 8 ? 'tick' : 'step'); // the feed that completes the task feels like a tick
+    buzz(feeds + 1 === feedsDone ? 'tick' : 'step'); // the feed that reaches the goal feels like a tick
     celebrateIf(doneCount, count(iron, feeds + 1));
     addToday('feeds');
     setNow(Date.now());
@@ -218,11 +199,12 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
         {/* The controls on one row, her name and day on the full width under them: a name never gets cut (9 Dec) */}
         <Rise i={0} style={s.header}>
           <View style={s.headRow}>
-            <PressScale onPress={() => askLogOut(t)} label={t.out} style={s.avatar}>
+            <PressScale onPress={() => router.push('/profile')} label={t.profile} style={s.avatar}>
               {known ? <Text style={s.avatarText}>{name!.slice(0, 1)}</Text> : <Icon name="baby" size={20} color={c.roseD} />}
             </PressScale>
             <View style={s.fill} />
             <LangPill />
+            <NightToggle />
             <PressScale onPress={() => onGo('sos')} label={t.sos} style={s.sos}>
               <Text style={s.sosText}>SOS</Text>
             </PressScale>
@@ -285,15 +267,17 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
                 <View style={s.fill}>
                   <Text style={s.label}>{t.feed}</Text>
                   <Animated.View key={feeds} style={mo.countIn}>
-                    <Text style={s.bigNum}>{feeds}<Text style={s.bigOf}> / 8</Text></Text>
+                    <Text style={s.bigNum}>{feeds}</Text>
                   </Animated.View>
-                  <Text style={s.pill}>
-                    {t.feedHint}
-                    {lastFeed ? `  •  ${t.ago(Math.round((Math.max(now, lastFeed) - lastFeed) / 60000))}` : ''}
-                  </Text>
+                  {/* No target: "As often as your baby wants" (NHS, from the server); after a feed, the time since it */}
+                  {(!!m?.feed_note || !!lastFeed) && (
+                    <Text style={s.pill}>
+                      {lastFeed ? t.ago(Math.round((Math.max(now, lastFeed) - lastFeed) / 60000)) : m?.feed_note?.[lang]}
+                    </Text>
+                  )}
                 </View>
                 <PressScale onPress={addFeed} label={`${t.feedAdd}, ${feeds}`} style={s.plus}>
-                  <Icon name="plus" size={24} color={c.card} />
+                  <Icon name="plus" size={24} color={c.onRose} />
                 </PressScale>
               </View>
               <View style={s.divider} />
@@ -395,7 +379,7 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
 // A still waveform on the Talk button: Sakhi listens. Static (loops are for state only).
 const WAVE = [6, 12, 18, 10, 22, 14, 8, 16, 6];
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
   row: { flexDirection: 'row', gap: 12 },
@@ -475,12 +459,12 @@ const s = StyleSheet.create({
   tipSourceOuter: { alignSelf: 'stretch' },
   tipSource: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   tipSourceText: { flex: 1, fontFamily: f.semi, fontSize: 12, lineHeight: 16, color: c.tealInk },
-});
+}));
 
 // Styles that carry Reanimated CSS transitions (RN's own StyleSheet types don't know them).
 const THANKS_MS = 1700;
 
-const mo = css.create({
+const mo = themed(() => css.create({
   // The answered question: holds a moment for the thank-you, then fades and lifts away.
   leave: {
     animationName: {
@@ -503,4 +487,4 @@ const mo = css.create({
     position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 2, backgroundColor: c.rose,
     transitionProperty: 'width', transitionDuration: '450ms', transitionTimingFunction: CSS_EASE_OUT,
   },
-});
+}));

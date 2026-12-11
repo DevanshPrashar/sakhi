@@ -5,7 +5,7 @@ import Animated, { css } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { me, sos, type Me, type Tell } from './api';
 import { HospitalLink, TellRow } from './Help';
-import { c, f } from './theme';
+import { c, f, themed } from './theme';
 import { buzz, CSS_EASE_OUT, Icon, PressScale, useLang } from './ui';
 
 // SOS opens this screen; nothing happens just by opening it, so a stray tap on Ghar starts nothing.
@@ -178,7 +178,7 @@ export default function Madad() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 6 },
@@ -220,13 +220,13 @@ const s = StyleSheet.create({
   callText: { fontFamily: f.bold, fontSize: 16, color: c.tealInk },
 
   alone: { fontFamily: f.semi, fontSize: 15, lineHeight: 21, color: c.roseD, textAlign: 'center', marginTop: 4 },
-});
+}));
 
-const mo = css.create({
+const mo = themed(() => css.create({
   // The confirmation replaces the button with a short rise, so the change is seen, not just swapped.
   rise: {
     animationName: { from: { opacity: 0, transform: [{ translateY: 8 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
     animationDuration: '220ms',
     animationTimingFunction: CSS_EASE_OUT,
   },
-});
+}));
