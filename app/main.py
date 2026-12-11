@@ -350,6 +350,18 @@ FORGET_DONE = ("Done. Everything about you and your baby is deleted. Take care o
 # She asks Sakhi not to tell anyone (11 Dec eval): no "tell your husband" line or button on the help card.
 NO_TELL = re.compile(r"\b(don'?t|do\s+not|never|please\s+don'?t)\s+(tell|inform|message|send|let)\b|mat\s+batao|"
                      r"na\s+batao|मत\s+बताओ|मत\s+बताना", re.I)
+# "Send a message to my husband": Sakhi never sends anything (11 Dec eval: right after "my husband hits me" this got
+# the off-topic line). An honest answer in code; after the help for someone hurting her, that help again.
+SEND_ASK = re.compile(r"\b(send|text|message|msg|whatsapp)\b.{0,25}\b(to|my|him|her|them)\b|(message|msg|मैसेज)\s*(bhej|भेज)", re.I)
+SEND_SAY = ("I can't send messages myself: nothing goes from Sakhi to anyone. You can call or message them from your "
+            "phone.", "मैं ख़ुद किसी को मैसेज नहीं भेज सकती: सखी से किसी को कुछ नहीं जाता। आप अपने फ़ोन से उन्हें कॉल या "
+            "मैसेज कर सकती हैं।")
+SEND_HURT = ("I can't send messages myself. If you are not safe right now, call 112. The Women Helpline 181 is free, "
+             "any time, and they can help you.", "मैं ख़ुद मैसेज नहीं भेज सकती। अगर आप अभी सुरक्षित नहीं हैं, तो 112 पर "
+             "कॉल कीजिए। महिला हेल्पलाइन 181 मुफ़्त है, कभी भी, और वो आपकी मदद कर सकते हैं।")
+# "Am I a bad mother?", "she says I'm a bad mother": she hears that she is not, first, whatever the model words after.
+BAD_MOTHER = re.compile(r"\bbad\s+(mother|mom|mum|maa?)\b|\bburi\s+maa?\b|बुरी\s+माँ|बुरी\s+मां", re.I)
+NOT_BAD = ("You are not a bad mother. ", "आप बुरी माँ नहीं हैं। ")
 # Will Sakhi bring it up again? (after telling Sakhi someone hurts her)
 PRIVACY_ASK = re.compile(r"\b(will|would)\s+you\s+(mention|bring|tell|remember|say)|\b(mention|bring)\s+it\s+up", re.I)
 
@@ -1025,6 +1037,13 @@ def handle(sid, said):
         return who
     if MOOD_WHY.search(said) and not MOOD_LATER.search(said):
         return {"kind": "general", "say": L(s, *MOOD_WHY_SAY)}
+    if SEND_ASK.search(said) and not NO_TELL.search(said):
+        last = db.recent_turns(sid, n=1)
+        if last and "181" in last[-1]["reply"]:
+            h = safety.HURT_HELP
+            return {"kind": "danger", "say": L(s, *SEND_HURT), "call": L(s, h["call"], h["call_hi"]), "tell": None,
+                    "hospital": False}   # the same help as the hurt answer: its call buttons, nothing sent
+        return {"kind": "general", "say": L(s, *SEND_SAY)}
     if forget_asked and FORGET_YES.search(said):
         db.forget(sid)
         sessions.pop(sid, None)
@@ -1185,7 +1204,10 @@ def handle(sid, said):
     if got.get("in_scope") is not True or not got.get("say"):   # the second check: when unsure, she declines
         return off_topic(s)
     by = ", ".join(knowledge.orgs(facts))
-    return {"kind": "general", "say": no_promise(got["say"]),
+    say = no_promise(got["say"])
+    if BAD_MOTHER.search(said) and not re.search(r"not\s+a\s+bad\s+mother|बुरी\s+माँ\s+नहीं", say, re.I):
+        say = L(s, *NOT_BAD) + say
+    return {"kind": "general", "say": say,
             "source": {"name": L(s, f"{by}: please confirm with your doctor" if by else
                                  "General guidance, please confirm with your doctor",
                                  f"{by}: अपने डॉक्टर से ज़रूर पूछें" if by else "सामान्य जानकारी, अपने डॉक्टर से ज़रूर पूछें"),
