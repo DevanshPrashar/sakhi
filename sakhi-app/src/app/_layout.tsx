@@ -18,9 +18,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { restore, usePhase } from '../api';
+import { currentLogin, restore, usePhase } from '../api';
+import { Ready } from '../Ready';
 import { c, setScheme, themed } from '../theme';
 import { useScheme, useThemeLoaded } from '../ui';
 
@@ -50,6 +51,15 @@ export default function Layout() {
     const back = ['/', '/baby', '/safar', '/food'].includes(path) ? path : '/';
     setTimeout(() => router.replace(back as '/'), 0);
   }, [drawn, path]);
+  // Signing in (the first run done, or a returning mother's login): the "Making Sakhi yours" cover, once. An app start
+  // that finds her signed in ('loading' → 'in') shows nothing.
+  const [before, setBefore] = useState(phase);
+  const [ready, setReady] = useState<null | { returning: boolean }>(null);
+  if (before !== phase) {
+    setBefore(phase);
+    if (phase === 'in' && (before === 'firstrun' || before === 'out')) setReady({ returning: before === 'out' });
+  }
+  const doneReady = useCallback(() => setReady(null), []);
   useEffect(() => {
     restore();
     // Sakhi's voice plays even with the iPhone on silent (by default iOS mutes an app's sound then). Set once for
@@ -81,6 +91,7 @@ export default function Layout() {
       </Stack.Protected>
     </Stack>
   );
+  const cover = ready && <Ready name={currentLogin()?.name ?? ''} returning={ready.returning} onDone={doneReady} />;
 
   // The web view is for judges and for us on a laptop: show the app as the phone it is.
   // A phone-sized browser (a judge scanning the QR) gets the app full screen; a wide one gets a phone frame.
@@ -90,7 +101,7 @@ export default function Layout() {
         <SafeAreaProvider>
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
           <View style={s.desk}>
-            <View style={[s.phone, { height: Math.min(860, height - 48) }]}>{app}</View>
+            <View style={[s.phone, { height: Math.min(860, height - 48) }]}>{app}{cover}</View>
           </View>
         </SafeAreaProvider>
       </GestureHandlerRootView>
@@ -102,6 +113,7 @@ export default function Layout() {
       <SafeAreaProvider>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         {app}
+        {cover}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
