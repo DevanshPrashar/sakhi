@@ -5,7 +5,7 @@ import { c, f, themed } from './theme';
 import { capital, CSS_EASE_OUT, Tick, useLang } from './ui';
 
 // The moment between the sign-in and Home (12 Dec, Devansh): a cover over the whole screen, "Making Sakhi yours",
-// three lines ticking in turn and a bar filling, then it fades into Home. About 2 s; shorter and still with reduced
+// three lines ticking in turn and a bar filling, then it fades into Home. About 4 s; shorter and still with reduced
 // motion. Shown once per sign-in, never on an ordinary app start.
 
 const T = {
@@ -23,8 +23,8 @@ const T = {
   },
 };
 
-const STEP = 380; // a line ticks every 380 ms, from 300 ms
-const SHOW = 2000; // then the cover fades (300 ms) and is gone
+const STEP = 1100; // a line ticks every 1.1 s, from 400 ms
+const SHOW = 4000; // then the cover fades (300 ms) and is gone
 
 export function Ready({ name, returning, onDone }: { name: string; returning: boolean; onDone: () => void }) {
   const t = T[useLang()];
@@ -33,9 +33,9 @@ export function Ready({ name, returning, onDone }: { name: string; returning: bo
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     const timers = [
-      ...(still ? [] : [0, 1, 2].map((i) => setTimeout(() => setTicked(i + 1), 300 + i * STEP))),
-      setTimeout(() => setLeaving(true), still ? 1200 : SHOW),
-      setTimeout(onDone, (still ? 1200 : SHOW) + 320),
+      ...(still ? [] : [0, 1, 2].map((i) => setTimeout(() => setTicked(i + 1), 400 + i * STEP))),
+      setTimeout(() => setLeaving(true), still ? 2200 : SHOW),
+      setTimeout(onDone, (still ? 2200 : SHOW) + 320),
     ];
     return () => timers.forEach(clearTimeout);
   }, [still, onDone]);
@@ -88,6 +88,6 @@ const mo = themed(() => css.create({
   },
   fill: {
     animationName: { from: { width: '0%' }, to: { width: '100%' } },
-    animationDuration: '1700ms', animationTimingFunction: CSS_EASE_OUT, animationFillMode: 'forwards', animationDelay: '150ms',
+    animationDuration: '3600ms', animationTimingFunction: 'linear', animationFillMode: 'forwards', animationDelay: '150ms',
   },
 }));
