@@ -14,9 +14,8 @@ import { buzz, CSS_EASE_OUT, hideTabBar, Icon, later, monthOfLife, NO_RING, Pres
 const T = {
   en: {
     title: 'My journey',
-    monthDays: (first: number, last: number) => `days ${first}–${last}`,
-    calendar: (name: string, d: number, tk: number[]) =>
-      `${name}, today is day ${d}.` + (tk.length ? ` Vaccines: days ${tk.join(', ')}.` : ''),
+    prevMonth: 'Previous month',
+    nextMonth: 'Next month',
     vaccineDay: 'Vaccines',
     ahead: 'Coming up',
     vaccineNext: (w: string) => `Vaccines (${w})`,
@@ -54,9 +53,8 @@ const T = {
   },
   hi: {
     title: 'मेरा सफ़र',
-    monthDays: (first: number, last: number) => `दिन ${first}–${last}`,
-    calendar: (name: string, d: number, tk: number[]) =>
-      `${name}, आज दिन ${d}।` + (tk.length ? ` टीके: दिन ${tk.join(', ')}।` : ''),
+    prevMonth: 'पिछला महीना',
+    nextMonth: 'अगला महीना',
     vaccineDay: 'टीके',
     ahead: 'आगे',
     vaccineNext: (w: string) => `टीके (${w})`,
@@ -213,16 +211,29 @@ export default function Safar() {
   );
 }
 
-// The current month of her baby's life as 30 days (five rows of six). Vaccine days carry a dot. The whole grid
-// is one label for a screen reader.
-// Today and the days ahead open the plan sheet on a tap; past days don't. A sage dot marks vaccines, a rose dot her
-// own plans.
+// A real calendar (12 Dec, Devansh): this month's dates, Sunday first as on Indian wall calendars, arrows back to the
+// month she gave birth in and up to a year ahead. Today is rose, days gone by blush; a sage dot marks vaccines, a rose
+// dot her own plans. Today and the days ahead open the plan sheet on a tap. Underneath it all stays baby-days (her
+// "Day 56", the server's plans and vaccines): a date is today's date moved by the difference.
+const DAY_MS = 86400000;
 function Calendar({ day, vaccineDays, plans, onPick, t, lang }: {
   day: number; vaccineDays: number[]; plans: DayPlan[]; onPick: (n: number) => void; t: Words; lang: Lang;
 }) {
-  const m = monthOfLife(day, lang);
-  const inMonth = (d: number) => d >= m.first && d <= m.last;
-  const rows = Array.from({ length: 5 }, (_, r) => Array.from({ length: 6 }, (_, i) => m.first + r * 6 + i));
+  const loc = lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const born = new Date(today.getTime() - day * DAY_MS);
+  const earliest = (born.getFullYear() - today.getFullYear()) * 12 + born.getMonth() - today.getMonth();
+  const [shift, setShift] = useState(0); // months from this one
+  const first = new Date(today.getFullYear(), today.getMonth() + shift, 1);
+  const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array(first.getDay()).fill(null), ...Array.from({ length: count }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+  // The baby-day of a date in this month (rounded: a day with a clock change is 23 or 25 hours)
+  const babyDay = (d: number) => day + Math.round((new Date(first.getFullYear(), first.getMonth(), d).getTime() - today.getTime()) / DAY_MS);
+  const heads = Array.from({ length: 7 }, (_, i) => new Date(2026, 0, 4 + i).toLocaleDateString(loc, { weekday: 'narrow' })); // 4 Jan 2026 was a Sunday
+  const title = first.toLocaleDateString(loc, { month: 'long', year: 'numeric' });
   const planned = (n: number) => plans.filter((p) => p.day === n).length;
   const dots = (n: number) => (vaccineDays.includes(n) || planned(n) > 0) && (
     <View style={s.dots}>
@@ -233,24 +244,39 @@ function Calendar({ day, vaccineDays, plans, onPick, t, lang }: {
   return (
     <View style={s.gap12}>
       <View style={s.monthRow}>
-        <Text style={s.h2}>{m.name}</Text>
-        <Text style={s.caption}>{t.monthDays(m.first, m.last)}</Text>
+        <Text style={[s.h2, s.fill]} accessibilityRole="header">{title}</Text>
+        <PressScale onPress={() => setShift(shift - 1)} disabled={shift <= earliest} label={t.prevMonth}
+          style={[s.navBtn, shift <= earliest && s.navOff]}>
+          <Icon name="back" size={20} color={c.ink} />
+        </PressScale>
+        <PressScale onPress={() => setShift(shift + 1)} disabled={shift >= 12} label={t.nextMonth}
+          style={[s.navBtn, shift >= 12 && s.navOff]}>
+          <Icon name="chevron" size={20} color={c.ink} />
+        </PressScale>
       </View>
-      <View style={s.grid} accessibilityLabel={t.calendar(m.name, day, vaccineDays.filter(inMonth))}>
-        {rows.map((row) => (
-          <View key={row[0]} style={s.week}>
-            {row.map((n) => n < day ? (
-              <View key={n} style={[s.cell, s.gone]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Text style={[s.cellText, s.goneText]}>{n}</Text>
-                {dots(n)}
-              </View>
-            ) : (
-              <PressScale key={n} onPress={() => onPick(n)} outer={s.fill} style={[s.cellBox, n === day ? s.today : s.ahead]}
-                label={t.dayLabel(n, dateOf(day, n, lang), planned(n))}>
-                <Text style={[s.cellText, n === day && s.todayText]}>{n}</Text>
-                {dots(n)}
-              </PressScale>
-            ))}
+      <View style={s.grid}>
+        <View style={s.week} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {heads.map((h, i) => <Text key={i} style={s.weekHead}>{h}</Text>)}
+        </View>
+        {weeks.map((week, w) => (
+          <View key={w} style={s.week}>
+            {week.map((d, i) => {
+              if (d === null) return <View key={`e${i}`} style={s.cell} />;
+              const n = babyDay(d);
+              if (n < day) return (
+                <View key={d} style={[s.cell, n >= 0 ? s.gone : s.before]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Text style={[s.cellText, n >= 0 && s.goneText]}>{d}</Text>
+                  {dots(n)}
+                </View>
+              );
+              return (
+                <PressScale key={d} onPress={() => onPick(n)} outer={s.fill} style={[s.cellBox, n === day ? s.today : s.ahead]}
+                  label={t.dayLabel(n, dateOf(day, n, lang), planned(n))}>
+                  <Text style={[s.cellText, n === day && s.todayText]}>{d}</Text>
+                  {dots(n)}
+                </PressScale>
+              );
+            })}
           </View>
         ))}
       </View>
@@ -492,7 +518,11 @@ const s = themed(() => StyleSheet.create({
 
   card: { ...cardBox, padding: 16 },
 
-  monthRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  monthRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  navBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.sand, alignItems: 'center', justifyContent: 'center' },
+  navOff: { opacity: 0.35 },
+  weekHead: { flex: 1, textAlign: 'center', fontFamily: f.semi, fontSize: 12, lineHeight: 16, color: c.muted },
+  before: { backgroundColor: 'transparent' }, // before the birth: just the date
   grid: { gap: 6 },
   week: { flexDirection: 'row', gap: 6 },
   cellBox: { height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, // a tappable day (its PressScale takes the width)
