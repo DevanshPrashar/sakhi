@@ -94,9 +94,9 @@
 
     {"id": "enough_milk", "if": {"feeding_any": ["breast_only", "expressed", "formula_too"]}, "days": [0, 21],
      "title": "Is {baby} getting enough?", "title_hi": "क्या {baby_ko} काफ़ी दूध मिल रहा है?",
-     "say": "Feed {baby} as often as they want. Wet nappies, swallowing and a calm baby after feeds show the milk is enough. Many mothers worry: if you do, ask a doctor or nurse early.",
-     "say_hi": "जितनी बार {baby} चाहे, पिलाइए। गीली नैपी, निगलने की आवाज़ और पीने के बाद शांत बच्चा बताते हैं कि दूध काफ़ी है। बहुत सी माँओं को चिंता होती है: हो तो डॉक्टर या नर्स से जल्दी पूछिए।",
-     "ask": "How are feeds going? Is {baby} having plenty of wet nappies?", "ask_hi": "दूध पिलाना कैसा चल रहा है? क्या {baby} की नैपी अच्छे से गीली हो रही है?",
+     "say": "Feed {baby} as often as they want. Plenty of wees and poos, swallowing and a calm baby after feeds show the milk is enough. Many mothers worry: if you do, ask a doctor or nurse early.",
+     "say_hi": "जितनी बार {baby} चाहे, पिलाइए। बार बार सुसु और पॉटी, निगलने की आवाज़ और पीने के बाद शांत बच्चा बताते हैं कि दूध काफ़ी है। बहुत सी माँओं को चिंता होती है: हो तो डॉक्टर या नर्स से जल्दी पूछिए।",
+     "ask": "How are feeds going? Is {baby} weeing and pooing plenty?", "ask_hi": "दूध पिलाना कैसा चल रहा है? क्या {baby} अच्छे से सुसु और पॉटी कर रहा है?",
      "source": "NHS: Is my baby getting enough milk?", "url": "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding-problems/enough-milk/",
      "quote": "If you have concerns about how much milk your baby is getting, it's important to ask for help early."},
 

@@ -3,7 +3,8 @@ import { useCallback, useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { deleteEverything, forgetPref, getProfile, logOut, setBabyName, setConsent, setPerson, type PrefKind, type Profile as P, type Relation } from './api';
+import { deleteEverything, forgetPref, getProfile, logOut, setBabyName, setConsent, setActivity, setPerson, setSupplements, type Activity, supplementOrder, SUPPLEMENTS, type PrefKind, type Profile as P, type Relation } from './api';
+import { loadFoodDay } from './food';
 import { c, cardBox, f, themed } from './theme';
 import { buzz, capital, CSS_EASE_OUT, Icon, type IconName, LangPill, monthOfLife, NightToggle, NO_RING, PressScale, useLang, useScheme } from './ui';
 
@@ -33,6 +34,12 @@ const T = {
     conditions: 'Health conditions',
     none: 'None told',
     feeding: 'Feeding',
+    supplements: 'Supplements I take',
+    weight: 'Your weight',
+    myDay: 'How your day goes',
+    myDays: { light: 'Mostly resting or sitting', moderate: 'On my feet a fair bit', vigorous: 'Very active' } as Record<Activity, string>,
+    myNeed: (n: number) => `About ${n.toLocaleString('en-IN')} calories a day for you (WHO method)`,
+    tablets: { iron: 'Iron', calcium: 'Calcium', vitamin_d: 'Vitamin D', multi: 'Multivitamin' },
     modes: { breast_only: 'Only my milk', expressed: 'My milk, from a bottle or spoon', formula_too: 'My milk and formula', mostly_formula: 'Mostly formula' },
     problems: { bp: 'High BP', low_blood: 'Low blood (anaemia)', sugar: 'High sugar', tear: 'Stitches below',
       bleeding: 'Heavy bleeding at delivery', thyroid: 'Thyroid', other: 'Something else' } as Record<string, string>,
@@ -99,6 +106,12 @@ const T = {
     conditions: 'सेहत की बातें',
     none: 'कुछ नहीं बताया',
     feeding: 'दूध पिलाना',
+    supplements: 'मैं ये सप्लीमेंट लेती हूँ',
+    weight: 'आपका वज़न',
+    myDay: 'आपका दिन कैसा जाता है',
+    myDays: { light: 'ज़्यादातर आराम या बैठे रहना', moderate: 'काफ़ी चलना-फिरना', vigorous: 'बहुत ज़्यादा मेहनत' } as Record<Activity, string>,
+    myNeed: (n: number) => `आपके लिए रोज़ लगभग ${n.toLocaleString('en-IN')} कैलोरी (WHO का तरीका)`,
+    tablets: { iron: 'आयरन', calcium: 'कैल्शियम', vitamin_d: 'विटामिन डी', multi: 'मल्टीविटामिन' },
     modes: { breast_only: 'सिर्फ़ मेरा दूध', expressed: 'मेरा दूध, बोतल या चम्मच से', formula_too: 'मेरा दूध और फ़ॉर्मूला', mostly_formula: 'ज़्यादातर फ़ॉर्मूला' },
     problems: { bp: 'हाई बीपी', low_blood: 'ख़ून की कमी', sugar: 'शुगर', tear: 'नीचे टाँके', bleeding: 'डिलीवरी पर ज़्यादा ख़ून',
       thyroid: 'थायरॉइड', other: 'कुछ और' } as Record<string, string>,
@@ -196,6 +209,29 @@ export default function Profile() {
       setSaveFailed(true);
     });
   };
+  const moving = (x: Activity) => {
+    if (!p || p.activity === x) return;
+    setSaveFailed(false);
+    setP({ ...p, activity: x });
+    buzz('step');
+    setActivity(x).then((np) => { setP(np); loadFoodDay(); }).catch(() => {
+      setP(p);
+      setSaveFailed(true);
+    });
+  };
+  // Her supplements: a tap saves at once; Ghar's Today's care shows a tick for each.
+  const tablet = (x: string) => {
+    if (!p) return;
+    const now = p.supplements ?? [];
+    const next = supplementOrder(now.includes(x) ? now.filter((y) => y !== x) : [...now, x]);
+    setSaveFailed(false);
+    setP({ ...p, supplements: next });
+    buzz('step');
+    setSupplements(next).then(setP).catch(() => {
+      setP(p);
+      setSaveFailed(true);
+    });
+  };
   const forget = (kind: PrefKind, item: string) =>
     forgetPref(kind, item).then(load).catch(() => setSaveFailed(true));
 
@@ -260,6 +296,37 @@ export default function Profile() {
               <Row label={t.first} value={p.first_baby == null ? t.notTold : p.first_baby ? t.yes : t.no} />
               <Row label={t.conditions} value={conditions.length ? conditions.join(', ') : t.none} />
               <Row label={t.feeding} value={p.feeding ? t.modes[p.feeding] : t.notTold} />
+              {p.weight ? <Row label={t.weight} value={`${p.weight} kg`} /> : null}
+              {/* How her day goes: the WHO activity level behind her daily calories; a tap saves at once */}
+              <View style={s.gap10}>
+                <Text style={s.rowLabel}>{t.myDay}</Text>
+                <View style={s.chips}>
+                  {(['light', 'moderate', 'vigorous'] as const).map((x) => (
+                    <PressScale key={x} onPress={() => moving(x)} role="checkbox" checked={p.activity === x} label={t.myDays[x]}
+                      style={[s.chip, p.activity === x && s.chipOn]}>
+                      {p.activity === x && <Icon name="check" size={14} color={c.roseD} />}
+                      <Text style={[s.chipText, p.activity === x && s.chipTextOn]}>{t.myDays[x]}</Text>
+                    </PressScale>
+                  ))}
+                </View>
+                {p.need ? <Text style={s.hint}>{t.myNeed(p.need)}</Text> : null}
+              </View>
+              <View style={s.gap10}>
+                <Text style={s.rowLabel}>{t.supplements}</Text>
+                <View style={s.chips}>
+                  {/* Hers (folic acid, vitamin E…) show too: a tap removes one; she adds her own on Ghar */}
+                  {supplementOrder([...SUPPLEMENTS, ...(p.supplements ?? [])]).map((x) => {
+                    const on = !!p.supplements?.includes(x);
+                    const label = (t.tablets as Record<string, string>)[x] ?? capital(x);
+                    return (
+                      <PressScale key={x} onPress={() => tablet(x)} role="checkbox" checked={on} label={label} style={[s.chip, on && s.chipOn]}>
+                        {on && <Icon name="check" size={14} color={c.roseD} />}
+                        <Text style={[s.chipText, on && s.chipTextOn]}>{label}</Text>
+                      </PressScale>
+                    );
+                  })}
+                </View>
+              </View>
               <PressScale onPress={() => router.push('/talk')} style={s.linkRow} label={t.tell}>
                 <Icon name="mic" size={18} color={c.roseD} />
                 <View style={s.fill}>

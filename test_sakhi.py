@@ -123,6 +123,12 @@ main.brain.ask_json = lambda system, user: {"danger": False, "intent": "card", "
 assert main.handle("h", "पपीता खा सकती हूँ?")["say"] == main.BY_ID["papaya"]["say_hi"]
 main.use_lang("h", "hinglish")                                       # switching back takes effect at once
 assert main.handle("h", "Papita kha sakti hoon?")["say"] == main.BY_ID["papaya"]["say"]
+assert main.ONLY_HELLO.search("Hi Sakhi!") and main.ONLY_HELLO.search("नमस्ते जी") and not main.ONLY_HELLO.search("Hi, no nothing. Nothing.")
+# Sore or cracked nipples: NHS's card in code, whatever the model would pick (12 Dec: it once said "clean oil")
+r = main.handle("h", "So I am breastfeeding my baby with my nipple and it is sort of a wound now.")
+assert r["card"] == "sore_nipples" and r["say"] == main.BY_ID["sore_nipples"]["say"], r
+assert main.handle("h", "nipple se khoon aa raha hai")["kind"] == "card"          # cracked-nipple blood: not danger
+assert not main.SORE_NIPPLE.search("how do I clean the nipple of the bottle")
 main.use_lang("h", "hi")
 r = main.handle("h", "मुझे लगता है मर जाऊँ")
 assert r["kind"] == "danger" and DEV.search(r["say"]) and r["call"][0][0] == "14416"
@@ -384,9 +390,10 @@ db.add_mother("feedgoal", "Asha", 6)
 db.set_profile("feedgoal", {"feeding": "breast_only"})
 assert main.feed_note("feedgoal")["en"] == "As often as your baby wants"
 b = main.baby("feedgoal")
-assert b["feeding"] == "breast_only" and b["enough"]["nappies"]["goal"] == "6+" and len(b["enough"]["signs"]) == 4
+assert b["feeding"] == "breast_only" and b["enough"]["wees"]["goal"] == "6+" and len(b["enough"]["signs"]) == 3
 assert all(x["en"] and x["hi"] for x in b["enough"]["signs"]) and b["enough"]["url"].startswith("https://www.nhs.uk/")
-assert main.enough_milk("feedgoal", 1)["nappies"]["goal"] == "2–3" and main.enough_milk("feedgoal", 3)["nappies"]["goal"] is None
+assert main.enough_milk("feedgoal", 1)["wees"]["goal"] == "1–2" and main.enough_milk("feedgoal", 3)["poos"]["goal"] == "2+"
+assert main.wees_poos(60)["poos"]["goal"] is None and main.wees_poos(20)["poos"]["goal"] == "2+"   # after 6 weeks: no poo goal
 r = main.set_feeding("feedgoal", "mostly_formula")
 assert r["feeding"] == "mostly_formula" and r["enough"] is None and r["feed_note"]["en"] == "Follow your baby's lead"
 assert [t["id"] for t in r["feeding_tips"]] == ["bottle_lead", "formula"]                 # her feeding tips, on Baby
@@ -526,10 +533,14 @@ main.forget("sweet")
 assert main.PREF_GATE.search("मैं मंगलवार को अंडा नहीं खाती") and not main.PREF_GATE.search("Can I eat papaya?")
 # "Just fed him" / "doodh pila diya": a count for Ghar and Baby, in code, no model; anything more goes the normal way.
 for said, log in [("I just fed him", {"feeds": 1}), ("doodh pila diya", {"feeds": 1}), ("दूध पिला दिया", {"feeds": 1}),
-                  ("changed his nappy", {"nappies": 1}), ("nappy badli", {"nappies": 1}),
-                  ("fed him and changed nappy", {"feeds": 1, "nappies": 1})]:
+                  ("changed his nappy", {"wees": 1}), ("nappy badli", {"wees": 1}), ("susu kiya", {"wees": 1}),
+                  ("सुसु की", {"wees": 1}), ("he just did a poo", {"poos": 1}), ("potty ki", {"poos": 1}),
+                  ("पॉटी की", {"poos": 1}), ("changed nappy, he pooped", {"poos": 1}),
+                  ("fed him and changed nappy", {"feeds": 1, "wees": 1}), ("did a wee and a poo", {"wees": 1, "poos": 1})]:
     assert (main.logged({"lang": "en"}, said) or {}).get("log") == log, said
-for said in ["should I feed him now?", "he didn't feed", "doodh nahi pi raha", "fed him but he vomited",
+assert "poo too" in main.logged({"lang": "en"}, "changed his nappy")["say"]
+assert "poo too" not in main.logged({"lang": "en"}, "susu kiya")["say"]
+for said in ["should I feed him now?", "he didn't feed", "susu nahi kiya", "how many times should he poo?", "doodh nahi pi raha", "fed him but he vomited",
              "दूध पिलाया लेकिन रो रहा है", "what to feed", "I fed him and now he keeps crying and crying for hours tonight"]:
     assert main.logged({"lang": "en"}, said) is None, said
 assert main.handle("tel:+919876543210", "just fed her")["log"] == {"feeds": 1}             # before any model call
@@ -1192,8 +1203,169 @@ assert len(main.timeline("cal")["plans"]) == 3                                  
 assert [p["title"] for p in main.delete_plan("cal", got[0]["id"])["plans"]] == ["Stitches check", "Blood test"]
 main.forget("cal")
 
+# Supplements (12 Dec, Divya): never asked at sign-up and never an iron tablet by default; she adds her own on Ghar or
+# her profile, and Ghar ticks only those.
+run = dict(sid="sup", name="Asha", days=10, birth="normal", first_baby=True, feeding="breast_only",
+           consent={"remember": True, "tell_mood": True})
+main.save_profile(main.FirstRun(**run))
+assert main.me("sup")["supplements"] == [] and main.get_profile("sup")["supplements"] is None
+assert main.set_supplements("sup", "multi,iron")["supplements"] == ["iron", "multi"]   # kept in one order
+assert main.me("sup")["supplements"] == ["iron", "multi"]
+main.save_profile(main.FirstRun(**run))
+assert main.me("sup")["supplements"] == ["iron", "multi"]                              # a new first run keeps them
+assert main.set_supplements("sup", "")["supplements"] == [] and main.me("sup")["supplements"] == []
+# Her own, as she writes them: cleaned, no repeats, "Iron" typed is our iron; ours first
+assert main.set_supplements("sup", "vitamin E!, folic  acid,Iron,Folic Acid,फ़ोलिक एसिड,multi")["supplements"] == \
+    ["iron", "multi", "vitamin E", "folic acid", "फ़ोलिक एसिड"]
+assert main.set_supplements("sup", ",".join(f"pill {i}" for i in range(11))).status_code == 400
+assert main.set_supplements("nobody", "iron").status_code == 400
+main.forget("sup")
+
+# What she ate, by voice (12 Dec, Divya): counted in code from INDB / IFCT 2017, never a model's number.
+from app import energy, foods  # noqa: E402
+exec(open("app/foods.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
+     {**vars(foods)})
+exec(open("app/energy.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
+     {**vars(energy)})
+for f in foods.DATA["foods"]:   # every dish: both languages, a sane value, a source
+    assert f["en"] and f["hi"] and 10 <= f["kcal100"] <= 900 and f["source"] and f["code"], f["id"]
+    assert f["measure"] in ("piece", "g") or f["measure"] in foods.MEASURES, f["id"]
+
+
+def no_model_call(system, user):
+    raise AssertionError("food logging must not call a model")
+
+
+main.brain.ask_json = no_model_call
+main.save_profile(main.FirstRun(sid="eat", name="Asha", days=10, birth="normal", first_baby=True, problems=[],
+                                feeding="breast_only", lang="en", consent={"remember": True, "tell_mood": True}))
+# Her weight on the first run's weight page (12 Dec): her calories are her own from the start; the baby's stays the baby's.
+main.save_profile(main.FirstRun(sid="wt", name="Asha", days=10, birth="normal", first_baby=True, birth_kg=2.8,
+                                mother_kg=62, feeding="breast_only", lang="en", consent={"remember": True, "tell_mood": True}))
+assert db.profile("wt")["weight"] == 62 and db.baby("wt")["birth_kg"] == 2.8
+assert main.need_now("wt")["own"] and main.need_now("wt")["kcal"] == main.energy.need({"weight": 62, "feeding": "breast_only"}, 10)["kcal"]
+try:
+    main.FirstRun(sid="wt", name="Asha", days=10, birth="normal", first_baby=True, birth_kg=58, mother_kg=2.8,
+                  feeding="breast_only", lang="en", consent={"remember": True, "tell_mood": True})
+    raise AssertionError("swapped weights must not save")
+except __import__("pydantic").ValidationError:
+    pass
+main.forget("wt")
+r = main.handle("eat", "maine do roti aur ek katori dal khayi")
+roti = round(2 * foods.FOODS["roti"]["unit"]["g"] * foods.FOODS["roti"]["kcal100"] / 100)
+dal = round(150 * foods.FOODS["dal"]["kcal100"] / 100)
+assert r["kind"] == "log" and r["log"]["kcal_today"] == roti + dal and r["log"]["need"] == 2500, r   # WHO: 55 kg, 18-30, resting, +505
+assert "2 rotis and 1 katori dal" in r["say"] and "you need about 2,500" in r["say"], r["say"]
+assert r["say"].endswith("or very active?")                    # how her day goes, asked once while logging
+r = main.handle("eat", "mostly on my feet, housework")
+assert db.profile("eat")["activity"] == "moderate" and r["say"].startswith("Thank you. Your own number: about"), r
+assert main.move_question("eat", main.session("eat")) == ""                   # never asked twice
+r = main.handle("eat", "2 glass paani piya")
+assert r["log"]["water"] == 2 and main.food_today("eat")["water"] == 2
+r = main.handle("eat", "sabzi khayi")
+assert "Which sabzi" in r["say"]
+r = main.handle("eat", "bhindi thi")            # her answer: counted as one katori of bhindi
+assert r["log"]["food"][0]["id"] == "bhindi" and "1 katori bhindi" in r["say"], r
+r = main.handle("eat", "my weight is 62 kilo")
+assert r["kind"] == "log" and db.profile("eat")["weight"] == 62 and r["log"]["need"] > 2500, r
+assert main.weight_said("eat", {"lang": "en"}, "baby ka weight 3 kilo hai") is None   # her baby's, not hers
+assert main.weight_said("eat", {"lang": "en"}, "what should my weight be, 70 kg?") is None
+assert main.weight_said("eat", {"lang": "hi"}, "मेरा वज़न 64 किलो है")["log"]["need"] and db.profile("eat")["weight"] == 64
+assert main.weight_said("eat", {"lang": "en"}, "main 62 kilo ki hoon")["log"] and db.profile("eat")["weight"] == 62
+today = main.food_today("eat")
+assert [i["food"] for i in today["items"]] == ["roti", "dal", "bhindi"] and today["need"]["own"]
+main.forget_food("eat", today["items"][0]["id"])
+assert [i["food"] for i in main.food_today("eat")["items"]] == ["dal", "bhindi"]
+assert main.set_body("eat", weight=500).status_code == 400
+assert main.set_body("eat", weight=58, age=31, activity="vigorous")["weight"] == 58
+assert db.profile("eat")["activity"] == "vigorous" and main.set_body("eat", weight=None, age=None, activity="active") and db.profile("eat")["activity"] == "moderate" and main.get_profile("eat")["need"] == main.need_now("eat")["kcal"]
+r = main.handle("eat", "how many calories have I eaten till now?")
+assert r["say"].startswith("So far today about") and "you need about" in r["say"].lower(), r["say"]
+assert main.handle("eat", "how many calories do I need?")["say"].startswith(f"About {main.need_now('eat')['kcal']:,} calories a day. At rest")
+assert main.handle("eat", "how many calories in a laddoo?")["say"] == "1 laddoo is about 170 calories."
+r = main.handle("eat", "I had one laddu with ghee and one katori chana")
+assert [f["id"] for f in r["log"]["food"]] == ["laddoo", "chole"], r
+assert "isn't in my food list" in main.handle("eat", "ek gond laddu khaya")["say"]
+# Ticking a plan meal logs its dishes (12 Dec); a second tick on that meal time replaces it; unticking removes it
+t = main.log_meal("eat", "lunch", "roti_thali")
+lunch = [e for e in t["entries"] if e["kind"] == "meal"]
+assert len(lunch) == 1 and lunch[0]["en"] and lunch[0]["kcal"] > 300 and t["meals"] == {"lunch": "roti_thali"}, lunch
+assert t["got"]["protein_g"] > 12 and t["want"]["protein_g"] > 40 and t["want"]["calcium_mg"] == 1200, t["want"]
+t = main.log_meal("eat", "lunch", "rajma_rice")
+assert t["meals"] == {"lunch": "rajma_rice"} and sum(e["kind"] == "meal" for e in t["entries"]) == 1
+t = main.log_meal("eat", "lunch", "")
+assert t["meals"] == {} and main.log_meal("eat", "lunch", "no_such_meal").status_code == 400
+# Second live test (12 Dec): one chaat counted once; "around 50 grams" next changes it; "a few veggies" closes the
+# sabzi question; "bye, how many calories" gets the calories
+r = main.handle("eat", "I just had a bowl of chana chaat with boiled chana and few veggies along with it")
+assert [f["id"] for f in r["log"]["food"]] == ["boiled_chana"] and "Which sabzi" not in r["say"], r["say"]
+r = main.handle("eat", "Around 50 grams.")
+assert r["say"].startswith("Updated: 50 g boiled chana, about 82 calories"), r["say"]
+assert [i["g"] for i in main.food_today("eat")["items"] if i["food"] == "boiled_chana"] == [50]
+main.handle("eat", "2 roti aur sabzi khayi")
+assert main.handle("eat", "No, just a few veggies like tomatoes and onions, that's it")["say"].startswith("Got it: a few")
+assert main.handle("eat", "Okay bye bye. Okay so tell me how many calories I had.")["say"].startswith("So far today")
+# Third live test (12 Dec): the fruit bowl is logged and the question after it answered, in code
+r = main.handle("eat", "Now I'm having a bowl of fruits. So in this bowl I'm having one orange, a few slices of apple and "
+                       "half pomegranate. So what should I eat more to fulfill my calorie today?")
+assert [f["id"] for f in r["log"]["food"]] == ["orange", "apple", "pomegranate"], r
+assert "Still to go: about" in r["say"] and "protein" in r["say"], r["say"]
+assert main.what_more("eat", main.session("eat"), "aur kya khaun aaj?")["say"].startswith("So far today about")
+main.forget("eat")
+assert db.food_day("eat") == []
+
+# Her tablets by voice (12 Dec): added to Ghar's ticks, ticked when taken; never a dose; no model call.
+main.save_profile(main.FirstRun(sid="med", name="Asha", days=10, birth="normal", first_baby=True, problems=[],
+                                feeding="breast_only", lang="en", consent={"remember": True, "tell_mood": True}))
+r = main.handle("med", "doctor ne calcium di hai")
+assert r["kind"] == "log" and db.profile("med")["supplements"] == ["calcium"] and "doctor" in r["say"], r
+r = main.handle("med", "I took my iron")
+assert r["log"]["took"] == ["iron"] and db.profile("med")["supplements"] == ["iron", "calcium"], r
+assert "never together" in r["say"] and r["source"]["name"] == "MoHFW", r["say"]
+assert main.handle("med", "calcium le li")["log"]["took"] == ["calcium"]
+assert "Which one" in main.handle("med", "dawai le li")["say"]                    # two tablets: which one?
+assert main.handle("med", "I take a thyroid tablet every morning")["log"]["supplements"][-1] == "Thyroid"
+assert main.handle("med", "took my thyroid")["log"]["took"] == ["Thyroid"]
+for said in ["calcium nahi li", "did I take my calcium today", "baby ko vitamin D drops de diye"]:
+    assert main.med_said("med", main.session("med"), said) is None, said
+r = main.handle("med", "galti se calcium do baar le li")
+assert r["kind"] == "danger" and "1800 116 117" in r["say"] and r["call"][0][0] == "1800116117", r
+r = main.handle("med", "accidentally gave the baby double drops")
+assert r["kind"] == "danger" and r["hospital"] and "108" in r["say"], r
+assert main.handle("med", "saari goliyan ek saath kha li")["kind"] == "danger"     # the mind's help, never a log
+assert "took" not in (main.handle("med", "saari goliyan ek saath kha li").get("log") or {})
+main.forget("med")
+
+# Appointments by voice (12 Dec, Divya): the date and time read in code, saved to her calendar, no model.
+from app import when  # noqa: E402
+exec(open("app/when.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
+     {**vars(when)})
+os.environ["SAKHI_TODAY"] = "2026-12-12"   # a Saturday
+main.brain.ask_json = no_model_call
+main.save_profile(main.FirstRun(sid="appt", name="Asha", days=10, birth="normal", first_baby=True, problems=[],
+                                feeding="breast_only", lang="en", consent={"remember": True, "tell_mood": True}))
+r = main.respond("appt", "Save my vaccine appointment for 3rd January")
+assert r["kind"] == "log" and "Sunday, 3 January" in r["say"], r
+r = main.handle("appt", "doctor ka appointment kal 11 baje hai")
+assert r["log"]["plan"] == {**r["log"]["plan"], "date": "2026-12-13", "time": "11:00", "title": "Doctor's visit"}, r
+r = main.handle("appt", "appointment save karo")
+assert "Which date" in r["say"]
+r = main.handle("appt", "20 tareekh")
+assert r["log"]["plan"]["date"] == "2026-12-20" and r["log"]["plan"]["title"] == "Appointment", r
+assert [x["date"] for x in main.timeline("appt")["plans"]] == ["2026-12-13", "2026-12-20", "2027-01-03"]
+r = main.handle("appt", "agla appointment kab hai")
+assert r["say"].startswith("Coming up: Doctor's visit: Sunday, 13 December at 11:00"), r["say"]
+assert main.plan_said("appt", main.session("appt"), "kal doctor ke paas gayi thi") is None   # it has been
+hi = {"lang": "hi"}
+r = main.plan_said("appt", hi, "15 जनवरी को डॉक्टर के पास जाना है, याद रखना")
+assert r["log"]["plan"]["date"] == "2027-01-15" and r["say"].startswith("लिख लिया: डॉक्टर के पास"), r
+assert main.add_plan("appt", day=12, title="Blood test", time="")["plans"][1]["title"] == "Blood test"   # the tap still works
+assert main.add_plan("appt", day=5, title="Too late", time="").status_code == 400
+main.forget("appt")
+os.environ.pop("SAKHI_TODAY")
+
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
-     {"check": safety.check, "HURT": safety.HURT, "plain": safety.plain})
+     {"check": safety.check, "HURT": safety.HURT, "DOUBLE": safety.DOUBLE, "plain": safety.plain})
 import test_nutrition  # noqa: E402  (the nutrition test set: the right verified facts for each question)
 
 assert test_nutrition.offline()

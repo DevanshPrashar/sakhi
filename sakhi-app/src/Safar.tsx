@@ -4,10 +4,10 @@ import { createElement, useCallback, useEffect, useState, type ReactNode } from 
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { addPlan, deletePlan, timeline, type DayPlan, type Face, type Timeline } from './api';
+import { addPlan, deletePlan, timeline, type DayPlan, type Timeline } from './api';
+import { remindPlans } from './reminders';
 import { c, cardBox, f, themed } from './theme';
-import { buzz, CSS_EASE_OUT, FaceIcon, hideTabBar, Icon, later, monthOfLife, NO_RING, PressScale, showTabBar, useLang, useScheme, type IconName, type Lang, useTabSpace, useTabScroll, Hero } from './ui';
+import { buzz, CSS_EASE_OUT, hideTabBar, Icon, later, monthOfLife, NO_RING, PressScale, showTabBar, useLang, useScheme, type IconName, type Lang, useTabSpace, useTabScroll, Hero } from './ui';
 
 // The server sends these too; this copy draws the calendar while it loads or when it can't be reached.
 
@@ -32,7 +32,6 @@ const T = {
     noDay: 'Tell Sakhi how many days since your delivery',
     noDaySub: 'Then your journey shows here: vaccines and check-ins.',
     tell: 'Tell Sakhi',
-    felt: 'How you have felt',
     feltSub: 'Your taps on Home, the last 2 weeks',
     feltEmpty: 'Tap a face on Home each day, and your days will show here.',
     tapHint: 'Tap a day to add a plan',
@@ -73,7 +72,6 @@ const T = {
     noDay: 'सखी को बताओ डिलीवरी को कितने दिन हुए',
     noDaySub: 'फिर यहाँ आपका सफ़र दिखेगा: टीके और हाल-चेक।',
     tell: 'सखी को बताओ',
-    felt: 'आपका मन कैसा रहा',
     feltSub: 'घर पर आपके टैप, पिछले 2 हफ़्ते',
     feltEmpty: 'हर दिन घर पर एक चेहरा दबाओ, फिर आपके दिन यहाँ दिखेंगे।',
     tapHint: 'कोई काम जोड़ने के लिए दिन पर टैप करें',
@@ -113,9 +111,10 @@ export default function Safar() {
       .then((d) => {
         setData(d);
         setFailed(false);
+        remindPlans(d.plans, d.vaccines, d.day, lang).catch(() => {});
       })
       .catch(() => setFailed(true));
-  }, []);
+  }, [lang]);
   // Every time the tab opens, so a question asked a minute ago is already on the timeline.
   useFocusEffect(load);
 
@@ -130,7 +129,10 @@ export default function Safar() {
   const plans = data?.plans ?? [];
   const ahead = day === null ? [] : plans.filter((p) => p.day !== null && p.day >= day);
   const [picked, setPicked] = useState<number | null>(null);
-  const setPlans = (p: DayPlan[]) => setData((d) => (d ? { ...d, plans: p } : d));
+  const setPlans = (p: DayPlan[]) => {
+    setData((d) => (d ? { ...d, plans: p } : d));
+    remindPlans(p, vaccines, day, lang).catch(() => {});
+  };
   const remove = (id: string) => deletePlan(id).then((r) => setPlans(r.plans)).catch(() => {});
 
   return (
@@ -164,16 +166,6 @@ export default function Safar() {
           </Animated.View>
         ) : null}
 
-        {/* How she has felt: her daily face on Ghar, as a soft line over two weeks (a log, not a score) */}
-        {day !== null && data && (
-          <Animated.View style={[s.card, s.gap12, rise(2)]}>
-            <View style={s.gap2}>
-              <Text style={s.h2}>{t.felt}</Text>
-              <Text style={s.caption}>{t.feltSub}</Text>
-            </View>
-            {data.feelings.length ? <FeltLine feelings={data.feelings} today={day} /> : <Text style={s.sub}>{t.feltEmpty}</Text>}
-          </Animated.View>
-        )}
 
         {/* Aage: what comes next */}
         {day !== null && (unmarked || missed.length > 0 || nextVaccine || data?.mood_due_in != null || ahead.length > 0) && (
@@ -446,50 +438,6 @@ function PlanSheet({ day, today, plans, t, lang, onSaved, onRemove, onClose }: {
     </Overlay>
   );
 }
-
-// The last 14 days left to right (today at the right edge), very low at the bottom, very good at the top. Each day
-// she tapped is a dot in that face's colour; a line joins them. Days without a tap stay empty, never guessed.
-function FeltLine({ feelings, today }: { feelings: { day: number | null; face: Face }[]; today: number }) {
-  const W = 300, H = 120, X0 = 12, Y0 = 100, STEP = (W - 2 * X0) / 13;
-  const pts = feelings
-    .filter((f) => f.day !== null && today - f.day! <= 13)
-    .map((f) => ({ x: X0 + (13 - (today - f.day!)) * STEP, y: Y0 - ((f.face - 1) / 4) * 80, face: f.face }))
-    .sort((a, b) => a.x - b.x);
-  // A smooth line through her days (each bend eased halfway between two days), and a soft fill under it
-  const line = pts.map((p, i) => {
-    if (!i) return `M${p.x} ${p.y}`;
-    const q = pts[i - 1], mx = (q.x + p.x) / 2;
-    return `C${mx} ${q.y} ${mx} ${p.y} ${p.x} ${p.y}`;
-  }).join(' ');
-  const area = pts.length > 1 ? `${line} L${pts[pts.length - 1].x} ${Y0} L${pts[0].x} ${Y0} Z` : '';
-  const end = pts[pts.length - 1];
-  return (
-    <View style={s.feltRow} accessible accessibilityLabel={pts.map((p) => p.face).join(', ')}>
-      {/* The scale runs up the side: very good at the top, okay in the middle, very low at the bottom */}
-      <View style={[s.feltScale, { height: H }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <FaceIcon face={5} size={22} />
-        <FaceIcon face={3} size={22} />
-        <FaceIcon face={1} size={22} />
-      </View>
-      <Svg style={s.fill} height={H} viewBox={`0 0 ${W} ${H}`}>
-        <Defs>
-          <LinearGradient id="feltFill" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={c.rose} stopOpacity={0.18} />
-            <Stop offset="1" stopColor={c.rose} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        {[0, 1, 2].map((k) => (
-          <Path key={k} d={`M${X0} ${Y0 - k * 40}H${W - X0}`} stroke={c.line} strokeWidth={1} />
-        ))}
-        {area ? <Path d={area} fill="url(#feltFill)" /> : null}
-        {pts.length > 1 && <Path d={line} stroke={c.rose} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
-        {end && <Circle cx={end.x} cy={end.y} r={6} fill={c.card} stroke={c.rose} strokeWidth={2.5} />}
-      </Svg>
-    </View>
-  );
-}
-
-// One "coming next" line. A line that needs her (an unmarked vaccine visit) takes her to Baby.
 function Ahead({ icon, text, when, onPress, onRemove, removeLabel }: {
   icon: IconName; text: string; when?: string; onPress?: () => void; onRemove?: () => void; removeLabel?: string;
 }) {

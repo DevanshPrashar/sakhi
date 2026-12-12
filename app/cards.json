@@ -18,8 +18,8 @@
   {
     "id": "less_milk",
     "myth": "Doodh kam hai ya patla hai, bottle ka doodh shuru karo",
-    "say": "Many mothers worry about their milk, and it can take a while to feel sure. Feed your baby as often as they want and keep them close, skin to skin, and ask a doctor, nurse or breastfeeding specialist to watch a feed: ask early. Wet nappies, swallowing and a calm baby after feeds show the milk is enough.",
-    "say_hi": "बहुत सी माँओं को अपने दूध की चिंता होती है, और भरोसा आने में थोड़ा समय लगता है। बच्चा जितनी बार और जितनी देर चाहे, पिलाइए, और उसे अपनी छाती से लगाकर रखिए। किसी डॉक्टर, नर्स या दूध पिलाने की जानकार से एक बार पिलाते हुए देखने को कहिए, जल्दी पूछिए। गीली नैपी, निगलने की आवाज़ और पिलाने के बाद शांत बच्चा बताते हैं कि दूध काफ़ी है।",
+    "say": "Many mothers worry about their milk, and it can take a while to feel sure. Feed your baby as often as they want and keep them close, skin to skin, and ask a doctor, nurse or breastfeeding specialist to watch a feed: ask early. Plenty of wees and poos, swallowing and a calm baby after feeds show the milk is enough.",
+    "say_hi": "बहुत सी माँओं को अपने दूध की चिंता होती है, और भरोसा आने में थोड़ा समय लगता है। बच्चा जितनी बार और जितनी देर चाहे, पिलाइए, और उसे अपनी छाती से लगाकर रखिए। किसी डॉक्टर, नर्स या दूध पिलाने की जानकार से एक बार पिलाते हुए देखने को कहिए, जल्दी पूछिए। बार बार सुसु और पॉटी, निगलने की आवाज़ और पिलाने के बाद शांत बच्चा बताते हैं कि दूध काफ़ी है।",
     "source": "NHS: Is my baby getting enough milk?",
     "url": "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding-problems/enough-milk/",
     "quote": "Feed your baby as often as they want and for as long as they want. ... If you have concerns about how much milk your baby is getting, it's important to ask for help early."
@@ -129,5 +129,13 @@
     "say_hi": "ख़ून बढ़ाने के लिए रागी, भुना चना, पालक या सरसों जैसे हरे पत्ते, और दाल रोज़ खाओ। साथ में नींबू या आँवला लो ताकि आयरन अच्छे से लगे, और खाने के साथ चाय मत पियो।",
     "source": "ICMR-NIN: Dietary Guidelines for Indians; MoHFW: Anemia Mukt Bharat",
     "url": "https://www.nin.res.in"
+  },
+  {
+    "id": "sore_nipples",
+    "myth": "Nipple mein dard, ghaav, crack ya khoon aa raha hai; kya karun, kya doosri taraf se hi pilaun?",
+    "say": "Sore or cracked nipples usually mean your baby isn't attached well at the breast, so getting the latch checked helps most. Keep breastfeeding if you can, or express by hand for a break, and dab a little of your own milk on the nipples after feeds. If they crack, bleed or hurt at every feed, show them to your doctor or nurse soon; a breast that is hot and tender with a fever needs a doctor too, and don't stop feeding suddenly.",
+    "say_hi": "निप्पल में दर्द या दरार ज़्यादातर तब होती है जब बच्चा स्तन से ठीक से नहीं लगा होता, इसलिए डॉक्टर या नर्स से यही जँचवाना सबसे ज़्यादा मदद करता है। हो सके तो दूध पिलाती रहिए, या आराम चाहिए तो हाथ से दूध निकाल लीजिए, और पिलाने के बाद अपना थोड़ा दूध निप्पल पर लगा दीजिए। अगर निप्पल फट जाएँ, उनसे ख़ून आए या हर बार दर्द हो, तो जल्दी डॉक्टर या नर्स को दिखाइए; स्तन गरम हो, दुखे और बुख़ार हो तो भी डॉक्टर को दिखाइए, और अचानक दूध पिलाना बंद मत कीजिए।",
+    "source": "NHS: Sore or cracked nipples; Breast pain and breastfeeding",
+    "url": "https://www.nhs.uk/baby/breastfeeding-and-bottle-feeding/breastfeeding-problems/sore-nipples/"
   }
 ]

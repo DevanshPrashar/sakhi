@@ -1,24 +1,24 @@
 // The Nutrition tab's food plan: today's seven small meals as a timeline, made by the server for her food habits and
 // her first-run answers (app/meals.py). Small meals every 2-3 hours keep a feeding mother's energy steady. This
 // screen writes no food advice of its own: every meal, mark and note comes from the server (CLAUDE.md).
-import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 import { changePlan, forgetPref, plan as loadPlan, setHabits, type PrefKind, type Diet, type Meal, type MealSlot, type Meals3, type Nutrient, type OwnItem, type PantryGroup, type PantryItem, type Plan, type Staple } from './api';
 import { KITCHEN_ART } from './art';
-import { ateMeal, nowIndex, setPlanData, shownMeal, useDayDone, usePicked, usePlanData } from './food';
+import Energy from './Energy';
+import { canRemind, replaceGroup } from './reminders';
+import { ateMeal, eatMeal, loadFoodDay, nowIndex, setPlanData, shownMeal, useDayDone, useFoodDay, usePicked, usePlanData } from './food';
 import Animated, { ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { c, cardBox, f, ring, themed } from './theme';
-import { buzz, Celebrate, EASE_OUT, Icon, NO_RING, PressScale, Rise, setEaten, Tick, useEaten, useLang, type Lang } from './ui';
+import { buzz, Celebrate, EASE_OUT, Icon, NO_RING, PressScale, Rise, Tick, useEaten, useLang, type Lang } from './ui';
 
 const T = {
   en: {
     title: "Today's food plan",
     sub: '7 small meals · every 2–3 hours',
-    ringSaid: (n: string, got: number, of: number) => `${n}: ${got} of today's ${of} meals with it eaten`,
+    ringSaid: (n: string, got: string, of: string, unit: string) => `${n}: ${got} of ${of} ${unit} today`,
     now: 'Now',
     ateSoFar: (n: number) => (n === 1 ? 'Ate your meal so far? Tick it' : `Ate your ${n} meals so far? Tick them all`),
     or: 'or',
@@ -65,7 +65,7 @@ const T = {
   hi: {
     title: 'आज का खाना',
     sub: '7 छोटे खाने · हर 2–3 घंटे',
-    ringSaid: (n: string, got: number, of: number) => `${n}: आज के ${of} खानों में से ${got} खाए`,
+    ringSaid: (n: string, got: string, of: string, unit: string) => `${n}: आज ${of} ${unit} में से ${got}`,
     ateSoFar: (n: number) => (n === 1 ? 'अब तक का खाना खा लिया? निशान लगाओ' : `अब तक के ${n} खाने खा लिए? सब पर निशान लगाओ`),
     now: 'अभी',
     or: 'या',
@@ -116,38 +116,26 @@ const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 // "a, b and c" / "a, b और c"
 const list = (xs: string[], and: string) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${and} ${xs[xs.length - 1]}`);
 const NUTRIENTS: Nutrient[] = ['energy', 'protein', 'iron', 'calcium', 'vitamins'];
+// The rings: a nutrient, its amount in the log, its unit. No vitamins ring: we have no one daily number for "vitamins".
+const RINGS: [Nutrient, 'kcal' | 'protein_g' | 'iron_mg' | 'calcium_mg', string][] = [
+  ['energy', 'kcal', 'kcal'], ['protein', 'protein_g', 'g'], ['iron', 'iron_mg', 'mg'], ['calcium', 'calcium_mg', 'mg']];
+const fmt = (n: number) => (n >= 100 ? Math.round(n).toLocaleString('en-IN') : String(Math.round(n * 10) / 10));
 
 // A reminder 30 minutes before each meal, every day, on the phone itself (no server push). The night snack goes
 // with night feeds, not a clock, so it has none. The text says only which meal and when: the choices change
 // daily, a repeating reminder can't. Rescheduled only when her times or the language change. Not on the web.
 const REMIND = { title: { en: (m: MealSlot) => `${m.title} at ${m.time}`, hi: (m: MealSlot) => `${m.title_hi}, ${m.time_hi}` },
   body: { en: 'In 30 minutes. Open Sakhi to see what to eat.', hi: '30 मिनट में। क्या खाना है, सखी में देखो।' } };
-if (Platform.OS !== 'web')
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
-  });
 let reminded = '';
 async function remind(slots: MealSlot[], lang: Lang) {
   const key = lang + slots.map((m) => m.hour).join();
-  if (Platform.OS === 'web') return;
-  if (!(await Notifications.requestPermissionsAsync()).granted) return; // asks once; after that it returns her answer
-  if (key === reminded) return;
+  if (key === reminded || !(await canRemind())) return;
   reminded = key;
-  await schedule(slots, lang);
-}
-
-async function schedule(slots: MealSlot[], lang: Lang) {
-  await Notifications.setNotificationChannelAsync('meals', {
-    name: lang === 'hi' ? 'खाने की याद' : 'Meal reminders', importance: AndroidImportance.HIGH,
-  });
-  await Notifications.cancelAllScheduledNotificationsAsync();
-  for (const m of slots.filter((x) => x.id !== 'night')) {
-    const at = m.hour * 60 - 30;
-    await Notifications.scheduleNotificationAsync({
-      content: { title: REMIND.title[lang](m), body: REMIND.body[lang] },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(at / 60), minute: at % 60, channelId: 'meals' },
-    });
-  }
+  await replaceGroup('meal', { id: 'meals', name: lang === 'hi' ? 'खाने की याद' : 'Meal reminders' },
+    slots.filter((x) => x.id !== 'night').map((m) => {
+      const at = m.hour * 60 - 30;
+      return { title: REMIND.title[lang](m), body: REMIND.body[lang], daily: { hour: Math.floor(at / 60), minute: at % 60 } };
+    }));
 }
 
 export default function Planner() {
@@ -159,11 +147,13 @@ export default function Planner() {
   const [editing, setEditing] = useState(false);
   const [changing, setChanging] = useState(false);
   const eaten = useEaten(); // what she ate, per meal time (shared with a meal's own page)
+  const day = useFoodDay(); // today's log: calories, protein, iron, calcium so far and her need
   const picked = usePicked(); // which of the two choices each meal time shows ("Swap" on the meal's page)
   const [tipsOpen, setTipsOpen] = useState(false);
   const dayDone = useDayDone(); // petals: only when she ticks the last meal of the day (here or on its page)
 
   const load = useCallback(() => {
+    loadFoodDay().catch(() => {}); // after Talk, coming back here shows what she just said
     loadPlan()
       .then((d) => {
         setPlanData(d);
@@ -199,15 +189,15 @@ export default function Planner() {
     let next = eaten;
     for (const x of pastOpen) {
       const meal = shownMeal(x, picked, next).id;
-      setEaten(x.id, meal);
+      eatMeal(x.id, meal);
       ateMeal(x.id, meal, next);
       next = { ...next, [x.id]: meal };
     }
     buzz('tick');
   };
   const toggle = (slot: string, meal: string) => {
-    if (eaten[slot] === meal) return setEaten(slot, null);
-    setEaten(slot, meal);
+    if (eaten[slot] === meal) return eatMeal(slot, null);
+    eatMeal(slot, meal);
     buzz('tick');
     ateMeal(slot, meal, eaten);
   };
@@ -249,31 +239,21 @@ export default function Planner() {
         </PressScale>
       </Rise>
 
-      {/* The day's balance: for each nutrient, the share of today's meals that give it that she has eaten */}
-      <Rise i={1} style={s.card}>
-        <View style={s.rings}>
-          {NUTRIENTS.map((n) => {
-            const planned = slots.filter((x) => shownMeal(x, picked, eaten).tags.includes(n)).length;
-            const got = slots.filter((x) => x.options.find((o) => o.id === eaten[x.id])?.tags.includes(n)).length;
-            if (!planned) return null;
-            return <Ring key={n} label={t.tags[n]} got={got} of={planned} color={RING[n]} said={t.ringSaid(t.tags[n], got, planned)} />;
-          })}
-        </View>
-        {/* For a breastfeeding mother: what she needs a day, from ICMR-NIN, sent by the server (never what she ate) */}
-        {p.need && (
-          <View style={s.need}>
-            <Text style={s.needText}>{note(p.need)}</Text>
-            <View style={s.doneFrom}>
-              <Text style={s.small}>{t.from}</Text>
-              {p.need.source.map((x) => (
-                <PressScale key={x.name} onPress={() => Linking.openURL(x.url)} role="link" style={s.doneLink}>
-                  <Text style={s.needLinkText}>{x.name}</Text>
-                </PressScale>
-              ))}
-            </View>
+      {/* The day's balance (12 Dec, Divya): what she ate, from her log (told to Sakhi, or a ticked plan meal), against
+          her day's need: calories, protein, iron and calcium, worked out on the server from INDB / IFCT 2017 and ICMR-NIN */}
+      {day && (
+        <Rise i={1} style={s.card}>
+          <View style={s.rings}>
+            {RINGS.map(([n, k, unit]) => (
+              <Ring key={n} label={t.tags[n]} got={day.got[k]} of={day.want[k]} color={RING[n]} amount={`${fmt(day.got[k])} ${unit}`}
+                said={t.ringSaid(t.tags[n], fmt(day.got[k]), fmt(day.want[k]), unit)} />
+            ))}
           </View>
-        )}
-      </Rise>
+        </Rise>
+      )}
+
+      {/* What she told Sakhi she ate, its calories and her daily need (all worked out on the server) */}
+      <Energy i={1} />
 
       {/* Meals whose time has passed and aren't ticked: one tap for all of them, not one by one */}
       {pastOpen.length > 0 && (
@@ -421,16 +401,16 @@ export default function Planner() {
   );
 }
 
-// One nutrient's ring: the share of today's meals that give it that she has eaten, as a percentage in the ring's
-// colour. Fills clockwise over 600 ms as she ticks.
+// One nutrient's ring: how much of the day's need she has eaten so far, as a percentage in the ring's colour, with the
+// amount under its name. Fills clockwise over 600 ms. Past 100% the ring is simply full: never red, never "over".
 const RING: Record<Nutrient, string> = ring;
 const RING_R = 23;
 const RING_LEN = 2 * Math.PI * RING_R;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-function Ring({ label, got, of, color, said }: { label: string; got: number; of: number; color: string; said: string }) {
+function Ring({ label, got, of, color, said, amount }: { label: string; got: number; of: number; color: string; said: string; amount: string }) {
   const filled = useSharedValue(0);
   useEffect(() => {
-    filled.set(withTiming(of ? got / of : 0, { duration: 600, easing: EASE_OUT, reduceMotion: ReduceMotion.System }));
+    filled.set(withTiming(of ? Math.min(1, got / of) : 0, { duration: 600, easing: EASE_OUT, reduceMotion: ReduceMotion.System }));
   }, [filled, got, of]);
   const arc = useAnimatedProps(() => ({ strokeDashoffset: RING_LEN * (1 - filled.get()) }));
   return (
@@ -442,11 +422,12 @@ function Ring({ label, got, of, color, said }: { label: string; got: number; of:
             strokeDasharray={`${RING_LEN} ${RING_LEN}`} animatedProps={arc} transform="rotate(-90 26 26)" />
         </Svg>
         <View style={s.ringCenter}>
-          {/* Nothing ticked yet: a dash, not a row of 0% (she likely ate and just hasn't ticked) */}
+          {/* Nothing logged yet: a dash, not a row of 0% (she likely ate and just hasn't told Sakhi) */}
           <Text style={[s.ringNum, { color: got ? color : c.faint }]}>{got ? `${Math.round((of ? got / of : 0) * 100)}%` : '–'}</Text>
         </View>
       </View>
       <Text style={s.ringLabel} numberOfLines={1}>{label}</Text>
+      <Text style={s.ringAmount} numberOfLines={1}>{got ? amount : '–'}</Text>
     </View>
   );
 }
@@ -655,6 +636,7 @@ const s = themed(() => StyleSheet.create({
   ringCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   ringNum: { fontFamily: f.bold, fontSize: 13, fontVariant: ['tabular-nums'] },
   ringLabel: { fontFamily: f.medium, fontSize: 13, color: c.ink },
+  ringAmount: { fontFamily: f.regular, fontSize: 12, color: c.muted, marginTop: -6, fontVariant: ['tabular-nums'] },
 
   // The timeline: a rail of dots joined by a 2 px line; the meal of this hour opens as a blush card
   timeline: { paddingTop: 4 },

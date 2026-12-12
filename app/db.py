@@ -22,10 +22,13 @@ CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, sid TEXT, at TEXT, ki
 CREATE TABLE IF NOT EXISTS vaccines (sid TEXT, stop INTEGER, status TEXT, at TEXT, PRIMARY KEY (sid, stop));
 CREATE TABLE IF NOT EXISTS babies (sid TEXT PRIMARY KEY, name TEXT, sex TEXT, born TEXT, birth_kg REAL);
 CREATE TABLE IF NOT EXISTS feelings (sid TEXT, day TEXT, face INTEGER, PRIMARY KEY (sid, day));
+CREATE TABLE IF NOT EXISTS food_log (id INTEGER PRIMARY KEY, sid TEXT, day TEXT, food TEXT, qty REAL, measure TEXT,
+                                     g REAL, kcal REAL, at TEXT);
 """)
 for column in ("alerts ADD COLUMN done TEXT",       # when the ASHA marked it visited
                "mothers ADD COLUMN profile TEXT",   # her first-run answers and consent, JSON (plan/05)
-               "vaccines ADD COLUMN missed TEXT"):  # the vaccines of a visit she says were missed, JSON list
+               "vaccines ADD COLUMN missed TEXT",   # the vaccines of a visit she says were missed, JSON list
+               "food_log ADD COLUMN meal TEXT"):    # "slot:meal" when it came from ticking a plan meal  # the vaccines of a visit she says were missed, JSON list
     try:
         _conn.execute(f"ALTER TABLE {column}")
     except sqlite3.OperationalError:
@@ -221,5 +224,32 @@ def seed_demo():
 
 
 def forget(sid):
-    for table in ("mothers", "turns", "moods", "alerts", "vaccines", "babies", "feelings"):
+    for table in ("mothers", "turns", "moods", "alerts", "vaccines", "babies", "feelings", "food_log"):
         q(f"DELETE FROM {table} WHERE sid=?", (sid,))
+
+
+# What she ate and drank, by voice (foods.py): one row a dish; water is food "water", qty in glasses, no kcal.
+def add_food(sid, items, meal=None):
+    for it in items:
+        q("INSERT INTO food_log (sid, day, food, qty, measure, g, kcal, at, meal) VALUES (?,?,?,?,?,?,?,?,?)",
+          (sid, today().isoformat(), it["id"], it["qty"], it["measure"], it.get("g"), it.get("kcal"), now(), meal))
+
+
+def update_food(sid, food_id, it):
+    """She corrects the amount of what she just logged ("around 50 grams")."""
+    q("UPDATE food_log SET qty=?, measure=?, g=?, kcal=? WHERE sid=? AND id=?",
+      (it["qty"], it["measure"], it.get("g"), it.get("kcal"), sid, food_id))
+
+
+def forget_meal(sid, slot):
+    """Untick a plan meal time: what it logged today goes."""
+    q("DELETE FROM food_log WHERE sid=? AND day=? AND meal LIKE ?", (sid, today().isoformat(), f"{slot}:%"))
+
+
+def food_day(sid, day=None):
+    return q("SELECT id, food, qty, measure, g, kcal, at, meal FROM food_log WHERE sid=? AND day=? ORDER BY id",
+             (sid, (day or today()).isoformat()))
+
+
+def forget_food(sid, food_id):
+    q("DELETE FROM food_log WHERE sid=? AND id=?", (sid, food_id))

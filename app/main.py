@@ -40,7 +40,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
-from . import brain, db, knowledge, meals, mood, personal, safety, voice  # noqa: E402
+from . import brain, db, energy, foods, knowledge, meals, mood, personal, safety, voice, when  # noqa: E402
 
 HERE = Path(__file__).parent
 CARDS = json.loads((HERE / "cards.json").read_text(encoding="utf-8"))
@@ -55,12 +55,12 @@ TOPIC_HI = {"colostrum": "पहले पीले दूध", "ghutti": "घ�
             "papaya": "पपीते", "cold_foods": "ठंडी चीज़ों", "greens_gas": "हरी सब्ज़ी और गैस", "spit_up": "दूध निकाल देने",
             "less_water": "पानी पीने", "ghee": "घी और लड्डू", "iron_tablet": "आयरन की गोली",
             "bath": "नहाने", "bed_rest": "आराम और चलने", "kajal": "काजल",
-            "crying_nazar": "रोने और नज़र", "food": "खाने"}
+            "crying_nazar": "रोने और नज़र", "food": "खाने", "sore_nipples": "निप्पल के दर्द"}
 TOPIC = {"colostrum": "the first yellow milk", "ghutti": "ghutti and honey", "less_milk": "having less milk", "combine_feeding": "giving formula with your milk",
          "papaya": "eating papaya", "cold_foods": "cold foods", "greens_gas": "greens and gas", "spit_up": "bringing up milk",
          "less_water": "drinking water", "ghee": "ghee and laddoos", "iron_tablet": "the iron tablet",
          "bath": "bathing", "bed_rest": "rest and walking", "kajal": "kajal",
-         "crying_nazar": "crying and nazar", "food": "food"}
+         "crying_nazar": "crying and nazar", "food": "food", "sore_nipples": "sore nipples"}
 ASHA_NAME = os.getenv("ASHA_NAME", "Sunita didi")
 ASHA_PHONE = os.getenv("ASHA_PHONE", "")
 
@@ -125,10 +125,18 @@ LOG_FEED = re.compile(r"\b(just\s+)?(fed|breast\s*fed|nursed)\b|\bfeed(ing)?\s+(
                       r"\bfinished\s+feeding|\bgave\s+(him|her|the\s+baby|baby)\s+(milk|a\s+feed)|"
                       r"\b(doodh|dudh|dooodh)\s+(pila|pilaa)\w*|\bfeed\s+(kara|kar)\s*(diya|di|liya|li|aayi|ayi|ya)?\b|"
                       r"दूध\s*पिला", re.I)
+# Wees and poos, not nappies (12 Dec, Divya): how many nappies a family uses depends on money (cloth, a langot, one
+# stretched long); every mother can count the times her baby wees and poos, which is what MoHFW's own modules ask.
+LOG_WEE = re.compile(r"\b(su\s*su|susu|soo\s*soo|sussu|pishab|peshab|pesab)\s+(ki|kiya|kari|kar\s+(di|diya|li|liya|dee))\b|"
+                     r"\b(did|done|had|does)\b.{0,15}\b(wee|pee)\b|\b(peed|wee'?d)\b|\b(wee|pee)\s+(done|kiya|ki)\b|"
+                     r"(सुसु|सूसू|सू\s*सू|पेशाब)\s*(की|किया|कर)", re.I)
+LOG_POO = re.compile(r"\b(potty|potti|pottie|tatti|latrine|poo|poop)\s+(ki|kiya|kari|kar\s+(di|diya|li|liya|dee)|done)\b|"
+                     r"\b(did|done|had|does)\b.{0,15}\b(poo|poop|potty)\b|\b(pooed|pooped|poo'?d)\b|"
+                     r"(पॉटी|पोटी|टट्टी|लैट्रिन)\s*(की|किया|कर)", re.I)
+# "Changed his nappy" with no wee or poo said: counted as one wee, and she is asked about a poo.
 LOG_NAPPY = re.compile(r"\b(changed|change\s+kiya|change\s+ki|badla|badli|badal\s+di(ya)?)\b.{0,20}\b(nappy|nappies|diaper|langot)|"
                        r"\b(nappy|diaper|langot)\s+(changed|change\s+(kiya|ki|kar\s+di(ya)?)|badla|badli|badal\s+di(ya)?)|"
-                       r"\b(su\s*su|susu|soo\s*soo)\s+(ki|kiya|kar\s+di(ya)?)|"
-                       r"(नैपी|डायपर|लंगोट)\s*(बदल|चेंज)|(सुसु|सूसू)\s*(की|किया|कर)", re.I)
+                       r"(नैपी|डायपर|लंगोट)\s*(बदल|चेंज)", re.I)
 NOT_DONE = re.compile(r"\b(not|never|didn'?t|hasn'?t|haven'?t|won'?t|can'?t|couldn'?t|nahi|nahin|nai|na)\b|"
                       r"n't\b|नहीं|नही(?![\u0900-\u097f])|ना(?![\u0900-\u097f])|\?|"
                       # "fed him but he vomited": there is more to it than a count
@@ -136,17 +144,445 @@ NOT_DONE = re.compile(r"\b(not|never|didn'?t|hasn'?t|haven'?t|won'?t|can'?t|coul
 
 
 def logged(s, said):
-    """A feed or nappy she says she has just done, as a count for the app; None if it isn't a plain statement of one."""
+    """A feed, wee or poo she says the baby has just done, as a count for the app; None if it isn't a plain statement."""
     if len(said.split()) > 12 or NOT_DONE.search(said):
         return None
-    feed, nappy = bool(LOG_FEED.search(said)), bool(LOG_NAPPY.search(said))
-    if not (feed or nappy):
+    feed, wee, poo = (bool(r.search(said)) for r in (LOG_FEED, LOG_WEE, LOG_POO))
+    nappy = not (wee or poo) and bool(LOG_NAPPY.search(said))
+    wee = wee or nappy
+    if not (feed or wee or poo):
         return None
-    log = {k: 1 for k, on in (("feeds", feed), ("nappies", nappy)) if on}
-    en = " and ".join(w for w, on in (("one more feed", feed), ("one more nappy", nappy)) if on)
-    hi = " और ".join(w for w, on in (("एक बार और दूध पिलाया", feed), ("एक और नैपी बदली", nappy)) if on)
+    log = {k: 1 for k, on in (("feeds", feed), ("wees", wee), ("poos", poo)) if on}
+    en = " and ".join(w for w, on in (("one more feed", feed), ("a wee", wee), ("a poo", poo)) if on)
+    hi = " और ".join(w for w, on in (("एक बार और दूध पिलाया", feed), ("एक बार सुसु", wee), ("एक बार पॉटी", poo)) if on)
+    more = L(s, " Tell me if there was a poo too.", " पॉटी भी थी तो बताइए।") if nappy else ""
     return {"kind": "log", "log": log,
-            "say": L(s, f"Noted: {en}. I've added it to today.", f"लिख लिया: {hi}। आज की गिनती में जोड़ दिया।")}
+            "say": L(s, f"Noted: {en}. I've added it to today.", f"लिख लिया: {hi}। आज की गिनती में जोड़ दिया।") + more}
+
+
+# Her tablets by voice (12 Dec, Divya; no photo of the strip for now): "doctor ne calcium di hai", "I take a thyroid
+# tablet" adds it to Ghar's ticks (profile.supplements, the same list as the chips); "calcium le li", "took my iron"
+# ticks it for today. In code, no model. Sakhi never says a dose, when to start or stop, or whether one is safe while
+# feeding: that is her doctor's. A double dose or many pills at once are answered before this (safety.DOUBLE, "mind").
+MED_NAMES = [("iron", r"\b(iron|aayran|ayran|ifa)\b|आयरन"), ("calcium", r"\b(calcium|kalsium|calcium)\b|कैल्शियम|कैल्सियम"),
+             ("vitamin_d", r"\bvitamin\s*d\b|विटामिन\s*डी"), ("multi", r"\bmulti\s*-?\s*vitamins?\b|मल्टी\s*विटामिन"),
+             ("Thyroid", r"\b(thyroid|thyroxine)\b|थायरॉइड|थायराइड"), ("Folic acid", r"\bfolic\b|फोलिक")]
+MED_ANY = re.compile(r"\b(medicines?|meds|tablets?|pills?|goli|goliyan|dawai|davai|dawa|dava)\b|दवाई|दवा|गोली", re.I)
+MED_TOOK = re.compile(r"\b(le\s*li|le\s*liya|le\s*lia|kha\s*li|kha\s*liya|le\s*chuki|took|taken|had)\b|ले\s*ली|ले\s*लिया|खा\s*ली|खा\s*लिया|ले\s*चुकी", re.I)
+MED_ADD = re.compile(r"\bi\s+(take|am\s+taking|'?m\s+taking|have\s+to\s+take|need\s+to\s+take|was\s+given)\b|"
+                     r"\bdoctor\b.{0,30}\b(gave|given|prescribed|ne)\b|\badd\b.{0,25}\b(my|tablets?|medicines?|supplements?|list)\b|"
+                     r"\b(leti|leni|lena|khati|khaati)\s+(hoon|hu|hun|hai|hain|padti)\b|\b(di|diya|likhi|likha)\s+hai\b|"
+                     r"लेती\s*हूँ|लेती\s*हूं|लेनी\s*है|लेना\s*है|दी\s*है|लिखी\s*है", re.I)
+MED_ASK = re.compile(r"\b(did\s+i|have\s+i|kya\s+(maine|mai|main))\b|क्या\s*मैंने", re.I)
+MED_SAY = {"iron": ("iron", "आयरन"), "calcium": ("calcium", "कैल्शियम"), "vitamin_d": ("vitamin D", "विटामिन डी"),
+           "multi": ("multivitamin", "मल्टीविटामिन")}
+
+
+def med_said(sid, s, said):
+    """A tablet she says she takes (added to Ghar's ticks) or has just taken (ticked for today); None otherwise."""
+    if len(said.split()) > 14 or MED_ASK.search(said) or safety.ABOUT_BABY.search(said):
+        return None   # the baby's drops, "did I take…": the normal way
+    p = db.profile(sid)
+    if p is None:
+        return None
+    have = list(p.get("supplements") or [])
+    names = [i for i, rx in MED_NAMES if re.search(rx, said, re.I)]
+    names += [x for x in have if x not in SUPPLEMENTS and x not in names and len(x) > 2
+              and re.search(rf"(?<![\wऀ-ॿ]){re.escape(x)}(?![\wऀ-ॿ])", said, re.I)]   # her own names
+    took = bool(MED_TOOK.search(said)) and not NOT_DONE.search(said) and (names or MED_ANY.search(said))
+    adds = not took and names and MED_ADD.search(said) and not re.search(r"\?|\b(should|can|kya)\b", said, re.I)
+    if not (took or adds):
+        return None
+    hi = s["lang"] == "hi"
+    word = lambda i: MED_SAY[i][hi] if i in MED_SAY else i   # noqa: E731
+    if took and not names:   # "dawai le li": which one, if she takes more than one
+        if len(have) != 1:
+            return {"kind": "general", "say": L(s, "Which one did you take? Say, for example, \"calcium le li\" and I'll tick it.",
+                                                "कौन-सी ली? जैसे \"कैल्शियम ले ली\" कहिए, मैं टिक कर दूँगी।")}
+        names = have
+    new = [x for x in names if x not in have]
+    if new:
+        have = [x for x in SUPPLEMENTS if x in have + new] + [x for x in have + new if x not in SUPPLEMENTS]
+        db.set_profile(sid, p | {"supplements": have[:10]})
+    both = "iron" in have and "calcium" in have and ({"iron", "calcium"} & set(names))
+    apart = L(s, " Iron and calcium are taken at different times, never together.",
+              " आयरन और कैल्शियम अलग-अलग समय पर लेते हैं, कभी साथ नहीं।") if both else ""
+    listed = (" और " if hi else " and ").join(word(x) for x in names)
+    if took:
+        say = L(s, f"Noted: {listed}, ticked for today on Home.", f"लिख लिया: {listed}, आज के लिए होम पर टिक कर दिया।")
+        if new:
+            say += L(s, " I've added it to your tablets too.", " इसे आपकी गोलियों में भी जोड़ दिया।")
+    else:
+        say = L(s, f"Added {listed} to your tablets on Home. Tick it each day, or tell me when you've taken it.",
+                f"{listed} को होम पर आपकी गोलियों में जोड़ दिया। रोज़ टिक कीजिए, या ले लें तो मुझे बताइए।") if new else \
+            L(s, f"{listed.capitalize()} is already on your tablets on Home.", f"{listed} पहले से होम पर आपकी गोलियों में है।")
+        say += L(s, " How much and when is for your doctor to say.", " कितनी और कब लेनी है, ये आपके डॉक्टर बताएँगे।")
+    reply = {"kind": "log", "say": say + apart, "log": {"supplements": have, **({"took": names} if took else {})}}
+    if both:
+        reply["source"] = {"name": "MoHFW", "url": knowledge.SOURCES["mohfw_calcium_2014"]["url"]}
+    return reply
+
+
+# What she ate, by voice (12 Dec, Divya): "do roti aur ek katori dal khayi", "150 gram bhindi", "1 glass doodh piya".
+# Read in code (foods.py) against published tables (INDB, IFCT 2017), never a model's guess; every number is "about".
+# Her weight ("my weight is 62 kilo", "main 62 kilo ki hoon") makes her daily need her own (energy.py, ICMR-NIN).
+WEIGHT_SAID = re.compile(r"(weight|wazan|vazan|vajan|वजन)\D{0,25}?(\d{2,3}(?:\.\d)?)\s*(kg|kgs|kilo|kilos|किलो)?|"
+                         r"(\d{2,3}(?:\.\d)?)\s*(kg|kgs|kilo|kilos|किलो)\b.{0,20}\b(ki|ka|hoon|hun|hu|weigh)\b|"
+                         r"(\d{2,3}(?:\.\d)?)\s*(kg|kilo|किलो)\s*(की|का)", re.I)
+
+
+def need_now(sid):
+    m, p = db.mother(sid), db.profile(sid) or {}
+    return energy.need(p, m["day"] if m else None)
+
+
+def weight_said(sid, s, said):
+    """She tells Sakhi her own weight: kept, and her daily need worked out again. Not her baby's ("baby ka weight")."""
+    text = safety.plain(said)
+    w = WEIGHT_SAID.search(text)
+    if not w or safety.ABOUT_BABY.search(text) or "?" in text:
+        return None
+    kg = float(next(g for g in (w.group(2), w.group(4), w.group(7)) if g))
+    p = db.profile(sid)
+    if p is None or not 30 <= kg <= 150:
+        return None
+    db.set_profile(sid, p | {"weight": kg})
+    n = need_now(sid)
+    return {"kind": "log", "log": {"need": n["kcal"]},
+            "say": L(s, f"Thank you, I've noted {kg:g} kg. {n['how_en']} So you need about {n['kcal']:,} calories a day.",
+                     f"धन्यवाद, मैंने {kg:g} किलो लिख लिया। {n['how_hi']} यानी आपको रोज़ लगभग {n['kcal']:,} कैलोरी चाहिए।"),
+            "source": {"name": "ICMR-NIN, FAO/WHO", "url": energy.SOURCES[0]["url"]}}
+
+
+MEAL_NAME = {o["id"]: (o["name"], o["name_hi"]) for sl in meals.SLOTS for o in sl["options"]}
+SLOT_NAME = {sl["id"]: (sl["title"], sl["title_hi"]) for sl in meals.SLOTS}
+
+
+def food_today(sid):
+    """GET /api/food/today and the voice reply: today's entries (a dish she told Sakhi, or a plan meal she ticked,
+    with its dishes), calories, protein, iron and calcium so far against her day's need, and glasses of water."""
+    rows = [r for r in db.food_day(sid) if r["food"] in foods.FOODS]
+    water = int(sum(r["qty"] for r in db.food_day(sid) if r["food"] == "water"))
+    entries, by_meal = [], {}
+    for r in rows:
+        f = foods.FOODS[r["food"]]
+        it = {"id": r["id"], "food": r["food"], "en": f["en"], "hi": f["hi"], "qty": r["qty"], "measure": r["measure"],
+              "g": r["g"], "kcal": r["kcal"], "at": r["at"], **foods.nutrients(r["food"], r["g"])}
+        if r.get("meal"):   # a ticked plan meal: one entry, its dishes inside
+            slot, meal = r["meal"].split(":", 1)
+            if r["meal"] not in by_meal:
+                by_meal[r["meal"]] = {"kind": "meal", "slot": slot, "meal": meal, "at": r["at"],
+                                      "en": MEAL_NAME.get(meal, (meal, meal))[0], "hi": MEAL_NAME.get(meal, (meal, meal))[1],
+                                      "when_en": SLOT_NAME.get(slot, ("", ""))[0], "when_hi": SLOT_NAME.get(slot, ("", ""))[1],
+                                      "items": []}
+                entries.append(by_meal[r["meal"]])
+            by_meal[r["meal"]]["items"].append(it)
+        else:
+            entries.append({"kind": "food", **it})
+    for e in entries:
+        if e["kind"] == "meal":
+            for k in ("kcal",) + foods.NUTR:
+                e[k] = round(sum(i[k] or 0 for i in e["items"]), 1 if k != "kcal" else None)
+    n, p = need_now(sid), db.profile(sid) or {}
+    m = db.mother(sid)
+    want = {"kcal": n["kcal"], **energy.nutrient_need(p, m["day"] if m else None)}
+    got = {"kcal": int(sum(r["kcal"] or 0 for r in rows)),
+           **{k: round(sum(foods.nutrients(r["food"], r["g"])[k] or 0 for r in rows), 1) for k in foods.NUTR}}
+    return {"entries": entries, "items": [i for e in entries for i in (e["items"] if e["kind"] == "meal" else [e])],
+            "kcal": got["kcal"], "got": got, "want": want, "water": water,
+            "meals": {e["slot"]: e["meal"] for e in entries if e["kind"] == "meal"},   # Ghar's ticks, from the log
+            "need": {k: n[k] for k in ("kcal", "own", "level", "how_en", "how_hi", "sources")},
+            "source": [{"name": "INDB · IFCT 2017 (ICMR-NIN)", "url": foods.DATA["sources"]["INDB"]},
+                       *energy.NUTR_SOURCES]}
+
+
+# How her day goes (12 Dec, Divya): the WHO formula needs it. Asked in the first run; if she skipped it, once, the first
+# time she logs food. Her answer: resting / sitting / on my feet / very active, in her words.
+MOVE_ASK = ("One question so your number is your own: how does your day usually go? Mostly resting or sitting, on your "
+            "feet a fair bit, or very active?",
+            "एक सवाल, ताकि ये हिसाब आपका अपना हो: आपका दिन आमतौर पर कैसा जाता है? ज़्यादातर आराम या बैठे रहना, काफ़ी "
+            "चलना-फिरना, या बहुत ज़्यादा मेहनत?")
+MOVE = [("vigorous", re.compile(r"\b(very\s+active|heavy\s+work|hard\s+work|third|last|bahut\s+(mehnat|kaam)|khet|field|labou?r)\b|"
+                                r"बहुत\s*(मेहनत|काम)|खेत", re.I)),
+        ("moderate", re.compile(r"\b(on\s+my\s+feet|fair\s+bit|walk\w*|moving|active|housework|ghar\s+ka\s+kaam|"
+                                r"chalna|chalti|chal\s+phir|kaafi|kafi|second|middle|beech)\b|चल|घर\s*का\s*काम|काफ़ी|काफी", re.I)),
+        ("light", re.compile(r"\b(rest\w*|sitting|sit|lying|bed|first|mostly|aaram|araam|baithi|baith\w*|let\w*)\b|"
+                             r"आराम|बैठ|लेट", re.I))]
+
+
+def move_said(sid, s, said):
+    """Her answer to MOVE_ASK: saved, and her day's need worked out again. None if it isn't an answer."""
+    if not s.pop("move_ask", False) or len(said.split()) > 15:
+        return None
+    level = next((k for k, rx in MOVE if rx.search(said)), None)
+    if not level:
+        return None
+    db.set_profile(sid, (db.profile(sid) or {}) | {"activity": level})
+    n = need_now(sid)
+    return {"kind": "log", "say": L(s, f"Thank you. Your own number: about {n['kcal']:,} calories a day. {n['how_en']}",
+                                    f"धन्यवाद। आपका अपना हिसाब: रोज़ लगभग {n['kcal']:,} कैलोरी। {n['how_hi']}"),
+            "log": {"need": n["kcal"]}, "source": {"name": "FAO/WHO/UNU 2004", "url": energy.SOURCES[0]["url"]}}
+
+
+def move_question(sid, s):
+    """The movement question, once ever, when her need still uses a guessed activity; "" otherwise."""
+    p = db.profile(sid) or {}
+    if energy.level_of(p) or p.get("move_asked"):
+        return ""
+    db.set_profile(sid, p | {"move_asked": True})
+    s["move_ask"] = True
+    return " " + L(s, *MOVE_ASK)
+
+
+THATS_IT = re.compile(r"\b(that'?s\s+it|that'?s\s+all|nothing\s+else|bas|itna\s+hi|bas\s+itna)\b|बस", re.I)
+
+
+def food_logged(sid, s, said):
+    """What she says she ate, logged with its calories; None if it isn't a plain "I ate / drank ..."."""
+    text = safety.plain(said).lower()
+    last = s.pop("food_last", None)   # the dish she logged last turn: "around 50 grams" changes its amount
+    if s.pop("sabzi_ask", False) and "?" not in said:
+        if foods.DISH.search(text):
+            said = f"{said} khaya"   # her answer to "which sabzi was it?"
+        elif foods.FEW.search(text) or THATS_IT.search(said):   # "just a few veggies, tomatoes and onions, that's it"
+            return {"kind": "log", "say": L(s, "Got it: a few vegetables add very little, so I've kept the count as it is.",
+                                            "ठीक है: थोड़ी सब्ज़ियों से बहुत कम फ़र्क पड़ता है, इसलिए गिनती वैसी ही रखी है।")}
+    if last and len(said.split()) <= 8 and "?" not in said and not (foods.DISH.search(text) or foods.SABZI.search(text)
+                                                                       or foods.WATER.search(text)):
+        num, measure, grams = foods.amount(text)
+        f = foods.FOODS[last["food"]]
+        if grams or (num and measure) or (num and f["measure"] == "piece"):
+            it = foods.item(last["food"], num, measure, grams)
+            if it["kcal"] is not None:
+                db.update_food(sid, last["id"], it)
+                now = food_today(sid)
+                s["food_last"] = last
+                return {"kind": "log", "say": L(
+                    s, f"Updated: {foods.said_as(it, False)}, about {it['kcal']:,} calories. So far today about {now['kcal']:,}.",
+                    f"बदल दिया: {foods.said_as(it, True)}, लगभग {it['kcal']:,} कैलोरी। आज अब तक लगभग {now['kcal']:,}।"),
+                    "log": {"food": [{"id": it["id"], "kcal": it["kcal"]}], "kcal_today": now["kcal"]}}
+    got = foods.read(said)
+    if got is None or not db.mother(sid):
+        return None
+    hi = s.get("lang") == "hi"
+    counted = [i for i in got["items"] if i["kcal"] is not None]
+    db.add_food(sid, counted + ([{"id": "water", "qty": got["water"], "measure": "glass"}] if got["water"] else []))
+    if counted:   # so "around 50 grams" next can change it
+        row = [r for r in db.food_day(sid) if r["food"] == counted[-1]["id"]][-1]
+        s["food_last"] = {"id": row["id"], "food": row["food"]}
+    now = food_today(sid)
+    parts = []
+    if counted:
+        said_list = [foods.said_as(i, hi) for i in counted]   # "1 orange, half apple and half pomegranate"
+        names = (", ".join(said_list[:-1]) + (" और " if hi else " and ") + said_list[-1]) if len(said_list) > 1 else said_list[0]
+        kcal = sum(i["kcal"] for i in counted)
+        parts.append(L(s, f"Noted: {names}, about {kcal:,} calories.", f"लिख लिया: {names}, लगभग {kcal:,} कैलोरी।"))
+        if "?" not in said:   # a question after it gets the day's totals in its own answer
+            parts.append(L(s, f"So far today about {now['kcal']:,}; you need about {now['need']['kcal']:,} a day.",
+                           f"आज अब तक लगभग {now['kcal']:,}; आपको रोज़ लगभग {now['need']['kcal']:,} चाहिए।"))
+        guess = [i for i in counted if i["assumed"] and i["measure"] != "piece"]
+        if guess:
+            g = guess[0]
+            parts.append(L(s, f"I counted {foods.said_as(g, False)}: tell me if it was more.",
+                           f"मैंने {foods.said_as(g, True)} गिना है: ज़्यादा थी तो बता दीजिए।"))
+    if got["water"]:
+        parts.append(L(s, f"And {got['water']} glass{'es' if got['water'] > 1 else ''} of water: {now['water']} today.",
+                       f"और {got['water']} गिलास पानी: आज {now['water']} गिलास।"))
+    for i in got["items"]:
+        if i["kcal"] is None and i["measure"] == "piece":
+            parts.append(L(s, f"How many {i['en']} were there? Then I can count them.",
+                           f"{i['hi']} कितने थे? बताइए तो मैं उन्हें भी गिन लूंगी।"))
+        elif i["kcal"] is None:
+            parts.append(L(s, f"Tell me roughly how many grams of {i['en']} and I can count them.",
+                           f"{i['hi']} लगभग कितने ग्राम थे, बताइए तो मैं उन्हें भी गिन लूंगी।"))
+    if got["sabzi"]:
+        s["sabzi_ask"] = True
+        parts.append(L(s, "Which sabzi was it? Then I can count it too.", "कौन सी सब्ज़ी थी? बताइए तो वो भी गिन लूंगी।"))
+    if got["unknown"]:
+        names = " और ".join(got["unknown"]) if hi else " and ".join(got["unknown"])
+        parts.append(L(s, f"{names[0].upper() + names[1:]} isn't in my food list yet, so I haven't counted it.",
+                       f"{names} अभी मेरी खाने की सूची में नहीं है, इसलिए मैंने इसे नहीं गिना।"))
+    if counted and "?" not in said:
+        parts.append(move_question(sid, s).strip())
+    reply = {"kind": "log", "say": " ".join(x for x in parts if x),
+             "log": {"food": [{"id": i["id"], "kcal": i["kcal"]} for i in counted], "water": got["water"],
+                     "kcal_today": now["kcal"], "need": now["need"]["kcal"]},
+             "source": {"name": "INDB · IFCT 2017 (ICMR-NIN)", "url": foods.DATA["sources"]["INDB"]}}
+    # "I'm having a fruit bowl. What else should I eat today?": the question too, the normal way, after the log
+    asked = " ".join(x for x in foods.SENTENCE.split(said.strip()) if "?" in x)
+    if asked:
+        more = handle(sid, asked)
+        if more.get("say") and more.get("kind") not in ("off_topic", "silence"):
+            reply["say"] += " " + more["say"]
+            reply["source"] = more.get("source") or reply["source"]
+    return reply
+
+
+# "What should I eat more today?" / "aur kya khaun?" (12 Dec, a live test): what is left of her day's calories and
+# protein, from her log, and her plan's next meals, each the choice with more protein, with its calories. In code.
+WHAT_MORE = re.compile(r"\b(what|kya)\b.{0,25}\b(eat|have|khaun|khau|khaaun|khana)\b.{0,30}\b(more|else|aur|fulfil\w*|"
+                       r"fill|complete|calor\w*|protein|left|baaki|baki)\b|\b(fulfil\w*|fill|complete|reach|poori|puri)\b.{0,20}"
+                       r"\b(calor\w*|protein)|\baur\s+kya\s+(khaun|khau|khaaun|khaoon)\b|(और)\s*क्या\s*खाऊ|क्या\s*और\s*खाऊ", re.I)
+
+
+def what_more(sid, s, said):
+    """What is left today and what to eat next, from her log and her plan; None if this isn't that question."""
+    if not WHAT_MORE.search(said) or not db.mother(sid):
+        return None
+    now, plan = food_today(sid), food_plan(sid)
+    got, want = now["got"], now["want"]
+    left_k, left_p = max(0, want["kcal"] - got["kcal"]), max(0, round(want["protein_g"] - got["protein_g"]))
+    say = L(s, f"So far today about {got['kcal']:,} of your {want['kcal']:,} calories, and {got['protein_g']:g} g of your "
+               f"{want['protein_g']} g protein.",
+            f"आज अब तक लगभग {got['kcal']:,} कैलोरी, आपकी {want['kcal']:,} में से, और {got['protein_g']:g} ग्राम प्रोटीन, "
+            f"{want['protein_g']} ग्राम में से।")
+    if not left_k:
+        return {"kind": "general", "say": say + L(s, " You've had about what you need today. Eat when you're hungry: "
+                                                     "feeding your baby makes you hungry, and that's fine.",
+                                                  " आज जितना चाहिए, उतना लगभग खा लिया। भूख लगे तो खाइए: दूध पिलाने से भूख "
+                                                  "लगती है, और ये ठीक है।")}
+    say += L(s, f" Still to go: about {left_k:,} calories and {left_p} g protein.",
+             f" अभी बाकी: लगभग {left_k:,} कैलोरी और {left_p} ग्राम प्रोटीन।")
+    hour = int(db.now()[11:13])
+    nxt = [sl for sl in plan.get("slots", []) if sl["hour"] > hour and sl["id"] not in now["meals"]][:2]
+    picks = []
+    for sl in nxt:   # of the meal time's choices, the one with more protein
+        best = max(sl["options"][:2], key=lambda o: sum(i["protein_g"] or 0 for i in foods.meal_items(o["id"]) or []))
+        k = sum(i["kcal"] or 0 for i in foods.meal_items(best["id"]) or [])
+        picks.append(L(s, f"{sl['title']} ({sl['time']}): {best['en'][0].lower() + best['en'][1:]}, about {k:,} calories",
+                       f"{sl['title_hi']} ({sl['time_hi']}): {best['hi']}, लगभग {k:,} कैलोरी"))
+    if picks:
+        say += L(s, " Next on your plan: ", " आपके प्लान में आगे: ") + "; ".join(picks) + "."
+    else:
+        say += L(s, " Your food plan on Nutrition has ideas for each meal time.", " न्यूट्रिशन पर आपके फ़ूड प्लान में हर समय के लिए सुझाव हैं।")
+    return {"kind": "general", "say": say, "source": {"name": "INDB · IFCT 2017 · ICMR-NIN", "url": foods.DATA["sources"]["INDB"]}}
+
+
+# "How many calories so far?" / "kitni calorie hui?" / "how many calories in a laddoo?": answered in code from her log
+# and foods.json, never by a model (12 Dec: in a live test the model made up "20 g chana is about 30-35 calories").
+CAL_ASK = re.compile(r"\b(how\s+(much|many)\s+calor\w*|calor\w*\s+(so\s+far|till\s+now|until\s+now|today|total|count)|"
+                     r"total\s+calor\w*|kitni\s+(calor\w*|kcal)|(calor\w*|kcal)\s+kitni|kitna\s+kha\w*\s+(aaj|ab\s+tak))\b|"
+                     r"कितनी\s*कैलोरी|कैलोरी\s*कितनी", re.I)
+MINE = re.compile(r"\b(i|i'?ve|me|my|you|maine|mai|main|mera|meri|aaj|today|so\s+far|till\s+now|ab\s+tak|eaten|had|"
+                  r"khaya|khayi)\b|मैंने|आज|अब\s*तक", re.I)
+
+
+def calories_said(sid, s, said):
+    """Her calories today, or one dish's, in code; None if this isn't a calorie question."""
+    if not CAL_ASK.search(said) or not db.mother(sid):
+        return None
+    text = safety.plain(said).lower()
+    dish = foods.DISH.search(text)
+    src = {"name": "INDB · IFCT 2017 (ICMR-NIN)", "url": foods.DATA["sources"]["INDB"]}
+    if dish and not MINE.search(said):   # "how many calories in a laddoo?"
+        it = foods.item(foods.ALIAS[re.sub(r"\s+", " ", dish.group(1))], None, None, None)
+        if it["kcal"] is None:
+            return {"kind": "general", "source": src, "say": L(
+                s, f"It depends on how much: {foods.FOODS[it['id']]['kcal100']:.0f} calories in 100 g of {it['en']}.",
+                f"ये मात्रा पर निर्भर है: 100 ग्राम {it['hi']} में {foods.FOODS[it['id']]['kcal100']:.0f} कैलोरी।")}
+        return {"kind": "general", "source": src, "say": L(
+            s, f"{foods.said_as(it, False).capitalize()} is about {it['kcal']:,} calories.",
+            f"{foods.said_as(it, True)} में लगभग {it['kcal']:,} कैलोरी होती है।")}
+    now = food_today(sid)
+    need = now["need"]["kcal"]
+    if re.search(r"\b(need|needed|should|chahiye|zaroorat)\b|चाहिए|ज़रूरत|जरूरत", said, re.I):   # "how many do I need?"
+        n = now["need"]
+        return {"kind": "general", "source": {"name": " · ".join(x["name"] for x in n["sources"]), "url": n["sources"][0]["url"]},
+                "say": L(s, f"About {need:,} calories a day. {n['how_en']}", f"रोज़ लगभग {need:,} कैलोरी। {n['how_hi']}") +
+                ("" if n["own"] else L(s, " Tell me your weight and I'll make it your own number.",
+                                       " अपना वज़न बताइए, तो मैं आपका अपना हिसाब बना दूँगी।"))}
+    if not now["items"]:
+        return {"kind": "general", "say": L(
+            s, f"Nothing noted yet today. Tell me what you ate, like \"two rotis and a katori dal\". You need about {need:,} a day.",
+            f"आज अभी कुछ नहीं लिखा। बताइए क्या खाया, जैसे \"दो रोटी और एक कटोरी दाल\"। आपको रोज़ लगभग {need:,} कैलोरी चाहिए।")}
+    hi = s.get("lang") == "hi"
+    names = (" और " if hi else ", ").join(foods.said_as(i, hi) for i in now["items"] if i["kcal"] is not None)
+    return {"kind": "general", "source": src, "say": L(
+        s, f"So far today about {now['kcal']:,} calories, from what you told me: {names}. You need about {need:,} a day.",
+        f"आज अब तक लगभग {now['kcal']:,} कैलोरी, जो आपने बताया उससे: {names}। आपको रोज़ लगभग {need:,} चाहिए।")}
+
+
+# Appointments by voice (12 Dec, Divya): "save my vaccine appointment for 3rd January", "doctor ka appointment kal 11
+# baje hai", "15 जनवरी को डॉक्टर के पास जाना है". The date and time are read in code (when.py); no date: Sakhi asks
+# for it. Saved to her calendar (Safar's "Coming up"), where the phone reminds her the day before.
+PLAN_GATE = re.compile(r"\b(appointments?|appt|check\s*-?\s*ups?|visit|doctor|dr|clinic|hospital|vaccines?|"
+                       r"vaccination|teeka|tika|teekakaran|injection|stitch(es)?|tanke|remind|yaad\s*dila\w*|"
+                       r"yaad\s*rakh\w*|save|likh\s*lo|note)\b|अपॉइंटमेंट|डॉक्टर|अस्पताल|टीका|टीके|याद", re.I)
+PLAN_SAVE = re.compile(r"\b(appointments?|appt|check\s*-?\s*ups?|visit|doctor|clinic|hospital|vaccines?|vaccination|"
+                       r"teeka|tika|injection|tanke|stitch(es)?)\b|अपॉइंटमेंट|डॉक्टर|अस्पताल|टीका|टीके", re.I)
+NEXT_PLAN = re.compile(r"\b(next|agla|agli|agle|upcoming)\b.{0,30}\b(appointments?|visit|check\s*-?\s*up|doctor|"
+                       r"vaccines?|teeka|tika|plans?)\b|\b(when|kab)\b.{0,30}\b(appointments?|check\s*-?\s*up|doctor|"
+                       r"visit)\b|अगला.{0,20}(अपॉइंटमेंट|टीका|डॉक्टर)|(अपॉइंटमेंट|डॉक्टर).{0,20}कब", re.I)
+PLAN_KIND = [(re.compile(r"vaccin|teeka|tika|injection|टीका|टीके", re.I), ("Vaccine visit", "टीके की विज़िट")),
+             (re.compile(r"stitch|tanke|टांके", re.I), ("Stitches check", "टांकों की जांच")),
+             (re.compile(r"check\s*-?\s*up|चेकअप", re.I), ("Check-up", "चेकअप")),
+             (re.compile(r"doctor|dr\b|clinic|hospital|डॉक्टर|अस्पताल", re.I), ("Doctor's visit", "डॉक्टर के पास"))]
+MONTH_EN = "January February March April May June July August September October November December".split()
+MONTH_HI = "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split()
+WEEK_EN = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
+WEEK_HI = "सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार".split()
+
+
+def day_said(s, d, time=None):
+    """"Saturday, 3 January at 10:30" / "शनिवार, 3 जनवरी, 10:30 बजे"."""
+    at = L(s, f" at {time}", f", {time} बजे") if time else ""
+    return L(s, f"{WEEK_EN[d.weekday()]}, {d.day} {MONTH_EN[d.month - 1]}", f"{WEEK_HI[d.weekday()]}, {d.day} {MONTH_HI[d.month - 1]}") + at
+
+
+def save_plan(sid, date, title, time=None):
+    """One plan on her calendar (the app's tap and Talk both come here). None if it can't be saved."""
+    m, title = db.mother(sid), " ".join(title.split())[:60]
+    today = db.today()
+    if not m or not title or (time and not CLOCK.fullmatch(time)) or not today <= date <= today + db.dt.timedelta(days=400):
+        return None
+    p = db.profile(sid) or {}
+    plan = {"id": os.urandom(4).hex(), "date": date.isoformat(), "title": title, "time": time or None}
+    db.set_profile(sid, p | {"plans": (p.get("plans") or [])[-49:] + [plan]})   # ponytail: 50 kept, oldest go first
+    return plan
+
+
+def plan_said(sid, s, said):
+    """She tells Sakhi an appointment: saved, or "which date?" if she didn't say one. Or she asks for the next one."""
+    text = safety.plain(said)
+    if s.get("plan_ask") and (d := when.date_in(text, db.today())):   # her answer to "which date is it?"
+        title = s.pop("plan_ask")
+    elif NEXT_PLAN.search(text):
+        return next_plans(sid, s)
+    elif PLAN_SAVE.search(text) and PLAN_GATE.search(text) and "?" not in text and not foods.EAT.search(text):
+        d = when.date_in(text, db.today())
+        en, hi = next((t for pattern, t in PLAN_KIND if pattern.search(text)), ("Appointment", "अपॉइंटमेंट"))
+        title = L(s, en, hi)
+        if not d:
+            if when.PAST.search(text):   # "I went to the doctor yesterday": not a plan, answered the normal way
+                return None
+            s["plan_ask"] = title
+            return {"kind": "general", "say": L(s, f"Which date is the {en.lower()}? I'll save it.",
+                                                f"{hi} किस तारीख़ को है? मैं लिख लूंगी।")}
+    else:
+        return None
+    tm = when.time_in(text)
+    plan = save_plan(sid, d, title, tm)
+    if not plan:
+        return None
+    return {"kind": "log", "log": {"plan": plan},
+            "say": L(s, f"Saved: {title.lower() if title[0].isupper() else title} on {day_said(s, d, tm)}. I'll remind you "
+                        "the day before. You'll see it in Journey.",
+                     f"लिख लिया: {title}, {day_said(s, d, tm)}। एक दिन पहले याद दिला दूंगी। यह सफ़र में दिखेगा।")}
+
+
+def next_plans(sid, s):
+    """"When is my next appointment?": her saved plans ahead, and the baby's next vaccine visit."""
+    m = db.mother(sid)
+    today = db.today().isoformat()
+    ahead = [x for x in sorted((db.profile(sid) or {}).get("plans") or [], key=lambda x: (x["date"], x.get("time") or ""))
+             if x["date"] >= today][:2]
+    lines = [f"{x['title']}: {day_said(s, db.dt.date.fromisoformat(x['date']), x.get('time'))}" for x in ahead]
+    if m and (v := next_vaccine(sid, m["day"])):
+        lines.append(L(s, f"the next vaccine visit is {v['when']}", f"अगली टीके की विज़िट {v['when_hi']} है"))
+    if not lines:
+        return {"kind": "general", "say": L(s, "Nothing is saved yet. Tell me the date and I'll save it.",
+                                            "अभी कुछ लिखा नहीं है। तारीख़ बताइए, मैं लिख लूंगी।")}
+    return {"kind": "general", "say": L(s, "Coming up: ", "आगे: ") + "; ".join(lines) + L(s, ".", "।")}
 
 
 # What she tells Sakhi about her food, kept (9 Dec, Divya): "no eggs on Tuesday and Thursday", "I don't eat karela",
@@ -377,7 +813,7 @@ SWEET_SUGAR = ("With your high sugar, it's best to leave {food} out: it is mostl
                "कुछ खाने का मन हो तो भुना चना, थोड़े मेवे या कोई फल लीजिए।")
 
 
-IN_SCOPE_WORDS = re.compile(r"\b(fever|bleed\w*|blood|pain|stitch\w*|wound|milk|feed\w*|breast\w*|baby|bacch\w*|nappy|"
+IN_SCOPE_WORDS = re.compile(r"\b(fever|bleed\w*|blood|pain|stitch\w*|wound|milk|feed\w*|breast\w*|baby|bacch\w*|nappy|wee|pee|poo|poop\w*|potty|susu|"
                             r"health|feel\w*|better|score|question|explain|"
                             r"diaper|sleep\w*|period|headache|dizzy|tired|weak|mood|sad|cry\w*|eat|food|khana|doodh|"
                             r"bukhaar|dard|remember|eggs?)\b|बुखार|दर्द|दूध|बच्च|खाना", re.I)
@@ -404,6 +840,10 @@ NOT_A_NAME = {"is", "not", "hai", "and", "aur", "the", "a", "sakhi", "saki"}
 
 
 # She feels guilty about how she feeds (11 Dec eval): the guilt is eased first, then the card.
+# Sore, cracked or bleeding nipples (a feeding problem, not danger: safety.NOT_BLEEDING) → the NHS card, in code.
+SORE_NIPPLE = re.compile(r"(nipples?|nippal|niple|निप्पल|चूची)\W*(?:\w+\W+){0,8}?(sore|pain\w*|hurt\w*|crack\w*|wound|bleed\w*|blood|"
+                         r"dard|ghaa?v|ghao|chhal\w*|chal[ae]|phat\w*|fat\s+ga\w*|khoon|दर्द|घाव|छाल|फट|ख़ून|खून)"
+                         r"|(sore|crack\w*|bleeding|dard|दर्द|घाव|फटे)\W+(?:\w+\W+){0,3}?(nipples?|nippal|निप्पल)", re.I)
 GUILT = re.compile(r"\b(guilt\w*|failed|failing|bad\s+mother|ashamed|feel\s+bad)\b|bura\s+lag|शर्म|बुरी\s+माँ", re.I)
 GUILT_SAY = ("Please don't feel guilty: how you feed your baby is your choice, made with your doctor. ",
              "आप ख़ुद को दोषी मत समझिए: बच्चे को कैसे पिलाना है, ये आपका फ़ैसला है, डॉक्टर के साथ मिलकर। ")
@@ -517,11 +957,16 @@ lists, no markdown. It is read aloud, so write it the way it is said.
   Answer only what she asked: do not bring up other topics. If the baby's sleep comes up: a baby always sleeps on
   its back, never on its side or tummy; if she shares her bed, no pillows or heavy covers near the baby, and never
   call it risk-free. Never give medicine names, brands or doses, and never diagnose.
+- Never give a calorie number or estimate for any food or meal: Sakhi's calorie numbers come only from her food log,
+  worked out in code. If she asks, say she can tell you what she ate, like "two rotis and a katori dal", and you'll
+  count it.
+- Never say you noted, logged, saved, updated or changed anything (her food, an amount, a tablet, a plan): only the
+  app does that, and it says so itself. Never ask her how many grams or pieces of something to "estimate calories".
 - Do not forbid what a doctor may advise her (formula when milk is low, a family planning method): give the plain
   facts and her options.
 - Feeding is hers to decide, with her doctor: her milk, formula or both. Never push her to breastfeed more, never
   make formula sound like failing, and never blame her milk. If she worries about her milk, say many mothers do,
-  then what shows the baby is getting enough (wet nappies, swallowing, a calm baby after feeds) and to ask early.
+  then what shows the baby is getting enough (wees and poos, swallowing, a calm baby after feeds) and to ask early.
   If she feels guilty about formula, ease the guilt: how she feeds is hers to decide; never call formula as good as
   her milk, and never say what her baby is or isn't getting ("your baby is getting enough" is never yours to say).
   Stopping breastfeeding is her choice too, never wrong. A baby under six months has only milk (hers or formula):
@@ -538,6 +983,8 @@ lists, no markdown. It is read aloud, so write it the way it is said.
 - If she says she is in pain without saying what it is, or says pain next to a feeling ("I'm in pain and sad"), ask
   about the pain first: where it is, how bad, and whether it is getting worse; then the feeling. When she names the
   problem (sore nipples, full breasts, her stitches), answer it: what helps, and when to see a doctor.
+- Sore or cracked nipples: never suggest oil, cream or feeding from one side only. The usual cause is the baby's latch
+  (NHS): keep feeding or express by hand, and her doctor or nurse checks the latch.
 - Never say what a food, drink or herb does to her milk (more, less, thicker, "doesn't affect it") unless the facts
   given say so. Never call a herb or home remedy (ajwain water, methi, saunth) safe or unsafe unless the facts say so:
   say there is no strong proof either way, and that small kitchen amounts are common. Never guess why something happened to her or the baby ("it probably didn't get enough milk").
@@ -1033,6 +1480,10 @@ def handle(sid, said):
             say += L(s, " And no, I won't bring this up again, and nothing is ever sent to anyone.",
                      " और नहीं, मैं ये बात दोबारा नहीं छेड़ूँगी, और किसी को कुछ नहीं भेजा जाता।")
         return {"kind": "danger", "say": say, "call": L(s, h["call"], h["call_hi"]), "tell": None, "hospital": False}
+    if safety.DOUBLE.search(safety.plain(said)):   # a tablet twice by mistake: the poisons centre (safety.py)
+        h, baby = safety.POISON_HELP, bool(safety.ABOUT_BABY.search(said))
+        return {"kind": "danger", "say": L(s, h["baby"], h["baby_hi"]) if baby else L(s, h["say"], h["say_hi"]),
+                "call": L(s, h["call"], h["call_hi"]), "tell": None, "hospital": baby}
     if (m0 := db.mother(sid)) and (who := who_she_said(sid, s, said, m0)):   # her name, her baby's name, her day
         return who
     if MOOD_WHY.search(said) and not MOOD_LATER.search(said):
@@ -1052,7 +1503,7 @@ def handle(sid, said):
     if FORGET_ASK.search(said) and db.mother(sid):
         s["forget"] = True
         return {"kind": "general", "say": L(s, *FORGET_SAY)}
-    if BYE.search(said):   # before the offer: "Ok, sure. Bye bye" is a goodbye, not a yes to the mood check
+    if BYE.search(said) and not CAL_ASK.search(said):   # "bye. Tell me how many calories I had": the calories; before the offer: "Ok, sure. Bye bye" is a goodbye, not a yes to the mood check
         s.update(mood=None, scores=[], offer=None, paused=None)
         return {"kind": "bye", "say": L(s, *BYE_SAY)}
     if HOW_KNOW.search(said):
@@ -1094,6 +1545,20 @@ def handle(sid, said):
         return reply
     if reply := logged(s, said):   # "just fed him", "doodh pila diya": counted, nothing more to say
         return reply
+    if reply := med_said(sid, s, said):   # "calcium le li", "doctor ne calcium di hai": Ghar's tablet ticks
+        return reply
+    if reply := plan_said(sid, s, said):   # "save my vaccine appointment for 3rd January": on her calendar
+        return reply
+    if reply := weight_said(sid, s, said):   # "my weight is 62 kilo": her daily need becomes her own
+        return reply
+    if reply := food_logged(sid, s, said):   # "do roti aur ek katori dal khayi": counted in code, with calories
+        return reply
+    if reply := move_said(sid, s, said):   # her answer to "how does your day usually go?": the WHO activity level
+        return reply
+    if reply := what_more(sid, s, said):   # "what should I eat more today?": what's left, and her plan's next meals
+        return reply
+    if reply := calories_said(sid, s, said):   # "how many calories so far?": from her log, never a model's guess
+        return reply
     if "sugar" in ((db.profile(sid) or {}).get("problems") or []) and (sweet := SWEET_ASK.search(said)) \
             and not NO_SWEET.search(said):
         food = sweet.group(0).lower()
@@ -1122,6 +1587,8 @@ def handle(sid, said):
         intent = {"intent": "mood"}
     elif ELDERS.search(said):
         intent = {"intent": "elders"}
+    elif SORE_NIPPLE.search(safety.plain(said)):
+        intent = {"intent": "card", "card": "sore_nipples"}   # in code: NHS's words, never a model's remedy
     else:
         cards = "\n".join(f"{c['id']}: {c['myth']}" for c in CARDS)
         intent = brain.ask_json(ROUTER.format(cards=cards), with_context(sid, said))
@@ -1170,8 +1637,10 @@ def handle(sid, said):
             what = "other"
         else:
             return ask_kitchen(sid, s)
-    if what == "greeting":
+    if what == "greeting" and ONLY_HELLO.search(said):
         return greet(sid, s, m)
+    if what == "greeting":
+        what = "other"   # "Hi, no nothing": a hello with her answer in it is answered (12 Dec: Sakhi greeted her again)
     if what == "chat":
         got = word(CHAT.format(name=m["name"] if m else "the mother", script=SCRIPT[lang_code(s["lang"])]),
                              with_context(sid, said))
@@ -1351,6 +1820,11 @@ def kitchen_answer(sid, s, said):
             "source": {"name": meals.DATA["source"], "url": meals.DATA["url"]}}
 
 
+# A message that is only a hello. The router's "greeting" with anything more in it is answered the normal way.
+ONLY_HELLO = re.compile(r"^\W*((hi+|hello|hey|hai|namaste|namaskar|pranam|ram\s*ram|good\s+(morning|afternoon|evening|night)|"
+                        r"sakhi|ji|नमस्ते|नमस्कार|प्रणाम|राम\s*राम|सखी|जी)\W*)+$", re.I)
+
+
 def greet(sid, s, m):
     """A hello in the middle of a conversation: a short hello back, never the whole opening again."""
     if not m:
@@ -1462,7 +1936,8 @@ def about(s):
 def respond(sid, said):
     try:
         # What she says about her food is kept first, so this very answer follows it ("no eggs on Tuesday: dinner?")
-        memo = remember(sid, session(sid), said) if PREF_GATE.search(said) and not safety.kinds(said) else None
+        memo = remember(sid, session(sid), said) if PREF_GATE.search(said) and not safety.kinds(said) \
+            and not PLAN_SAVE.search(said) else None
         later = MOOD_LATER.search(said) and not safety.kinds(said)
         if later:   # she puts the mood check off: nothing scored, it stays due, and the rest of her words are answered
             session(sid).update(mood=None, scores=[], offer=None, paused=None)
@@ -1603,6 +2078,11 @@ class Consent(BaseModel):
     tell_mood: bool = True   # after a high mood score, offer to tell her trusted person
 
 
+SUPPLEMENTS = ("iron", "calcium", "vitamin_d", "multi")   # Ghar's "Today's care" ticks only the ones she added herself
+SUPP_WORDS = {"iron": "iron", "calcium": "calcium", "vitamin d": "vitamin_d", "multivitamin": "multi"}
+SUPP_OK = re.compile(r"[^\w\s\u0900-\u097F+.-]")   # her own name for one: letters (Devanagari with its vowel signs), digits
+
+
 class FirstRun(BaseModel):
     """Her seven answers (* = she may skip) and her consent."""
     sid: str = Field(min_length=1, max_length=64)
@@ -1616,6 +2096,9 @@ class FirstRun(BaseModel):
     baby_sex: Literal["girl", "boy"] | None = None                     # 5*
     baby_name: str | None = Field(None, max_length=40)                 # 5*
     birth_kg: float | None = Field(None, ge=0.5, le=6)                 # 6*
+    mother_kg: float | None = Field(None, ge=30, le=150)               # 6* hers, same page: her daily calories (energy.py)
+    mother_age: int | None = Field(None, ge=14, le=55)                 # 6* hers, same page: the WHO formula needs it
+    activity: Literal["light", "moderate", "vigorous"] | None = None   # 7* how her day goes (energy.PAL)
     feeding: Literal["breast_only", "expressed", "formula_too", "mostly_formula"]   # 7 (she can change it on Baby)
     person_relation: Literal[tuple(RELATION) + ("other",)] | None = None   # 8* who to tell if she needs help
     person_name: str | None = Field(None, max_length=40)                    # 8*
@@ -1636,7 +2119,11 @@ def save_profile(a: FirstRun):
     db.add_mother(a.sid, name, a.days)
     other = " ".join((a.problems_other or "").split()).strip(' "') if "other" in (a.problems or []) else ""
     old = db.profile(a.sid) or {}   # her food habits, plan and calendar plans stay if she does the first run again
-    db.set_profile(a.sid, {**{k: old[k] for k in ("habits", "plan_shift", "plans") if k in old},
+    db.set_profile(a.sid, {**{k: old[k] for k in ("habits", "plan_shift", "plans", "supplements", "weight", "age", "activity", "meds")
+                              if k in old},
+                           **({"weight": round(a.mother_kg, 1)} if a.mother_kg else {}),   # else any she told Sakhi stays
+                           **({"age": a.mother_age} if a.mother_age else {}),
+                           **({"activity": a.activity} if a.activity else {}),
                            "birth": a.birth, "first_baby": a.first_baby, "problems": a.problems,
                            "problems_other": other or None,
                            "feeding": a.feeding, "lang": lang_code(a.lang),
@@ -1661,7 +2148,27 @@ def get_profile(sid: str):
             "baby": {k: b[k] for k in ("name", "sex", "birth_kg", "born")} if b else None,
             "birth": p.get("birth"), "first_baby": p.get("first_baby"), "problems": p.get("problems") or [],
             "problems_other": p.get("problems_other"), "feeding": p.get("feeding"), "person": person(sid),
+            "supplements": p.get("supplements"),
+            "weight": p.get("weight"), "age": p.get("age"), "activity": p.get("activity"),
+            "need": need_now(sid)["kcal"],
             "tell_mood": mood_shared(sid), "diet": h.get("diet"), "staple": h.get("staple"), "prefs": p.get("prefs") or {}}
+
+
+@app.post("/api/supplements")
+def set_supplements(sid: str = Form(...), take: str = Form("")):
+    """The tablets she takes, from Ghar or her profile: comma-separated, our ids or her own words ("folic acid",
+    "vitamin E"); empty: none. Her own are only names on a tick: Sakhi never says what they do."""
+    p = db.profile(sid)
+    got = []
+    for x in take.split(","):
+        x = x if x in SUPPLEMENTS else " ".join(SUPP_OK.sub(" ", x).split())[:30]
+        x = SUPP_WORDS.get(x.lower(), x)   # "Iron" typed is our iron
+        if x and x.lower() not in [y.lower() for y in got]:
+            got.append(x)
+    if p is None or len(got) > 10:
+        return JSONResponse({"error": "supplements"}, status_code=400)
+    db.set_profile(sid, p | {"supplements": [x for x in SUPPLEMENTS if x in got] + [x for x in got if x not in SUPPLEMENTS]})
+    return get_profile(sid)
 
 
 @app.post("/api/consent")
@@ -1750,31 +2257,64 @@ def feed_note(sid):
             "url": ENOUGH_URL}
 
 
+# What her baby's wees and poos should look like by age (12 Dec, Divya: bodies that doctors stand behind, agreeing).
+# Wees: MoHFW's MAA training module for ANMs ("passes urine about 6 times a day"), AAP ("6 or more ... by 5 to 7 days")
+# and CDC (1 on day 1, 2 on day 2, 6 from day 4-7). Poos: AAP (3-4+ a day from day 5), CDC ("fewer than 3 by day 5" is a
+# concern), UNICEF UK Baby Friendly (at least 2 a day up to 6 weeks); after 6 weeks a few days without one can be normal.
+WEE_POO_SOURCES = [
+    {"name": "MoHFW (MAA training module for ANMs)",
+     "url": "https://nhm.gov.in/New_Updates_2018/NHM_Components/RMNCHA/CH/Schemes/Maa/Training_Module_English_Lowres.pdf"},
+    {"name": "AAP", "url": "https://www.healthychildren.org/English/ages-stages/baby/breastfeeding/Pages/"
+                           "How-to-Tell-if-Baby-is-Getting-Enough-Milk.aspx"},
+    {"name": "CDC", "url": "https://www.cdc.gov/infant-toddler-nutrition/breastfeeding/newborn-basics.html"},
+    {"name": "UNICEF UK Baby Friendly", "url": "https://www.unicef.org.uk/babyfriendly/wp-content/uploads/sites/2/2018/07/"
+                                               "breastfeeding_assessment_tool_hv.pdf"},
+]
+
+
+def wees_poos(day):
+    """The wees and poos usual at this age: a goal for the counter (or None) and one line each, in both languages."""
+    if day is None or day <= 2:
+        wees = {"goal": "1–2", "en": "In the first 2 days, 1 or 2 wees a day is usual.",
+                "hi": "पहले 2 दिनों में दिन में 1 या 2 बार सुसु होना आम है।"}
+        poos = {"goal": "1+", "en": "The first poos are dark and sticky; at least 1 a day.",
+                "hi": "पहली पॉटी काली और चिपचिपी होती है; दिन में कम से कम 1 बार।"}
+    elif day <= 4:
+        wees = {"goal": "3+", "en": "Wees grow each day; from about day 5, at least 6 a day, pale in colour.",
+                "hi": "सुसु हर दिन बढ़ती है; लगभग पाँचवें दिन से, दिन में कम से कम 6 बार, हल्के रंग की।"}
+        poos = {"goal": "2+", "en": "Poos turn from dark to green, then yellow; at least 2 a day.",
+                "hi": "पॉटी काली से हरी, फिर पीली होती जाती है; दिन में कम से कम 2 बार।"}
+    else:
+        wees = {"goal": "6+", "en": "From day 5: at least 6 wees a day, pale yellow. Fewer, or dark yellow: ask your doctor early.",
+                "hi": "पाँचवें दिन से: दिन में कम से कम 6 बार सुसु, हल्की पीली। कम हो, या गहरी पीली हो, तो डॉक्टर से जल्दी पूछिए।"}
+        poos = ({"goal": "2+", "en": "Up to 6 weeks most babies poo several times a day, yellow and soft. Fewer than 2 a day: "
+                                     "ask your doctor.",
+                 "hi": "6 हफ़्ते तक ज़्यादातर बच्चे दिन में कई बार पॉटी करते हैं, पीली और नरम। दिन में 2 से कम हो तो डॉक्टर से पूछिए।"}
+                if day <= 42 else
+                {"goal": None, "en": "After 6 weeks a baby on breast milk may go a few days without a poo. That's normal if it's "
+                                     "soft and your baby is growing.",
+                 "hi": "6 हफ़्ते के बाद माँ का दूध पीने वाला बच्चा कुछ दिन बिना पॉटी के रह सकता है। पॉटी नरम हो और बच्चा बढ़ रहा "
+                       "हो तो ये ठीक है।"})
+    return {"wees": wees, "poos": poos, "weight": {
+        "en": "These are signs. Your baby's weight, checked at visits, is the real check.",
+        "hi": "ये बस संकेत हैं। असली जाँच बच्चे का वज़न है, जो हर विज़िट पर देखा जाता है।"}, "sources": WEE_POO_SOURCES}
+
+
 def enough_milk(sid, day):
-    """Baby's "Is your baby getting enough milk?" card: the NHS signs, the wet nappies to expect at this age, and to
+    """Baby's "Is your baby getting enough milk?" card: the NHS signs, the wees and poos to expect at this age, and to
     ask early. For a mother who gives her own milk; None for mostly formula (these signs are the breastfeeding page's)."""
     feeding = (db.profile(sid) or {}).get("feeding")
     if feeding not in OWN_MILK and feeding is not None:
         return None
-    if day is None or day <= 2:
-        nappies = {"goal": "2–3", "en": "In the first 48 hours, 2 or 3 wet nappies is usual.",
-                   "hi": "पहले 48 घंटों में 2 या 3 गीली नैपी होना आम है।"}
-    elif day >= 5:
-        nappies = {"goal": "6+", "en": "From day 5: at least 6 heavy, wet nappies every 24 hours.",
-                   "hi": "पाँचवें दिन से: हर 24 घंटे में कम से कम 6 भारी, गीली नैपी।"}
-    else:
-        nappies = {"goal": None, "en": "Wet nappies become more frequent; from day 5, at least 6 heavy, wet ones a day.",
-                   "hi": "गीली नैपी बढ़ती जाती हैं; पाँचवें दिन से, दिन में कम से कम 6 भारी, गीली नैपी।"}
     return {
         "signs": [
             {"en": "You can hear and see your baby swallowing.", "hi": "बच्चे के निगलने की आवाज़ आती है और दिखता है।"},
             {"en": "Your baby is calm during feeds and content after most of them.",
              "hi": "पिलाते समय बच्चा शांत रहता है, और ज़्यादातर बार पीने के बाद संतुष्ट दिखता है।"},
-            {"en": "From day 4: at least 2 soft, yellow poos a day.", "hi": "चौथे दिन से: दिन में कम से कम 2 नरम, पीली पॉटी।"},
             {"en": "Your baby gains weight steadily after the first 3 to 4 days.",
              "hi": "पहले 3-4 दिनों के बाद बच्चे का वज़न धीरे धीरे बढ़ता है।"},
         ],
-        "nappies": nappies,
+        **wees_poos(day),
         "worry": {"en": "Worried about how much milk your baby gets? Ask early: a doctor, nurse or breastfeeding "
                         "specialist can watch a feed. Many mothers worry; it can take a while to feel sure.",
                   "hi": "बच्चे को दूध कितना मिल रहा है, इसकी चिंता हो तो जल्दी पूछिए: डॉक्टर, नर्स या दूध पिलाने की जानकार एक बार "
@@ -1808,6 +2348,7 @@ def me(sid: str):
         "person": person(sid),   # her trusted person (None: she chose no one)
         "next_vaccine": next_vaccine(sid, day),
         "feed_note": feed_note(sid),
+        "supplements": (db.profile(sid) or {}).get("supplements") or [],   # Today's care: only the tablets she takes
         "for_you": personal.for_her(db.profile(sid), db.baby(sid), day)[:3],   # her own tips, sourced
         "mood_due": mood_due(sid, day),
         "feeling_today": next((f["face"] for f in db.feelings(sid, 1)), None),   # her face today, if she tapped one
@@ -1867,18 +2408,52 @@ def plans_of(sid, delivered):
     return [x | {"day": (db.dt.date.fromisoformat(x["date"]) - delivered).days if delivered else None} for x in plans]
 
 
+@app.get("/api/food/today")
+def get_food_today(sid: str):
+    """Nutrition: what she has told Sakhi she ate today, calories so far, glasses of water, and her daily need."""
+    return food_today(sid) if db.mother(sid) else JSONResponse({"error": "unknown"}, status_code=400)
+
+
+@app.post("/api/food/meal")
+def log_meal(sid: str = Form(...), slot: str = Form(...), meal: str = Form("")):
+    """A plan meal ticked (logs its dishes, in place of anything that meal time logged before) or unticked (meal="")."""
+    if not db.mother(sid) or slot not in SLOT_NAME or (meal and foods.meal_items(meal) is None):
+        return JSONResponse({"error": "unknown"}, status_code=400)
+    db.forget_meal(sid, slot)
+    if meal:
+        db.add_food(sid, [i for i in foods.meal_items(meal) if i["kcal"] is not None], meal=f"{slot}:{meal}")
+    return food_today(sid)
+
+
+@app.post("/api/food/forget")
+def forget_food(sid: str = Form(...), id: int = Form(...)):
+    """× on a dish she logged (a mistake, or Sakhi heard it wrong)."""
+    db.forget_food(sid, id)
+    return get_food_today(sid)
+
+
+@app.post("/api/body")
+def set_body(sid: str = Form(...), weight: float | None = Form(None), age: int | None = Form(None),
+             activity: Literal["light", "moderate", "vigorous", "home", "active"] | None = Form(None)):
+    """Her weight, age and how active she is, from her profile: her daily need becomes her own (energy.py)."""
+    p = db.profile(sid)
+    if p is None or (weight is not None and not 30 <= weight <= 150) or (age is not None and not 14 <= age <= 55):
+        return JSONResponse({"error": "body"}, status_code=400)
+    activity = energy.OLD.get(activity, activity)
+    db.set_profile(sid, p | {k: v for k, v in (("weight", weight), ("age", age), ("activity", activity)) if v is not None})
+    return get_profile(sid)
+
+
 @app.post("/api/plans")
 def add_plan(sid: str = Form(...), day: int = Form(...), title: str = Form(...), time: str = Form("")):
     """She adds a plan on a day of her calendar (today or ahead), with an exact time ("HH:MM") if she knows it.
     Returns her plans."""
-    m, title = db.mother(sid), " ".join(title.split())[:60]
-    if not m or not title or (time and not CLOCK.fullmatch(time)) or not m["day"] <= day <= m["day"] + 400:
+    m = db.mother(sid)
+    if not m or not m["day"] <= day <= m["day"] + 400:
         return JSONResponse({"error": "bad plan"}, status_code=400)
     delivered = db.dt.date.fromisoformat(m["delivered"])
-    p = db.profile(sid) or {}
-    plan = {"id": os.urandom(4).hex(), "date": (delivered + db.dt.timedelta(days=day)).isoformat(), "title": title,
-            "time": time or None}
-    db.set_profile(sid, p | {"plans": (p.get("plans") or [])[-49:] + [plan]})   # ponytail: 50 kept, oldest go first
+    if not save_plan(sid, delivered + db.dt.timedelta(days=day), title, time or None):
+        return JSONResponse({"error": "bad plan"}, status_code=400)
     return {"plans": plans_of(sid, delivered)}
 
 
@@ -2049,7 +2624,8 @@ def baby(sid: str):
     """Her baby's vaccine visits, each with what she marked ('given', 'check' = show the card next time, or none),
     and what most babies do at this age."""
     m, marks, missed = db.mother(sid), db.vaccines(sid), db.vaccine_missed(sid)
-    return {"day": m["day"] if m else None, "name": (db.baby(sid) or {}).get("name"),   # "Pari this week"
+    b = db.baby(sid) or {}
+    return {"day": m["day"] if m else None, "name": b.get("name"), "sex": b.get("sex"),   # "Pari this week", her picture
             "visits": [{**v, "status": marks.get(v["day"]), "missed": missed.get(v["day"], [])} for v in VACCINES],
             "feed_note": feed_note(sid), "enough": enough_milk(sid, m["day"] if m else None),
             # Her feeding tips on Baby's feeding card: Ghar's "For you" shows only the top 3, often her own healing

@@ -1,11 +1,12 @@
 import { useAudioPlayer } from 'expo-audio';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Image, Linking, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import { getBaby, markVaccine, say, setFeeding, voiceUrl, type BabyInfo, type Feeding, type Reply, type VaccineStatus, type Visit } from './api';
+import { BABY_ART } from './art';
 import { HospitalLink, TellRow } from './Help';
 import { c, cardBox, f, themed } from './theme';
 import { addToday, age, buzz, capital, Celebrate, CSS_EASE_OUT, HeaderActions, Icon, type IconName, type Lang, later, NO_RING, PressScale, TEL, useLang, useToday, useTabSpace, useTabScroll } from './ui';
@@ -37,17 +38,19 @@ const T = {
     nextVisit: 'Next visit',
     open: 'Open',
     close: 'Close',
-    wetSummary: (n: number, goal: string | null) => `Wet nappies ${n}${goal ? ` / ${goal}` : ''}`,
+    wetSummary: (w: number, wg: string | null, p: number, pg: string | null) => `Wees ${w}${wg ? ` / ${wg}` : ''} · Poos ${p}${pg ? ` / ${pg}` : ''}`,
     yourBaby: 'Your baby',
     noDay: 'Tell Sakhi how many days since your delivery, and the vaccine dates will show here.',
     tell: 'Tell Sakhi',
     feeds: 'Feeds today',
     feedAdd: 'Just fed',
-    nappies: 'Wet nappies',
-    nappyAdd: 'One more',
+    wees: 'Wees today',
+    poos: 'Poos today',
+    oneMore: 'One more',
     enoughTitle: (n: string | null) => `Is ${n ?? 'your baby'} getting enough milk?`,
     feedingTitle: 'Feeding',
-    wetToday: (n: number) => `Wet nappies today: ${n}`,
+    weesToday: (n: number) => `Wees today: ${n}`,
+    poosToday: (n: number) => `Poos today: ${n}`,
     howFeed: 'How you feed',
     feedChange: "It's fine for this to change, week to week.",
     modes: { breast_only: 'Only my milk', expressed: 'My milk, from a bottle or spoon', formula_too: 'My milk and formula', mostly_formula: 'Mostly formula' },
@@ -103,17 +106,19 @@ const T = {
     nextVisit: 'अगली विज़िट',
     open: 'खोलो',
     close: 'बंद करो',
-    wetSummary: (n: number, goal: string | null) => `गीली नैपी ${n}${goal ? ` / ${goal}` : ''}`,
+    wetSummary: (w: number, wg: string | null, p: number, pg: string | null) => `सुसु ${w}${wg ? ` / ${wg}` : ''} · पॉटी ${p}${pg ? ` / ${pg}` : ''}`,
     yourBaby: 'आपका बच्चा',
     noDay: 'सखी को बताओ डिलीवरी को कितने दिन हुए, फिर टीके की तारीख़ यहाँ दिखेगी।',
     tell: 'सखी को बताओ',
     feeds: 'आज दूध',
     feedAdd: 'अभी पिलाया',
-    nappies: 'गीले नैपी',
-    nappyAdd: 'एक और',
+    wees: 'आज सुसु',
+    poos: 'आज पॉटी',
+    oneMore: 'एक और',
     enoughTitle: (n: string | null) => `क्या ${n ? `${n} को` : 'बच्चे को'} काफ़ी दूध मिल रहा है?`,
     feedingTitle: 'दूध पिलाना',
-    wetToday: (n: number) => `आज गीली नैपी: ${n}`,
+    weesToday: (n: number) => `आज सुसु: ${n}`,
+    poosToday: (n: number) => `आज पॉटी: ${n}`,
     howFeed: 'आप कैसे पिलाती हैं',
     feedChange: 'ये हफ़्ते-हफ़्ते बदलना बिल्कुल ठीक है।',
     modes: { breast_only: 'सिर्फ़ मेरा दूध', expressed: 'मेरा दूध, बोतल या चम्मच से', formula_too: 'मेरा दूध और फ़ॉर्मूला', mostly_formula: 'ज़्यादातर फ़ॉर्मूला' },
@@ -175,7 +180,7 @@ export default function Baby() {
   const tabScroll = useTabScroll(); // the tab bar steps aside as she scrolls down
   const hi = lang === 'hi';
   const L = hi ? 1 : 0;
-  const { feeds, nappies } = useToday();
+  const { feeds, wees, poos } = useToday();
   const [help, setHelp] = useState<Help>(null);
   const player = useAudioPlayer();
   const still = useReducedMotion();
@@ -226,8 +231,8 @@ export default function Baby() {
     });
   };
 
-  const add = (k: 'feeds' | 'nappies', goal: number) => {
-    const n = k === 'feeds' ? feeds : nappies;
+  const add = (k: 'feeds' | 'wees' | 'poos', goal: number) => {
+    const n = { feeds, wees, poos }[k];
     buzz(n + 1 === goal ? 'tick' : 'step'); // the one that reaches the goal feels like a tick
     addToday(k);
   };
@@ -282,7 +287,7 @@ export default function Baby() {
         {/* As on Ghar: the buttons take most of a row, so the name sits under them on the full width, never cut */}
         <Animated.View style={[s.profileWrap, { paddingTop: insets.top + 12 }, rise(0)]}>
           <View style={s.profile}>
-            <View style={s.babyAvatar}><BabyArt /></View>
+            <View style={s.babyAvatar}>{baby?.sex ? <Image source={BABY_ART[baby.sex]} style={s.babyPic} accessibilityIgnoresInvertColors /> : <BabyArt />}</View>
             <View style={s.fill} />
             <HeaderActions />
           </View>
@@ -295,11 +300,16 @@ export default function Baby() {
         </Animated.View>
         <View style={s.headLine} />
 
-        {/* Feeds and wet nappies today: the same counts as on Ghar */}
-        <Animated.View style={[s.counters, rise(1)]}>
+        {/* Feeds (the same count as on Ghar), then wees and poos: what every mother can see, whatever she uses (cloth,
+            a langot, nappies), and what MoHFW's modules ask (12 Dec, Divya: not nappies, which depend on money) */}
+        <Animated.View style={[s.gap12, rise(1)]}>
           <Counter label={t.feeds} n={feeds} goal="" action={t.feedAdd} main onAdd={() => add('feeds', 0)} />
-          <Counter label={t.nappies} n={nappies} goal={baby?.enough?.nappies.goal ? ` / ${baby.enough.nappies.goal}` : ''}
-            action={t.nappyAdd} onAdd={() => add('nappies', 6)} />
+          <View style={s.counters}>
+            <Counter label={t.wees} n={wees} goal={baby?.enough?.wees.goal ? ` / ${baby.enough.wees.goal}` : ''}
+              action={t.oneMore} onAdd={() => add('wees', parseInt(baby?.enough?.wees.goal ?? '', 10) || 0)} />
+            <Counter label={t.poos} n={poos} goal={baby?.enough?.poos.goal ? ` / ${baby.enough.poos.goal}` : ''}
+              action={t.oneMore} onAdd={() => add('poos', parseInt(baby?.enough?.poos.goal ?? '', 10) || 0)} />
+          </View>
         </Animated.View>
 
         {/* Vaccines first after today's counts (9 Dec: it was easy to miss at the bottom). The widget shows only what
@@ -365,9 +375,9 @@ export default function Baby() {
         {baby && (
           <Widget i={3} icon="drop" tint={c.blush} ink={c.roseD} open={openFeed} onToggle={() => setOpenFeed(!openFeed)}
             title={t.feedingTitle}
-            summary={[baby.enough ? t.wetSummary(nappies, baby.enough.nappies.goal) : hi ? baby.feed_note?.hi : baby.feed_note?.en,
+            summary={[baby.enough ? t.wetSummary(wees, baby.enough.wees.goal, poos, baby.enough.poos.goal) : hi ? baby.feed_note?.hi : baby.feed_note?.en,
               baby.feeding ? t.modes[baby.feeding] : null].filter(Boolean).join('  ·  ')} t={t}>
-            <FeedingBody info={baby} nappies={nappies} hi={hi} t={t} name={baby.name ? capital(baby.name) : null}
+            <FeedingBody info={baby} wees={wees} poos={poos} hi={hi} t={t} name={baby.name ? capital(baby.name) : null}
               onChange={(feeding) => {
                 const before = baby;
                 setBaby({ ...baby, feeding });
@@ -672,10 +682,10 @@ function TipRow({ tip, hi }: { tip: NonNullable<BabyInfo['feeding_tips']>[number
   );
 }
 
-// Inside the feeding widget: the NHS signs (a mother who gives her own milk) or the bottle note, her wet nappies
-// today, how she feeds (Change), and her tips, each a row that opens.
-function FeedingBody({ info, nappies, hi, t, name, onChange }: {
-  info: BabyInfo; nappies: number; hi: boolean; t: Words; name: string | null; onChange: (f: Feeding) => void;
+// Inside the feeding widget: the NHS signs (a mother who gives her own milk) or the bottle note, her wees and poos
+// today against what is usual at this age (and their sources), how she feeds (Change), and her tips, each a row that opens.
+function FeedingBody({ info, wees, poos, hi, t, name, onChange }: {
+  info: BabyInfo; wees: number; poos: number; hi: boolean; t: Words; name: string | null; onChange: (f: Feeding) => void;
 }) {
   const [open, setOpen] = useState(false);
   const e = info.enough;
@@ -694,9 +704,20 @@ function FeedingBody({ info, nappies, hi, t, name, onChange }: {
             </View>
           ))}
           <View style={s.looks}>
-            <Text style={s.feedMode}>{t.wetToday(nappies)}</Text>
-            <Text style={s.looksText}>{say(e.nappies)}</Text>
+            <Text style={s.feedMode}>{t.weesToday(wees)}</Text>
+            <Text style={s.looksText}>{say(e.wees)}</Text>
           </View>
+          <View style={s.looks}>
+            <Text style={s.feedMode}>{t.poosToday(poos)}</Text>
+            <Text style={s.looksText}>{say(e.poos)}</Text>
+          </View>
+          <Text style={s.cardNote}>{say(e.weight)}</Text>
+          {e.sources.map((x) => (
+            <PressScale key={x.url} onPress={() => Linking.openURL(x.url)} role="link" style={s.source}>
+              <Icon name="shield" size={16} color={c.teal} />
+              <Text style={s.sourceText}>{x.name} ↗</Text>
+            </PressScale>
+          ))}
           <Text style={s.cardNote}>{say(e.worry)}</Text>
         </>
       ) : note ? (
@@ -765,6 +786,7 @@ const s = themed(() => StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   headLine: { height: 1, backgroundColor: c.border, marginHorizontal: -16, marginBottom: 4 },
   babyAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.blush, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  babyPic: { width: 48, height: 48 },
   babyName: { fontFamily: f.bold, fontSize: 24, lineHeight: 30, color: c.ink, letterSpacing: -0.48 }, // screen title, as Ghar's
   flip: { transform: [{ rotate: '90deg' }] },
   fact: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
@@ -772,6 +794,7 @@ const s = themed(() => StyleSheet.create({
   factText: { flex: 1, fontFamily: f.regular, fontSize: 14, lineHeight: 21, color: c.ink },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
   gap10: { gap: 10 },
+  gap12: { gap: 12 },
 
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: c.blush, alignItems: 'center', justifyContent: 'center' },

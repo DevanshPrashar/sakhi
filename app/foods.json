@@ -1,0 +1,1850 @@
+{
+ "about": "Builds app/foods.json: the everyday dishes Sakhi can count calories for, from published tables only.",
+ "measures": {
+  "katori": 150,
+  "small_katori": 115,
+  "big_katori": 200,
+  "plate": 300,
+  "glass": 200,
+  "cup": 150,
+  "tsp": 5,
+  "tbsp": 15
+ },
+ "sources": {
+  "INDB": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11277795/",
+  "IFCT 2017 (ICMR-NIN)": "https://nin.res.in/ebooks/IFCT2017.pdf",
+  "USDA FoodData Central": "https://fdc.nal.usda.gov/",
+  "katori": "https://nin.res.in/dietaryguidelines/pdfjs/locale/DGI_2024.pdf"
+ },
+ "foods": [
+  {
+   "id": "roti",
+   "en": "roti",
+   "hi": "रोटी",
+   "group": "grain",
+   "words": [
+    "roti",
+    "rotis",
+    "rotiyan",
+    "rotiya",
+    "chapati",
+    "chapatis",
+    "chapatti",
+    "phulka",
+    "phulke",
+    "रोटी",
+    "रोटियां",
+    "रोटियाँ",
+    "चपाती",
+    "फुलका",
+    "फुलके"
+   ],
+   "kcal100": 202.3,
+   "per100": {
+    "protein_g": 5.88,
+    "iron_mg": 2.28,
+    "calcium_mg": 17.22
+   },
+   "source": "INDB",
+   "code": "ASC096",
+   "name": "Chapati/Roti",
+   "unit": {
+    "g": 36,
+    "en": "roti",
+    "hi": "रोटी"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "rice",
+   "en": "rice",
+   "hi": "चावल",
+   "group": "grain",
+   "words": [
+    "rice",
+    "chawal",
+    "chaawal",
+    "chaval",
+    "bhaat",
+    "bhat",
+    "चावल",
+    "भात"
+   ],
+   "kcal100": 117.2,
+   "per100": {
+    "protein_g": 2.6,
+    "iron_mg": 0.24,
+    "calcium_mg": 2.7
+   },
+   "source": "INDB",
+   "code": "ASC113",
+   "name": "Boiled rice (Uble chawal)",
+   "measure": "katori"
+  },
+  {
+   "id": "paratha",
+   "en": "plain paratha",
+   "hi": "सादा पराठा",
+   "group": "grain",
+   "words": [
+    "paratha",
+    "parathas",
+    "parantha",
+    "parathe",
+    "पराठा",
+    "पराठे",
+    "परांठा"
+   ],
+   "kcal100": 298.3,
+   "per100": {
+    "protein_g": 5.06,
+    "iron_mg": 1.98,
+    "calcium_mg": 14.81
+   },
+   "source": "INDB",
+   "code": "ASC097",
+   "name": "Plain parantha/paratha",
+   "unit": {
+    "g": 56,
+    "en": "plain paratha",
+    "hi": "सादा पराठा"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "aloo_paratha",
+   "en": "aloo paratha",
+   "hi": "आलू पराठा",
+   "group": "grain",
+   "words": [
+    "aloo paratha",
+    "aloo parantha",
+    "aloo ka paratha",
+    "aloo parathe",
+    "आलू पराठा",
+    "आलू का पराठा",
+    "आलू पराठे"
+   ],
+   "kcal100": 205.0,
+   "per100": {
+    "protein_g": 3.7,
+    "iron_mg": 1.52,
+    "calcium_mg": 17.38
+   },
+   "source": "INDB",
+   "code": "ASC098",
+   "name": "Potato parantha/paratha (Aloo ka parantha/paratha)",
+   "unit": {
+    "g": 93,
+    "en": "aloo paratha",
+    "hi": "आलू पराठा"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "idli",
+   "en": "idli",
+   "hi": "इडली",
+   "group": "grain",
+   "words": [
+    "idli",
+    "idlis",
+    "idly",
+    "इडली"
+   ],
+   "kcal100": 137.5,
+   "per100": {
+    "protein_g": 4.64,
+    "iron_mg": 0.68,
+    "calcium_mg": 8.0
+   },
+   "source": "INDB",
+   "code": "ASC144",
+   "name": "Idli",
+   "unit": {
+    "g": 25,
+    "en": "idli",
+    "hi": "इडली"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "dosa",
+   "en": "plain dosa",
+   "hi": "सादा डोसा",
+   "group": "grain",
+   "words": [
+    "dosa",
+    "dosas",
+    "dosai",
+    "डोसा"
+   ],
+   "kcal100": 380.9,
+   "per100": {
+    "protein_g": 10.34,
+    "iron_mg": 1.5,
+    "calcium_mg": 19.35
+   },
+   "source": "INDB",
+   "code": "BFP148",
+   "name": "Plain dosa",
+   "unit": {
+    "g": 36,
+    "en": "plain dosa",
+    "hi": "सादा डोसा"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "poha",
+   "en": "poha",
+   "hi": "पोहा",
+   "group": "grain",
+   "words": [
+    "poha",
+    "pohe",
+    "vegetable poha",
+    "पोहा",
+    "पोहे"
+   ],
+   "kcal100": 180.5,
+   "per100": {
+    "protein_g": 4.89,
+    "iron_mg": 1.92,
+    "calcium_mg": 28.01
+   },
+   "source": "INDB",
+   "code": "BFP045",
+   "name": "Vegetable poha",
+   "measure": "katori"
+  },
+  {
+   "id": "upma",
+   "en": "upma",
+   "hi": "उपमा",
+   "group": "grain",
+   "words": [
+    "upma",
+    "uppma",
+    "suji upma",
+    "rava upma",
+    "उपमा"
+   ],
+   "kcal100": 147.9,
+   "per100": {
+    "protein_g": 3.3,
+    "iron_mg": 1.1,
+    "calcium_mg": 21.57
+   },
+   "source": "INDB",
+   "code": "BFP039",
+   "name": "Semolina upma (Suji/Rava upma)",
+   "measure": "katori"
+  },
+  {
+   "id": "khichdi",
+   "en": "vegetable khichdi",
+   "hi": "सब्ज़ी वाली खिचड़ी",
+   "group": "grain",
+   "words": [
+    "khichdi",
+    "khichri",
+    "khichadi",
+    "खिचड़ी",
+    "खिचडी"
+   ],
+   "kcal100": 143.2,
+   "per100": {
+    "protein_g": 5.61,
+    "iron_mg": 1.09,
+    "calcium_mg": 100.54
+   },
+   "source": "INDB",
+   "code": "ASC487",
+   "name": "Vegetable khichdi/khichri",
+   "measure": "katori"
+  },
+  {
+   "id": "dalia",
+   "en": "sweet dalia",
+   "hi": "मीठा दलिया",
+   "group": "grain",
+   "words": [
+    "dalia",
+    "daliya",
+    "दलिया"
+   ],
+   "kcal100": 81.6,
+   "per100": {
+    "protein_g": 2.64,
+    "iron_mg": 0.32,
+    "calcium_mg": 75.88
+   },
+   "source": "INDB",
+   "code": "ASC047",
+   "name": "Cracked wheat porridge (Meetha daliya)",
+   "measure": "katori"
+  },
+  {
+   "id": "dal",
+   "en": "dal",
+   "hi": "दाल",
+   "group": "dal",
+   "words": [
+    "dal",
+    "daal",
+    "dhal",
+    "mixed dal",
+    "arhar dal",
+    "toor dal",
+    "tuvar dal",
+    "chana dal",
+    "चना दाल",
+    "दाल",
+    "अरहर दाल",
+    "तूर दाल"
+   ],
+   "kcal100": 61.9,
+   "per100": {
+    "protein_g": 2.51,
+    "iron_mg": 0.78,
+    "calcium_mg": 11.0
+   },
+   "source": "INDB",
+   "code": "ASC155",
+   "name": "Mixed dal",
+   "measure": "katori"
+  },
+  {
+   "id": "moong_dal",
+   "en": "moong dal",
+   "hi": "मूंग दाल",
+   "group": "dal",
+   "words": [
+    "moong dal",
+    "moong daal",
+    "mung dal",
+    "dhuli moong",
+    "मूंग दाल",
+    "मूंग की दाल"
+   ],
+   "kcal100": 50.0,
+   "per100": {
+    "protein_g": 2.68,
+    "iron_mg": 0.64,
+    "calcium_mg": 8.48
+   },
+   "source": "INDB",
+   "code": "ASC151",
+   "name": "Washed moong dal (Dhuli moong ki dal)",
+   "measure": "katori"
+  },
+  {
+   "id": "masoor_dal",
+   "en": "masoor dal",
+   "hi": "मसूर दाल",
+   "group": "dal",
+   "words": [
+    "masoor dal",
+    "masoor daal",
+    "masur dal",
+    "मसूर दाल",
+    "मसूर की दाल"
+   ],
+   "kcal100": 54.1,
+   "per100": {
+    "protein_g": 2.28,
+    "iron_mg": 0.95,
+    "calcium_mg": 12.2
+   },
+   "source": "INDB",
+   "code": "ASC157",
+   "name": "Whole masoor (Masoor ki dal)",
+   "measure": "katori"
+  },
+  {
+   "id": "rajma",
+   "en": "rajma",
+   "hi": "राजमा",
+   "group": "dal",
+   "words": [
+    "rajma",
+    "rajmah",
+    "राजमा"
+   ],
+   "kcal100": 143.7,
+   "per100": {
+    "protein_g": 5.95,
+    "iron_mg": 2.27,
+    "calcium_mg": 47.87
+   },
+   "source": "INDB",
+   "code": "ASC165",
+   "name": "Kidney bean curry (Rajmah curry)",
+   "measure": "katori"
+  },
+  {
+   "id": "chole",
+   "en": "chole",
+   "hi": "छोले",
+   "group": "dal",
+   "words": [
+    "chole",
+    "chhole",
+    "chana masala",
+    "chickpeas",
+    "chana",
+    "channa",
+    "chane",
+    "kabuli chana",
+    "छोले",
+    "चने",
+    "चना"
+   ],
+   "kcal100": 163.4,
+   "per100": {
+    "protein_g": 6.1,
+    "iron_mg": 1.82,
+    "calcium_mg": 30.61
+   },
+   "source": "INDB",
+   "code": "ASC162",
+   "name": "Chickpeas curry (Safed channa curry)",
+   "measure": "katori"
+  },
+  {
+   "id": "chilla",
+   "en": "besan chilla",
+   "hi": "बेसन का चीला",
+   "group": "grain",
+   "words": [
+    "chilla",
+    "chillas",
+    "cheela",
+    "cheele",
+    "chila",
+    "besan chilla",
+    "moong chilla",
+    "चीला",
+    "चीले",
+    "चिल्ला"
+   ],
+   "kcal100": 135.9,
+   "per100": {
+    "protein_g": 7.8,
+    "iron_mg": 2.19,
+    "calcium_mg": 28.38
+   },
+   "source": "INDB",
+   "code": "OSR100",
+   "name": "Gram flour chilla/cheela (Besan chilla/cheela)",
+   "unit": {
+    "g": 52,
+    "en": "besan chilla",
+    "hi": "बेसन का चीला"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "thepla",
+   "en": "methi thepla",
+   "hi": "मेथी थेपला",
+   "group": "grain",
+   "words": [
+    "thepla",
+    "theplas",
+    "methi thepla",
+    "थेपला",
+    "थेपले"
+   ],
+   "kcal100": 346.2,
+   "per100": {
+    "protein_g": 8.98,
+    "iron_mg": 4.52,
+    "calcium_mg": 73.51
+   },
+   "source": "INDB",
+   "code": "OSR104",
+   "name": "Methi thepla",
+   "unit": {
+    "g": 36,
+    "en": "methi thepla",
+    "hi": "मेथी थेपला"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "veg_pulao",
+   "en": "vegetable pulao",
+   "hi": "सब्ज़ी पुलाव",
+   "group": "grain",
+   "words": [
+    "pulao",
+    "pulav",
+    "veg pulao",
+    "vegetable pulao",
+    "पुलाव"
+   ],
+   "kcal100": 113.0,
+   "per100": {
+    "protein_g": 2.72,
+    "iron_mg": 0.6,
+    "calcium_mg": 19.61
+   },
+   "source": "INDB",
+   "code": "ASC115",
+   "name": "Mixed vegetable pulao",
+   "measure": "katori"
+  },
+  {
+   "id": "curd_rice",
+   "en": "curd rice",
+   "hi": "दही चावल",
+   "group": "grain",
+   "words": [
+    "curd rice",
+    "dahi chawal",
+    "dahi bhaat",
+    "दही चावल"
+   ],
+   "kcal100": 195.7,
+   "per100": {
+    "protein_g": 5.75,
+    "iron_mg": 0.59,
+    "calcium_mg": 101.52
+   },
+   "source": "INDB",
+   "code": "ASC126",
+   "name": "Curd rice (Dahi bhaat/Dahi chawal/ Perugu annam/Daddojanam/Thayir saadam)",
+   "measure": "katori"
+  },
+  {
+   "id": "dhokla",
+   "en": "dhokla",
+   "hi": "ढोकला",
+   "group": "grain",
+   "words": [
+    "dhokla",
+    "dhoklas",
+    "khaman",
+    "ढोकला"
+   ],
+   "kcal100": 216.5,
+   "per100": {
+    "protein_g": 13.45,
+    "iron_mg": 1.39,
+    "calcium_mg": 123.21
+   },
+   "source": "INDB",
+   "code": "ASC474",
+   "name": "Dhokla",
+   "unit": {
+    "g": 40,
+    "en": "dhokla",
+    "hi": "ढोकला"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "sattu",
+   "en": "sattu drink",
+   "hi": "सत्तू",
+   "group": "grain",
+   "words": [
+    "sattu",
+    "sattu drink",
+    "सत्तू"
+   ],
+   "kcal100": 23.4,
+   "per100": {
+    "protein_g": 0.56,
+    "iron_mg": 0.17,
+    "calcium_mg": 1.59
+   },
+   "source": "INDB",
+   "code": "OSR002",
+   "name": "Sattu drink",
+   "measure": "glass"
+  },
+  {
+   "id": "saag",
+   "en": "sarson ka saag",
+   "hi": "सरसों का साग",
+   "group": "green",
+   "words": [
+    "saag",
+    "sarson ka saag",
+    "sarson saag",
+    "साग",
+    "सरसों का साग"
+   ],
+   "kcal100": 87.8,
+   "per100": {
+    "protein_g": 3.0,
+    "iron_mg": 2.43,
+    "calcium_mg": 134.41
+   },
+   "source": "INDB",
+   "code": "ASC217",
+   "name": "Sarson ka saag",
+   "measure": "katori"
+  },
+  {
+   "id": "soya",
+   "en": "soya curry",
+   "hi": "सोया सब्ज़ी",
+   "group": "protein",
+   "words": [
+    "soya",
+    "soyabean",
+    "soya chunks",
+    "soya sabzi",
+    "nutrela",
+    "सोया"
+   ],
+   "kcal100": 163.3,
+   "per100": {
+    "protein_g": 10.43,
+    "iron_mg": 2.79,
+    "calcium_mg": 65.13
+   },
+   "source": "INDB",
+   "code": "ASC164",
+   "name": "Soyabean curry",
+   "measure": "katori"
+  },
+  {
+   "id": "egg_bhurji",
+   "en": "egg bhurji",
+   "hi": "अंडा भुर्जी",
+   "group": "protein",
+   "words": [
+    "egg bhurji",
+    "anda bhurji",
+    "ande ki bhurji",
+    "scrambled egg",
+    "scrambled eggs",
+    "अंडा भुर्जी",
+    "अंडे की भुर्जी"
+   ],
+   "kcal100": 156.0,
+   "per100": {
+    "protein_g": 10.29,
+    "iron_mg": 1.42,
+    "calcium_mg": 64.59
+   },
+   "source": "INDB",
+   "code": "ASC059",
+   "name": "Scrambled egg (Ande ki bhurji)",
+   "measure": "katori"
+  },
+  {
+   "id": "chaas",
+   "en": "buttermilk",
+   "hi": "छाछ",
+   "group": "milk",
+   "words": [
+    "chaas",
+    "chhaas",
+    "chhachh",
+    "buttermilk",
+    "mattha",
+    "lassi",
+    "salted lassi",
+    "छाछ",
+    "मट्ठा",
+    "लस्सी"
+   ],
+   "kcal100": 18.8,
+   "per100": {
+    "protein_g": 1.35,
+    "iron_mg": 0.04,
+    "calcium_mg": 47.78
+   },
+   "source": "INDB",
+   "code": "ASC022",
+   "name": "Lassi (salted)",
+   "measure": "glass"
+  },
+  {
+   "id": "peanuts",
+   "en": "peanuts",
+   "hi": "मूंगफली",
+   "group": "nut",
+   "words": [
+    "peanuts",
+    "peanut",
+    "moongphali",
+    "mungfali",
+    "groundnuts",
+    "मूंगफली"
+   ],
+   "kcal100": 520.1,
+   "per100": {
+    "protein_g": 23.65,
+    "iron_mg": 3.44,
+    "calcium_mg": 54.0
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "H012",
+   "name": "Ground nut",
+   "measure": "g"
+  },
+  {
+   "id": "boiled_chana",
+   "en": "boiled chana",
+   "hi": "उबले चने",
+   "group": "dal",
+   "words": [
+    "boiled chana",
+    "ubla chana",
+    "uble chane",
+    "chana chaat",
+    "chana chat",
+    "chana salad",
+    "kala chana",
+    "kala chana chaat",
+    "उबले चने",
+    "उबला चना",
+    "चना चाट",
+    "काला चना"
+   ],
+   "kcal100": 164,
+   "per100": {
+    "protein_g": 8.86,
+    "iron_mg": 2.89,
+    "calcium_mg": 49.0
+   },
+   "source": "USDA FoodData Central",
+   "code": "173757",
+   "name": "Chickpeas, mature seeds, cooked, boiled, without salt",
+   "measure": "katori"
+  },
+  {
+   "id": "roasted_chana",
+   "en": "roasted chana",
+   "hi": "भुना चना",
+   "group": "dal",
+   "words": [
+    "roasted chana",
+    "bhuna chana",
+    "bhune chane",
+    "भुना चना",
+    "भुने चने"
+   ],
+   "kcal100": 287.0,
+   "per100": {
+    "protein_g": 18.77,
+    "iron_mg": 6.78,
+    "calcium_mg": 150.0
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "B002",
+   "name": "Bengal gram, whole",
+   "measure": "g"
+  },
+  {
+   "id": "sprouts",
+   "en": "sprouted moong",
+   "hi": "अंकुरित मूंग",
+   "group": "dal",
+   "words": [
+    "sprouts",
+    "sprout",
+    "sprouted moong",
+    "moong sprouts",
+    "ankurit",
+    "ankurit moong",
+    "स्प्राउट्स",
+    "स्प्राउट",
+    "अंकुरित मूंग",
+    "अंकुरित"
+   ],
+   "kcal100": 37.8,
+   "per100": {
+    "protein_g": 2.29,
+    "iron_mg": 1.45,
+    "calcium_mg": 54.56
+   },
+   "source": "INDB",
+   "code": "ASC259",
+   "name": "Sprouted moong salad ",
+   "measure": "katori"
+  },
+  {
+   "id": "sambar",
+   "en": "sambar",
+   "hi": "सांभर",
+   "group": "dal",
+   "words": [
+    "sambar",
+    "sambhar",
+    "सांभर",
+    "साम्भर"
+   ],
+   "kcal100": 96.9,
+   "per100": {
+    "protein_g": 3.35,
+    "iron_mg": 1.24,
+    "calcium_mg": 30.24
+   },
+   "source": "INDB",
+   "code": "ASC167",
+   "name": "Sambar",
+   "measure": "katori"
+  },
+  {
+   "id": "aloo_gobhi",
+   "en": "aloo gobhi",
+   "hi": "आलू गोभी",
+   "group": "veg",
+   "words": [
+    "aloo gobhi",
+    "aloo gobi",
+    "gobhi",
+    "gobi",
+    "phool gobhi",
+    "आलू गोभी",
+    "गोभी"
+   ],
+   "kcal100": 106.2,
+   "per100": {
+    "protein_g": 1.9,
+    "iron_mg": 1.07,
+    "calcium_mg": 22.87
+   },
+   "source": "INDB",
+   "code": "ASC171",
+   "name": "Potato cauliflower (Aloo gobhi)",
+   "measure": "katori"
+  },
+  {
+   "id": "aloo_matar",
+   "en": "aloo matar",
+   "hi": "आलू मटर",
+   "group": "veg",
+   "words": [
+    "aloo matar",
+    "aloo mutter",
+    "matar aloo",
+    "आलू मटर"
+   ],
+   "kcal100": 100.9,
+   "per100": {
+    "protein_g": 3.48,
+    "iron_mg": 1.02,
+    "calcium_mg": 21.1
+   },
+   "source": "INDB",
+   "code": "ASC190",
+   "name": "Pea potato curry (Aloo matar)",
+   "measure": "katori"
+  },
+  {
+   "id": "aloo_sabzi",
+   "en": "dry aloo sabzi",
+   "hi": "सूखे आलू",
+   "group": "veg",
+   "words": [
+    "aloo sabzi",
+    "aloo ki sabzi",
+    "sookhe aloo",
+    "dry aloo",
+    "aloo",
+    "आलू की सब्ज़ी",
+    "आलू की सब्जी",
+    "सूखे आलू",
+    "आलू"
+   ],
+   "kcal100": 103.1,
+   "per100": {
+    "protein_g": 1.62,
+    "iron_mg": 0.83,
+    "calcium_mg": 17.2
+   },
+   "source": "INDB",
+   "code": "ASC178",
+   "name": "Dry potato (Sookhe aloo)",
+   "measure": "katori"
+  },
+  {
+   "id": "bhindi",
+   "en": "bhindi",
+   "hi": "भिंडी",
+   "group": "veg",
+   "words": [
+    "bhindi",
+    "okra",
+    "ladies finger",
+    "lady finger",
+    "भिंडी"
+   ],
+   "kcal100": 110.8,
+   "per100": {
+    "protein_g": 1.83,
+    "iron_mg": 0.88,
+    "calcium_mg": 67.88
+   },
+   "source": "INDB",
+   "code": "BFP269",
+   "name": "Okra/Lady's fingers fry (Bhindi sabzi/sabji/subji)",
+   "measure": "katori"
+  },
+  {
+   "id": "baingan",
+   "en": "baingan bharta",
+   "hi": "बैंगन का भरता",
+   "group": "veg",
+   "words": [
+    "baingan",
+    "baingan bharta",
+    "bharta",
+    "brinjal",
+    "बैंगन",
+    "भरता"
+   ],
+   "kcal100": 65.1,
+   "per100": {
+    "protein_g": 1.38,
+    "iron_mg": 0.48,
+    "calcium_mg": 17.85
+   },
+   "source": "INDB",
+   "code": "ASC177",
+   "name": "Brinjal bhartha (Baingan ka bhartha)",
+   "measure": "katori"
+  },
+  {
+   "id": "cabbage",
+   "en": "cabbage and peas",
+   "hi": "पत्ता गोभी मटर",
+   "group": "veg",
+   "words": [
+    "patta gobhi",
+    "pattagobhi",
+    "band gobhi",
+    "cabbage",
+    "पत्ता गोभी",
+    "बंद गोभी"
+   ],
+   "kcal100": 63.9,
+   "per100": {
+    "protein_g": 3.24,
+    "iron_mg": 1.1,
+    "calcium_mg": 45.5
+   },
+   "source": "INDB",
+   "code": "ASC173",
+   "name": "Cabbage and peas (Pattagobhi aur matar)",
+   "measure": "katori"
+  },
+  {
+   "id": "palak_paneer",
+   "en": "palak paneer",
+   "hi": "पालक पनीर",
+   "group": "green",
+   "words": [
+    "palak paneer",
+    "saag paneer",
+    "पालक पनीर"
+   ],
+   "kcal100": 77.7,
+   "per100": {
+    "protein_g": 4.03,
+    "iron_mg": 1.85,
+    "calcium_mg": 113.25
+   },
+   "source": "INDB",
+   "code": "ASC215",
+   "name": "Spinach paneer (Palak paneer)",
+   "measure": "katori"
+  },
+  {
+   "id": "palak_aloo",
+   "en": "palak aloo",
+   "hi": "पालक आलू",
+   "group": "green",
+   "words": [
+    "palak aloo",
+    "aloo palak",
+    "palak",
+    "spinach",
+    "पालक आलू",
+    "आलू पालक",
+    "पालक"
+   ],
+   "kcal100": 57.2,
+   "per100": {
+    "protein_g": 1.63,
+    "iron_mg": 1.59,
+    "calcium_mg": 43.67
+   },
+   "source": "INDB",
+   "code": "BFP257",
+   "name": "Spinach and potato (Palak aloo)",
+   "measure": "katori"
+  },
+  {
+   "id": "aloo_methi",
+   "en": "aloo methi",
+   "hi": "आलू मेथी",
+   "group": "green",
+   "words": [
+    "aloo methi",
+    "methi aloo",
+    "methi",
+    "मेथी आलू",
+    "आलू मेथी",
+    "मेथी"
+   ],
+   "kcal100": 135.1,
+   "per100": {
+    "protein_g": 2.25,
+    "iron_mg": 2.53,
+    "calcium_mg": 107.8
+   },
+   "source": "INDB",
+   "code": "ASC175",
+   "name": "Potato fenugreek (Aloo methi)",
+   "measure": "katori"
+  },
+  {
+   "id": "matar_paneer",
+   "en": "matar paneer",
+   "hi": "मटर पनीर",
+   "group": "protein",
+   "words": [
+    "matar paneer",
+    "mutter paneer",
+    "मटर पनीर"
+   ],
+   "kcal100": 134.8,
+   "per100": {
+    "protein_g": 6.61,
+    "iron_mg": 1.08,
+    "calcium_mg": 105.2
+   },
+   "source": "INDB",
+   "code": "ASC191",
+   "name": "Pea paneer curry (Matar paneer)",
+   "measure": "katori"
+  },
+  {
+   "id": "raita",
+   "en": "raita",
+   "hi": "रायता",
+   "group": "milk",
+   "words": [
+    "raita",
+    "kheera raita",
+    "cucumber raita",
+    "रायता"
+   ],
+   "kcal100": 59.1,
+   "per100": {
+    "protein_g": 4.04,
+    "iron_mg": 0.29,
+    "calcium_mg": 138.58
+   },
+   "source": "INDB",
+   "code": "ASC273",
+   "name": "Cucumber raita (Kheere ka raita)",
+   "measure": "katori"
+  },
+  {
+   "id": "curd",
+   "en": "curd",
+   "hi": "दही",
+   "group": "milk",
+   "words": [
+    "curd",
+    "dahi",
+    "yogurt",
+    "yoghurt",
+    "दही"
+   ],
+   "kcal100": 61,
+   "per100": {
+    "protein_g": 3.47,
+    "iron_mg": 0.05,
+    "calcium_mg": 121.0
+   },
+   "source": "USDA FoodData Central",
+   "code": "171284",
+   "name": "Yogurt, plain, whole milk",
+   "measure": "katori"
+  },
+  {
+   "id": "milk",
+   "en": "milk",
+   "hi": "दूध",
+   "group": "milk",
+   "words": [
+    "milk",
+    "doodh",
+    "dudh",
+    "दूध"
+   ],
+   "kcal100": 72.9,
+   "per100": {
+    "protein_g": 3.26,
+    "iron_mg": 0.15,
+    "calcium_mg": 118.0
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "L002",
+   "name": "Milk, whole, Cow",
+   "measure": "glass"
+  },
+  {
+   "id": "tea",
+   "en": "tea",
+   "hi": "चाय",
+   "group": "drink",
+   "words": [
+    "tea",
+    "chai",
+    "chay",
+    "चाय"
+   ],
+   "kcal100": 16.1,
+   "per100": {
+    "protein_g": 0.39,
+    "iron_mg": 0.02,
+    "calcium_mg": 14.2
+   },
+   "source": "INDB",
+   "code": "ASC001",
+   "name": "Hot tea (Garam Chai)",
+   "measure": "cup"
+  },
+  {
+   "id": "coconut_water",
+   "en": "coconut water",
+   "hi": "नारियल पानी",
+   "group": "drink",
+   "words": [
+    "coconut water",
+    "nariyal pani",
+    "nariyal paani",
+    "नारियल पानी"
+   ],
+   "kcal100": 15.3,
+   "per100": {
+    "protein_g": 0.26,
+    "iron_mg": 0.06,
+    "calcium_mg": 27.47
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "K002",
+   "name": "Coconut water",
+   "measure": "glass"
+  },
+  {
+   "id": "paneer",
+   "en": "paneer",
+   "hi": "पनीर",
+   "group": "protein",
+   "words": [
+    "paneer",
+    "पनीर"
+   ],
+   "kcal100": 257.9,
+   "per100": {
+    "protein_g": 18.86,
+    "iron_mg": 0.9,
+    "calcium_mg": 476.0
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "L003",
+   "name": "Paneer",
+   "measure": "katori"
+  },
+  {
+   "id": "egg_curry",
+   "en": "egg curry",
+   "hi": "अंडा करी",
+   "group": "protein",
+   "words": [
+    "egg curry",
+    "anda curry",
+    "अंडा करी",
+    "अंडे की करी"
+   ],
+   "kcal100": 117.5,
+   "per100": {
+    "protein_g": 5.38,
+    "iron_mg": 1.52,
+    "calcium_mg": 41.59
+   },
+   "source": "INDB",
+   "code": "BFP240",
+   "name": "Egg curry (Anda curry)",
+   "measure": "katori"
+  },
+  {
+   "id": "omelette",
+   "en": "omelette",
+   "hi": "ऑमलेट",
+   "group": "protein",
+   "words": [
+    "omelette",
+    "omelet",
+    "omlet",
+    "ऑमलेट",
+    "आमलेट"
+   ],
+   "kcal100": 211.0,
+   "per100": {
+    "protein_g": 10.03,
+    "iron_mg": 1.58,
+    "calcium_mg": 46.35
+   },
+   "source": "INDB",
+   "code": "BFP054",
+   "name": "French omelette/omlet",
+   "unit": {
+    "g": 68,
+    "en": "omelette",
+    "hi": "ऑमलेट"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "chicken_curry",
+   "en": "chicken curry",
+   "hi": "चिकन करी",
+   "group": "protein",
+   "words": [
+    "chicken",
+    "chicken curry",
+    "murgh",
+    "चिकन",
+    "चिकन करी"
+   ],
+   "kcal100": 111.7,
+   "per100": {
+    "protein_g": 10.57,
+    "iron_mg": 0.87,
+    "calcium_mg": 21.24
+   },
+   "source": "INDB",
+   "code": "BFP216",
+   "name": "Tomato chicken",
+   "measure": "katori"
+  },
+  {
+   "id": "fish_curry",
+   "en": "fish curry",
+   "hi": "मछली करी",
+   "group": "protein",
+   "words": [
+    "fish",
+    "fish curry",
+    "machli",
+    "machhli",
+    "मछली",
+    "मछली करी"
+   ],
+   "kcal100": 111.1,
+   "per100": {
+    "protein_g": 8.76,
+    "iron_mg": 1.09,
+    "calcium_mg": 52.06
+   },
+   "source": "INDB",
+   "code": "ASC246",
+   "name": "Fish curry (Machli curry)",
+   "measure": "katori"
+  },
+  {
+   "id": "papaya",
+   "en": "papaya",
+   "hi": "पपीता",
+   "group": "fruit",
+   "words": [
+    "papaya",
+    "papita",
+    "पपीता"
+   ],
+   "kcal100": 23.9,
+   "per100": {
+    "protein_g": 0.42,
+    "iron_mg": 0.23,
+    "calcium_mg": 15.02
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "E049",
+   "name": "Papaya, ripe",
+   "measure": "katori"
+  },
+  {
+   "id": "guava",
+   "en": "guava",
+   "hi": "अमरूद",
+   "group": "fruit",
+   "words": [
+    "guava",
+    "amrood",
+    "amrud",
+    "अमरूद"
+   ],
+   "kcal100": 32.3,
+   "per100": {
+    "protein_g": 1.44,
+    "iron_mg": 0.32,
+    "calcium_mg": 18.52
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "E028",
+   "name": "Guava, white flesh",
+   "unit": {
+    "g": 55,
+    "en": "guava",
+    "hi": "अमरूद",
+    "usda": "173044"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "mango",
+   "en": "mango",
+   "hi": "आम",
+   "group": "fruit",
+   "words": [
+    "mango",
+    "aam",
+    "आम"
+   ],
+   "kcal100": 50.0,
+   "per100": {
+    "protein_g": 0.52,
+    "iron_mg": 0.38,
+    "calcium_mg": 19.33
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "E037",
+   "name": "Mango, ripe, gulabkhas",
+   "measure": "katori"
+  },
+  {
+   "id": "laddoo",
+   "en": "laddoo",
+   "hi": "लड्डू",
+   "group": "sweet",
+   "words": [
+    "laddoo",
+    "laddoos",
+    "laddu",
+    "laddus",
+    "ladoo",
+    "ladoos",
+    "ladu",
+    "लड्डू",
+    "लड्डु"
+   ],
+   "kcal100": 485.9,
+   "per100": {
+    "protein_g": 7.65,
+    "iron_mg": 1.63,
+    "calcium_mg": 20.67
+   },
+   "source": "INDB",
+   "code": "ASC471",
+   "name": "Paushtik ladoo",
+   "unit": {
+    "g": 35,
+    "en": "laddoo",
+    "hi": "लड्डू"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "besan_laddoo",
+   "en": "besan laddoo",
+   "hi": "बेसन का लड्डू",
+   "group": "sweet",
+   "words": [
+    "besan laddoo",
+    "besan laddu",
+    "besan ladoo",
+    "besan ke laddu",
+    "besan ke ladoo",
+    "besan ka laddu",
+    "बेसन लड्डू",
+    "बेसन के लड्डू",
+    "बेसन का लड्डू"
+   ],
+   "kcal100": 476.9,
+   "per100": {
+    "protein_g": 8.93,
+    "iron_mg": 1.51,
+    "calcium_mg": 25.35
+   },
+   "source": "INDB",
+   "code": "ASC343",
+   "name": "Gram flour ladoo (Besan ladoo)",
+   "unit": {
+    "g": 35,
+    "en": "besan laddoo",
+    "hi": "बेसन का लड्डू"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "atta_laddoo",
+   "en": "atta laddoo",
+   "hi": "आटे का लड्डू",
+   "group": "sweet",
+   "words": [
+    "atta laddoo",
+    "atta laddu",
+    "atta ladoo",
+    "aate ke laddu",
+    "aate ke ladoo",
+    "aate ka laddu",
+    "आटे के लड्डू",
+    "आटे का लड्डू"
+   ],
+   "kcal100": 501.7,
+   "per100": {
+    "protein_g": 9.38,
+    "iron_mg": 2.39,
+    "calcium_mg": 35.27
+   },
+   "source": "INDB",
+   "code": "BFP406",
+   "name": "Wheat and gram flour ladoo (Atta besan ladoo)",
+   "unit": {
+    "g": 30,
+    "en": "atta laddoo",
+    "hi": "आटे का लड्डू"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "suji_halwa",
+   "en": "suji halwa",
+   "hi": "सूजी का हलवा",
+   "group": "sweet",
+   "words": [
+    "halwa",
+    "suji halwa",
+    "sooji halwa",
+    "suji ka halwa",
+    "हलवा",
+    "सूजी का हलवा"
+   ],
+   "kcal100": 225.6,
+   "per100": {
+    "protein_g": 2.16,
+    "iron_mg": 0.65,
+    "calcium_mg": 11.77
+   },
+   "source": "INDB",
+   "code": "ASC293",
+   "name": "Semolina halwa (Suji ka halwa)",
+   "measure": "katori"
+  },
+  {
+   "id": "ghee",
+   "en": "ghee",
+   "hi": "घी",
+   "group": "fat",
+   "words": [
+    "ghee",
+    "घी"
+   ],
+   "kcal100": 884.3,
+   "per100": {
+    "protein_g": 0.0,
+    "iron_mg": 0.0,
+    "calcium_mg": 0.0
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "T013",
+   "name": "Ghee",
+   "measure": "tsp"
+  },
+  {
+   "id": "sugar",
+   "en": "sugar",
+   "hi": "चीनी",
+   "group": "sweet",
+   "words": [
+    "sugar",
+    "cheeni",
+    "chini",
+    "shakkar",
+    "चीनी",
+    "शक्कर"
+   ],
+   "kcal100": 387,
+   "per100": {
+    "protein_g": 0.0,
+    "iron_mg": 0.05,
+    "calcium_mg": 1.0
+   },
+   "source": "USDA FoodData Central",
+   "code": "169655",
+   "name": "Sugars, granulated",
+   "measure": "tsp"
+  },
+  {
+   "id": "jaggery",
+   "en": "jaggery",
+   "hi": "गुड़",
+   "group": "sweet",
+   "words": [
+    "jaggery",
+    "gud",
+    "gur",
+    "गुड़",
+    "गुड"
+   ],
+   "kcal100": 353.7,
+   "per100": {
+    "protein_g": 1.85,
+    "iron_mg": 4.63,
+    "calcium_mg": 107.0
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "I001",
+   "name": "Jaggery, cane",
+   "measure": "tsp"
+  },
+  {
+   "id": "butter",
+   "en": "butter",
+   "hi": "मक्खन",
+   "group": "fat",
+   "words": [
+    "butter",
+    "makhan",
+    "makkhan",
+    "मक्खन"
+   ],
+   "kcal100": 717,
+   "per100": {
+    "protein_g": 0.85,
+    "iron_mg": 0.02,
+    "calcium_mg": 24.0
+   },
+   "source": "USDA FoodData Central",
+   "code": "173410",
+   "name": "Butter, salted",
+   "measure": "tsp"
+  },
+  {
+   "id": "almonds",
+   "en": "almonds",
+   "hi": "बादाम",
+   "group": "nut",
+   "words": [
+    "almonds",
+    "almond",
+    "badam",
+    "बादाम"
+   ],
+   "kcal100": 609.2,
+   "per100": {
+    "protein_g": 18.41,
+    "iron_mg": 4.59,
+    "calcium_mg": 228.0
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "H001",
+   "name": "Almond",
+   "unit": {
+    "g": 1.2,
+    "en": "almonds",
+    "hi": "बादाम",
+    "usda": "170567"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "walnuts",
+   "en": "walnut halves",
+   "hi": "अखरोट",
+   "group": "nut",
+   "words": [
+    "walnuts",
+    "walnut",
+    "akhrot",
+    "अखरोट"
+   ],
+   "kcal100": 671.4,
+   "per100": {
+    "protein_g": 14.92,
+    "iron_mg": 3.21,
+    "calcium_mg": 105.0
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "H021",
+   "name": "Walnut",
+   "unit": {
+    "g": 2.0,
+    "en": "walnut halves",
+    "hi": "अखरोट",
+    "usda": "170187"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "dates",
+   "en": "dates",
+   "hi": "खजूर",
+   "group": "fruit",
+   "words": [
+    "dates",
+    "date",
+    "khajoor",
+    "khajur",
+    "खजूर"
+   ],
+   "kcal100": 310.9,
+   "per100": {
+    "protein_g": 2.38,
+    "iron_mg": 4.79,
+    "calcium_mg": 66.13
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "E018",
+   "name": "Dates, dry, dark brown",
+   "unit": {
+    "g": 7.1,
+    "en": "dates",
+    "hi": "खजूर",
+    "usda": "171726"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "banana",
+   "en": "banana",
+   "hi": "केला",
+   "group": "fruit",
+   "words": [
+    "banana",
+    "bananas",
+    "kela",
+    "kele",
+    "केला",
+    "केले"
+   ],
+   "kcal100": 105.2,
+   "per100": {
+    "protein_g": 1.23,
+    "iron_mg": 0.28,
+    "calcium_mg": 5.07
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "E012",
+   "name": "Banana, ripe, robusta",
+   "unit": {
+    "g": 101,
+    "en": "banana",
+    "hi": "केला",
+    "usda": "173944"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "apple",
+   "en": "apple",
+   "hi": "सेब",
+   "group": "fruit",
+   "words": [
+    "apple",
+    "apples",
+    "seb",
+    "saib",
+    "सेब"
+   ],
+   "kcal100": 62.4,
+   "per100": {
+    "protein_g": 0.29,
+    "iron_mg": 0.26,
+    "calcium_mg": 13.68
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "E001",
+   "name": "Apple, big",
+   "unit": {
+    "g": 161,
+    "en": "apple",
+    "hi": "सेब",
+    "usda": "171689"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "orange",
+   "en": "orange",
+   "hi": "संतरा",
+   "group": "fruit",
+   "words": [
+    "orange",
+    "oranges",
+    "santra",
+    "santara",
+    "narangi",
+    "संतरा",
+    "संतरे"
+   ],
+   "kcal100": 37.3,
+   "per100": {
+    "protein_g": 0.7,
+    "iron_mg": 0.81,
+    "calcium_mg": 19.52
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "E047",
+   "name": "Orange, pulp",
+   "unit": {
+    "g": 131,
+    "en": "orange",
+    "hi": "संतरा",
+    "usda": "169097"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "pomegranate",
+   "en": "pomegranate",
+   "hi": "अनार",
+   "group": "fruit",
+   "words": [
+    "pomegranate",
+    "pomegranates",
+    "anar",
+    "anaar",
+    "अनार"
+   ],
+   "kcal100": 54.7,
+   "per100": {
+    "protein_g": 1.33,
+    "iron_mg": 0.31,
+    "calcium_mg": 10.65
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "E055",
+   "name": "Pomegranate, maroon seeds",
+   "unit": {
+    "g": 282,
+    "en": "pomegranate",
+    "hi": "अनार",
+    "usda": "169134"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "pear",
+   "en": "pear",
+   "hi": "नाशपाती",
+   "group": "fruit",
+   "words": [
+    "pear",
+    "pears",
+    "nashpati",
+    "naspati",
+    "नाशपाती"
+   ],
+   "kcal100": 37.5,
+   "per100": {
+    "protein_g": 0.36,
+    "iron_mg": 0.28,
+    "calcium_mg": 6.55
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "E051",
+   "name": "Pear",
+   "unit": {
+    "g": 178,
+    "en": "pear",
+    "hi": "नाशपाती",
+    "usda": "169118"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "grapes",
+   "en": "grapes",
+   "hi": "अंगूर",
+   "group": "fruit",
+   "words": [
+    "grapes",
+    "grape",
+    "angoor",
+    "angur",
+    "अंगूर"
+   ],
+   "kcal100": 60.7,
+   "per100": {
+    "protein_g": 0.76,
+    "iron_mg": 0.22,
+    "calcium_mg": 10.57
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "E022",
+   "name": "Grapes, seeded, round, black",
+   "measure": "katori"
+  },
+  {
+   "id": "egg",
+   "en": "boiled egg",
+   "hi": "उबला अंडा",
+   "group": "protein",
+   "words": [
+    "egg",
+    "eggs",
+    "anda",
+    "ande",
+    "boiled egg",
+    "ubla anda",
+    "अंडा",
+    "अंडे",
+    "उबला अंडा"
+   ],
+   "kcal100": 147.7,
+   "per100": {
+    "protein_g": 13.43,
+    "iron_mg": 1.87,
+    "calcium_mg": 55.12
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "M004",
+   "name": "Egg, poultry, whole, boiled",
+   "unit": {
+    "g": 50,
+    "en": "boiled egg",
+    "hi": "उबला अंडा",
+    "usda": "173424"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "cashews",
+   "en": "cashews",
+   "hi": "काजू",
+   "group": "nut",
+   "words": [
+    "cashews",
+    "cashew",
+    "kaju",
+    "काजू"
+   ],
+   "kcal100": 582.7,
+   "per100": {
+    "protein_g": 18.78,
+    "iron_mg": 5.95,
+    "calcium_mg": 34.0
+   },
+   "source": "IFCT 2017 (ICMR-NIN)",
+   "code": "H005",
+   "name": "Cashew nut",
+   "measure": "g"
+  }
+ ]
+}

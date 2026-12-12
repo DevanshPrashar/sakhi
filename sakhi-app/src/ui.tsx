@@ -78,20 +78,26 @@ export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const getLang = langStore.get; // for calls made outside a screen (api.ts)
 export const useLang = langStore.useValue;
 
-// ---- Today's counts: Ghar and Baby show the same feeds and wet nappies ----
+// ---- Today's counts: Ghar and Baby show the same feeds, wees and poos ----
 // ponytail: in memory until POST /api/log (plan/05, T2) keeps them on the server.
-export type Today = { feeds: number; nappies: number; lastFeed: number | null };
-const todayStore = store<Today>({ feeds: 0, nappies: 0, lastFeed: null });
-export const addToday = (k: 'feeds' | 'nappies') => {
+export type Today = { feeds: number; wees: number; poos: number; lastFeed: number | null };
+const todayStore = store<Today>({ feeds: 0, wees: 0, poos: 0, lastFeed: null });
+export const addToday = (k: 'feeds' | 'wees' | 'poos') => {
   const now = todayStore.get();
   todayStore.set({ ...now, [k]: now[k] + 1, ...(k === 'feeds' ? { lastFeed: Date.now() } : {}) });
 };
 export const useToday = todayStore.useValue;
+// Her tablets ticked today (Ghar's Today's care, or "calcium le li" in Talk), on this phone.
+const takenStore = store<string[]>([]);
+export const useTaken = takenStore.useValue;
+export const setTaken = takenStore.set;
+export const addTaken = (ids: string[]) => takenStore.set([...new Set([...takenStore.get(), ...ids])]);
 
 // Which choice she ate, per meal time, today: the plan on Ghar and a meal's own page share it.
 // ponytail: on this phone for today only, until a meals log (plan/05 `logs`) keeps them.
 const eatenStore = store<Record<string, string>>({});
 export const useEaten = eatenStore.useValue;
+export const getEaten = eatenStore.get;
 export const setEaten = (slot: string, meal: string | null) => {
   const next = { ...eatenStore.get() };
   if (meal) next[slot] = meal;
@@ -100,7 +106,7 @@ export const setEaten = (slot: string, meal: string | null) => {
 };
 
 // Numbers a call button may dial directly (the server's danger replies name them).
-export const TEL = new Set(['108', '102', '112', '14416', '181']);
+export const TEL = new Set(['108', '102', '112', '14416', '181', '1800116117']); // the last: AIIMS poisons centre
 
 // ---- Time words: the same steps as the server's since() (days to 6 weeks, then weeks, months, years) ----
 // Postpartum does not end at day 42: recovery runs for months, so the app keeps counting.

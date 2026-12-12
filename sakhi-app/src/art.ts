@@ -127,5 +127,10 @@ export const KITCHEN_ART: Record<string, ImageSourcePropType> = {
   makhana: require('../assets/kitchen/makhana.png'),
   til: require('../assets/kitchen/til.png'),
 };
+// The baby's picture on Baby, by the sex she chose in the first run (none chosen: the small drawn baby).
+export const BABY_ART: Record<'girl' | 'boy', ImageSourcePropType> = {
+  girl: require('../assets/baby-girl.png'),
+  boy: require('../assets/baby-boy.png'),
+};
 // The welcome screen's mother and baby (assets/welcome-mother.png): until it arrives, the Sakhi mark in a soft halo.
 export const WELCOME_ART: ImageSourcePropType | null = require('../assets/welcome-mother.png');

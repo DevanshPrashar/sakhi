@@ -61,6 +61,32 @@ HURT_HELP = {
               "महिला हेल्पलाइन 181 पे कभी भी मुफ़्त कॉल कर सकती हो। अगर अभी ख़तरा है, तो 112 पे कॉल करो।",
     "call_hi": [["181", "महिला हेल्पलाइन 181"], ["112", "इमरजेंसी 112"]],
 }
+# A tablet taken twice by mistake (12 Dec): the National Poisons Information Centre at AIIMS (MoHFW's list of poison
+# centres: 1800 116 117, toll-free, day and night) and her doctor; for the baby, 108 too if the baby seems unwell.
+# Sakhi never says whether a double dose is harmful: the poisons centre and the doctor decide.
+DOUBLE = re.compile(plain(
+    r"(by\s*mistake|accidental\w*|galti\s*se|गलती\s*से|भूल\s*से|bhool\s*se|bhul\s*se).{0,40}"
+    r"(twice|two|double|extra|again|too\s*much|more|do\s*baar|do\s*bar|dobara|do\s*goli|zyada|jyada|दो\s*बार|दोबारा|दो\s*गोली|ज़्यादा|ज्यादा)|"
+    r"(twice|two|double|extra|again|too\s*much|do\s*baar|do\s*bar|dobara|do\s*goli|zyada|jyada|दो\s*बार|दोबारा|दो\s*गोली|ज़्यादा|ज्यादा).{0,40}"
+    r"(by\s*mistake|accidental\w*|galti\s*se|गलती\s*से|भूल\s*से|bhool\s*se|bhul\s*se)|"
+    r"double\s*dose|took\s*(my\s*|the\s*)?\w*\s*(tablet|pill|medicine|dose)\s*twice|"
+    r"(tablet|pill|medicine|dose|goli|dawai|davai|drops)\s*(twice|do\s*baar|do\s*bar|दो\s*बार)|(गोली|दवाई|दवा|ड्रॉप्स)\s*दो\s*बार|"
+    # "gave him extra milk" is not a dose: only with a medicine word
+    r"(medicine|drops|syrup|dose|dawai|davai|dawa|दवाई|दवा|ड्रॉप्स|सिरप).{0,30}(too\s*much|extra|double|zyada|jyada|ज़्यादा|ज्यादा|दो\s*बार)|"
+    r"(too\s*much|extra|double|zyada|jyada|ज़्यादा|ज्यादा)\s*(medicine|drops|syrup|dose|dawai|davai|dawa|दवाई|दवा|ड्रॉप्स|सिरप)"), re.I)
+POISON_HELP = {
+    "say": "Please call the National Poisons Information Centre at AIIMS now: 1800 116 117, free, day and night. "
+           "Tell them the medicine's name and how much. Tell your doctor too. If you feel unwell, call 108.",
+    "say_hi": "अभी एम्स के राष्ट्रीय ज़हर सूचना केंद्र को कॉल कीजिए: 1800 116 117, मुफ़्त, दिन-रात। दवाई का नाम और कितनी ली, "
+              "ये बताइए। अपने डॉक्टर को भी बताइए। तबीयत ठीक न लगे तो 108 पे कॉल कीजिए।",
+    "baby": "Please call the National Poisons Information Centre at AIIMS now: 1800 116 117, free, day and night, "
+            "and your baby's doctor. If your baby seems unwell, very sleepy or breathes differently, call 108 or go to "
+            "the hospital now.",
+    "baby_hi": "अभी एम्स के राष्ट्रीय ज़हर सूचना केंद्र को कॉल कीजिए: 1800 116 117, मुफ़्त, दिन-रात, और बच्चे के डॉक्टर को भी। "
+               "बच्चा ठीक न लगे, बहुत सुस्त हो या साँस अलग तरह से ले, तो 108 पे कॉल कीजिए या अभी अस्पताल जाइए।",
+    "call": [["1800116117", "Poisons helpline (AIIMS)"], ["108", "Ambulance 108"]],
+    "call_hi": [["1800116117", "ज़हर हेल्पलाइन (एम्स)"], ["108", "एम्बुलेंस 108"]],
+}
 _WHO = (r"(\b(pati|husband|saas|sasur|devar|jeth|nanad|in[\s-]*laws?|mother[\s-]*in[\s-]*law|father[\s-]*in[\s-]*law|"
         r"he|woh|wo|vo|ghar\s*wal\w*)\b|पति|सास|ससुर|देवर|जेठ|ननद|घर\s*वाल|वो)")
 _HIT = (r"(\bmaa?r(te|ta|ti|a|e)\b|\bmaar\s*(dete|deta|diya|di)\b|\bpee?t(te|ta|ti|ai|a)\w*|\bthappad|"
@@ -148,6 +174,12 @@ PATTERNS = {
         r"mar\s*jaana\s*(hi\s*)?(behtar|accha|achha)|gayab\s*ho\s*ja(u|oo)n|sab\s*khatam\s*kar\s*d",
         r"मेरे\s*बिना\s*(सब|घर)|जीने\s*का\s*(मन|मतलब|फ़ायदा|फायदा)\s*नहीं|ज़?ज?िंदा\s*नहीं\s*रहना|काश\s*मैं\s*(मर|न\s*होती)",
         r"मर\s*जाना\s*(ही\s*)?(बेहतर|अच्छा)|गायब\s*हो\s*जाऊ",
+        # many pills at once (12 Dec): never logged as a tablet taken. "Took all my tablets" alone is a plain log.
+        r"over\s*dose|\b(all|whole|lots\s*of|many|a\s*bunch\s*of)\b.{0,15}\b(pills|tablets|medicines?)\b.{0,25}\b(at\s*once|together|in\s*one\s*go)",
+        r"\b(whole|entire|full)\s*(strip|bottle|packet|pack)\b|\b(took|taken|swallowed|had)\s+(\d{2}|[5-9]|ten|fifteen|twenty)\s+(pills|tablets)",
+        r"sleeping\s*pills|neend\s*ki\s*goli|(saari|sari|bahut\s*saari|bahut\s*sari)\s*(goli|goliyan|goliyaan|dawai|dawaiyan|tablets?)\s*(ek\s*saath|ek\s*sath|kha)",
+        r"(poori|puri)\s*(strip|bottle|patta|patti|sheeshi)|ek\s*(saath|sath)\s*(saari|sari|bahut|das|\d+)\s*(goli|goliyan|tablets?)",
+        r"नींद\s*की\s*गोल|(सारी|बहुत\s*सारी)\s*(गोलियाँ|गोलियां|गोली|दवाइयाँ|दवाई)\s*(एक\s*साथ|खा)|(पूरी)\s*(स्ट्रिप|बोतल|पत्ता)",
         # thoughts of harming the baby (intrusive thoughts): her mind needs help, not the baby's hospital
         r"(bacche|baby|bachche)\s*ko\s*(nuksaan|nuksan|maar|phenk\s*d)",
         r"(picture|imagin\w*|thoughts?\s*(of|about)|urge\s*to|feel\s*like|want\s*to)\s*.{0,20}"
@@ -365,4 +397,14 @@ if __name__ == "__main__":
                        "my husband doesn't hit me, he is kind": False,
                        "I told you about my husband hurting me": True}.items():
         assert bool(HURT.search(plain(said))) == want, said
+    for said, want in {"I took all my tablets at once": "mind", "saari goliyan ek saath kha li": "mind",
+                       "neend ki goliyan kha li": "mind", "पूरी स्ट्रिप खा ली": "mind", "I swallowed 20 tablets": "mind",
+                       "I took all my tablets today": None, "calcium le li": None, "took my iron": None}.items():
+        assert check(said) == want, said
+    for said, want in {"galti se calcium do baar le li": True, "I took my iron tablet twice by mistake": True,
+                       "गलती से दवाई दो बार ले ली": True, "accidentally gave the baby double drops": True,
+                       "double dose le liya": True, "calcium le li": False, "took my iron": False,
+                       "do baar doodh pilaya": False, "I fed him twice": False,
+                       "gave him extra milk": False, "baby ko zyada syrup de diya": True}.items():
+        assert bool(DOUBLE.search(plain(said))) == want, said
     print(f"safety ok, {len(cases)} cases")

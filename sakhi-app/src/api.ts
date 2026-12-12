@@ -70,9 +70,31 @@ export type Profile = {
   baby?: { name: string | null; sex: 'girl' | 'boy' | null; birth_kg: number | null; born: string } | null;
   birth?: 'normal' | 'operation' | null; first_baby?: boolean | null; problems?: string[]; problems_other?: string | null;
   feeding?: Feeding | null; person?: { relation: Relation; name: string | null; phone: string } | null;
+  supplements?: string[] | null; // our ids and her own names; null: never set
   tell_mood?: boolean; diet?: Diet | null; staple?: Staple | null; prefs?: Prefs;
+  weight?: number | null; age?: number | null; activity?: Activity | null; need?: number; // her daily calories (energy.py)
 };
+export type Activity = 'light' | 'moderate' | 'vigorous';
+export async function setActivity(activity: Activity): Promise<Profile> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('activity', activity);
+  return post<Profile>('/api/body', f);
+}
 export const getProfile = async () => get<Profile>(await withSid('/api/profile'));
+
+// The tablets she takes (first run, changed on her profile): Ghar's "Today's care" ticks only these.
+export const SUPPLEMENTS = ['iron', 'calcium', 'vitamin_d', 'multi'] as const;
+export type Supplement = (typeof SUPPLEMENTS)[number];
+// Ours first, in our order, then hers as she added them (the server keeps the same order).
+export const supplementOrder = (l: string[]) =>
+  [...SUPPLEMENTS.filter((y) => l.includes(y)), ...l.filter((y) => !(SUPPLEMENTS as readonly string[]).includes(y))];
+export async function setSupplements(take: string[]): Promise<Profile> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('take', take.map((x) => x.replace(/,/g, ' ')).join(','));
+  return post<Profile>('/api/supplements', f);
+}
 
 export async function setConsent(tellMood: boolean): Promise<Profile> {
   const f = new FormData();
@@ -116,6 +138,9 @@ export type FirstRun = {
   baby_sex: 'girl' | 'boy' | null;
   baby_name: string | null;
   birth_kg: number | null;
+  mother_kg: number | null; // her weight, for her daily calories
+  mother_age: number | null;
+  activity: 'light' | 'moderate' | 'vigorous' | null; // how her day goes (the WHO activity level)
   feeding: Feeding;
   // Her trusted person: who Sakhi helps her tell when it is serious (null: she chose no one).
   person_relation: Relation | null;
@@ -151,7 +176,7 @@ export type Reply = {
   tell?: Tell | null; // danger or a high mood score: message her trusted person
   hospital?: boolean; // a danger sign: show "nearest hospital" (Maps)
   progress?: string;
-  log?: { feeds?: number; nappies?: number }; // "just fed him": add to today's counts on Ghar and Baby
+  log?: { feeds?: number; wees?: number; poos?: number; plan?: DayPlan; took?: string[]; supplements?: string[] }; // "just fed him": add to today's counts on Ghar and Baby
   error?: string;
 };
 
@@ -194,6 +219,7 @@ export type Me = {
   moods?: number[];
   next_vaccine?: { day: number; when: string; when_hi: string; in: number } | null; // the baby's next one not marked
   feed_note?: FeedNote; // the line under the feed counter: no target ("As often as your baby wants"), NHS
+  supplements?: string[]; // the tablets she takes (our ids, then her own names): one tick each in Today's care
   mood_due?: boolean;
   feeling_today?: Face | null; // her one tap today on Ghar
   ready?: boolean;
@@ -256,7 +282,7 @@ export type Visit = {
 // What most babies do at this age (app/growth.json): two sourced facts, in both languages.
 export type Growth = { title: string; title_hi: string; facts: string[]; facts_hi: string[]; source: string; url: string };
 export type BabyInfo = {
-  day: number | null; name?: string | null; visits: Visit[]; now: Growth | null;
+  day: number | null; name?: string | null; sex?: 'girl' | 'boy' | null; visits: Visit[]; now: Growth | null;
   feeding?: Feeding | null; feed_note?: FeedNote; enough?: Enough | null;
   // Her feeding tips (personal.json: combining, bottle feeds, keeping milk, making formula, latch), sourced
   feeding_tips?: { id: string; title: string; title_hi: string; say: string; say_hi: string; source: string; url: string }[];
@@ -266,8 +292,11 @@ export type Feeding = 'breast_only' | 'expressed' | 'formula_too' | 'mostly_form
 // The line under the feed counter, from the server (an NHS page): never a number to hit.
 export type FeedNote = { en: string; hi: string; source: string; url: string };
 type Words = { en: string; hi: string };
-// "Is your baby getting enough milk?": the NHS signs, the wet nappies for the baby's age, and "ask early".
-export type Enough = { signs: Words[]; nappies: Words & { goal: string | null }; worry: Words; source: string; url: string };
+// "Is your baby getting enough milk?": the NHS signs, the wees and poos usual at the baby's age (MoHFW, AAP, CDC,
+// UNICEF UK), and "ask early".
+type Goal = Words & { goal: string | null };
+export type Enough = { signs: Words[]; wees: Goal; poos: Goal; weight: Words; sources: { name: string; url: string }[];
+  worry: Words; source: string; url: string };
 
 export async function setFeeding(feeding: Feeding): Promise<BabyInfo> {
   const f = new FormData();
@@ -426,4 +455,37 @@ export async function setHabits(diet: Diet, staple: Staple, times: Times, have: 
   f.append('extra', JSON.stringify(extra.map(({ name, group }) => ({ name, group }))));
   for (const [k, h] of Object.entries(times)) f.append(k, String(h));
   return post<Plan>('/api/habits', f);
+}
+
+// What she told Sakhi she ate today (GET /api/food/today): calories worked out on the server from INDB / IFCT 2017
+// (ICMR-NIN), never a model's number; her daily need from ICMR-NIN and FAO/WHO for her weight. × removes one.
+type Nutr = { protein_g: number | null; iron_mg: number | null; calcium_mg: number | null };
+export type FoodItem = { id: number; food: string; en: string; hi: string; qty: number; measure: string; g: number | null; kcal: number | null; at: string } & Nutr;
+// One line of today's log: a dish she told Sakhi, or a plan meal she ticked (its dishes inside)
+export type FoodEntry = ({ kind: 'food' } & FoodItem) | ({ kind: 'meal'; slot: string; meal: string; en: string; hi: string;
+  when_en: string; when_hi: string; at: string; kcal: number; items: FoodItem[] } & Nutr);
+export type Amounts = { kcal: number; protein_g: number; iron_mg: number; calcium_mg: number };
+export type FoodDay = {
+  entries: FoodEntry[]; items: FoodItem[]; kcal: number; water: number;
+  got: Amounts; want: Amounts; // so far today, and her day's need (ICMR-NIN 2020, FAO/WHO for calories)
+  meals: Record<string, string>; // plan meal times ticked today, as logged on the server
+  need: { kcal: number; own: boolean; how_en: string; how_hi: string; sources: { name: string; url: string }[] };
+  source: { name: string; url: string }[];
+};
+export async function foodToday(): Promise<FoodDay> {
+  return get<FoodDay>(await withSid('/api/food/today'));
+}
+// A plan meal ticked (its dishes logged) or unticked (meal '')
+export async function logMeal(slot: string, meal: string): Promise<FoodDay> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('slot', slot);
+  f.append('meal', meal);
+  return post<FoodDay>('/api/food/meal', f);
+}
+export async function forgetFood(id: number): Promise<FoodDay> {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('id', String(id));
+  return post<FoodDay>('/api/food/forget', f);
 }

@@ -13,20 +13,20 @@ import { buzz, CSS_EASE_OUT, Icon, type IconName, type Lang, NO_RING, PressScale
 
 type Problem = 'bp' | 'low_blood' | 'sugar' | 'tear' | 'bleeding' | 'thyroid' | 'other';
 const PROBLEMS = ['bp', 'low_blood', 'sugar', 'tear', 'bleeding', 'thyroid', 'other', 'none'] as const;
-type Step = 'days' | 'birth' | 'first' | 'problems' | 'baby' | 'weight' | 'feeding' | 'person' | 'consent' | 'summary';
+type Step = 'days' | 'birth' | 'first' | 'problems' | 'baby' | 'weight' | 'move' | 'feeding' | 'person' | 'consent' | 'summary';
 // 8: her trusted person, who Sakhi helps her tell when it is serious. Anyone she chooses (husband, family, a friend,
 // her doctor, an ASHA if one visits): there is no ASHA directory for India, and most city mothers have none.
-const QUESTIONS: Step[] = ['days', 'birth', 'first', 'problems', 'baby', 'weight', 'feeding', 'person'];
+const QUESTIONS: Step[] = ['days', 'birth', 'first', 'problems', 'baby', 'weight', 'move', 'feeding', 'person'];
 const STEPS: Step[] = [...QUESTIONS, 'consent', 'summary'];
-const SKIPPABLE: Step[] = ['problems', 'baby', 'weight', 'person'];
+const SKIPPABLE: Step[] = ['problems', 'baby', 'weight', 'move', 'person'];
 // What "skip" clears on each skippable step.
 const CLEAR: Partial<Record<Step, Partial<Draft>>> = {
-  problems: { problems: [], problemsOther: '' }, baby: { sex: null, babyName: '' }, weight: { kg: '' },
+  problems: { problems: [], problemsOther: '' }, baby: { sex: null, babyName: '' }, weight: { kg: '', momKg: '', momAge: '' }, move: { move: null },
   person: { relation: null, personName: '', personPhone: '' },
 };
 // The picture for each step, on a white disc in the rose header.
 const STEP_ICON: Record<Step, IconName> = {
-  days: 'calendar', birth: 'heart', first: 'baby', problems: 'shield', baby: 'baby', weight: 'plus', feeding: 'heart',
+  days: 'calendar', birth: 'heart', first: 'baby', problems: 'shield', baby: 'baby', weight: 'plus', move: 'clock', feeding: 'heart',
   person: 'phone', consent: 'shield', summary: 'check',
 };
 const RELATIONS: Relation[] = ['husband', 'mother', 'mother_in_law', 'sister', 'friend', 'doctor', 'asha', 'other'];
@@ -87,10 +87,24 @@ const T = {
       namePh: 'If you have chosen one',
     },
     weight: {
-      q: "Baby's weight at birth?",
-      why: 'It is written on the discharge card.',
-      label: 'Weight',
+      q: 'Weight and age',
+      why: 'Yours set how much you need to eat each day (WHO method).',
+      age: 'Your age',
+      ageUnit: 'years',
+      ageBad: 'Enter your age in years, between 14 and 55',
+      mom: 'Your weight',
+      momBad: 'Enter between 30 and 150 kg',
+      momSwap: "This looks like your baby's weight: put it in the baby's box below",
+      label: "Baby's weight at birth",
       bad: 'Enter between 0.5 and 6 kg',
+      swap: 'This looks like your own weight: put it in your box above',
+    },
+    move: {
+      q: 'How does your day usually go?',
+      why: 'With your weight, this works out how much you need to eat (the WHO method). You can change it later.',
+      light: ['Mostly resting or sitting', 'Most new mothers, in the first weeks'],
+      moderate: ['On my feet a fair bit', 'Housework, walking, going out'],
+      vigorous: ['Very active', 'Heavy work for much of the day'],
     },
     feeding: {
       q: 'How are you feeding your baby?',
@@ -134,6 +148,8 @@ const T = {
       problems: 'Problems',
       baby: 'Baby',
       weight: 'Birth weight',
+      momWeight: 'Your weight',
+      move: 'Your day',
       feeding: 'Feeding',
       person: 'Tell in an emergency',
       mood: 'Check-in shared with them',
@@ -197,10 +213,24 @@ const T = {
       namePh: 'अगर रखा है',
     },
     weight: {
-      q: 'जन्म के समय बच्चे का वज़न?',
-      why: 'डिस्चार्ज कार्ड पर लिखा होता है।',
-      label: 'वज़न',
+      q: 'वज़न और उम्र',
+      why: 'इनसे पता चलता है कि आपको रोज़ कितना खाना चाहिए (WHO का तरीका)।',
+      age: 'आपकी उम्र',
+      ageUnit: 'साल',
+      ageBad: 'अपनी उम्र सालों में लिखिए, 14 से 55 के बीच',
+      mom: 'आपका वज़न',
+      momBad: '30 से 150 किलो के बीच लिखिए',
+      momSwap: 'ये बच्चे का वज़न लगता है: इसे नीचे बच्चे वाले खाने में लिखिए',
+      label: 'जन्म के समय बच्चे का वज़न',
       bad: '0.5 से 6 किलो के बीच लिखिए',
+      swap: 'ये आपका वज़न लगता है: इसे ऊपर अपने खाने में लिखिए',
+    },
+    move: {
+      q: 'आपका दिन आमतौर पर कैसा जाता है?',
+      why: 'आपके वज़न के साथ, इससे पता चलता है कि आपको रोज़ कितना खाना चाहिए (WHO का तरीका)। बाद में बदल भी सकती हो।',
+      light: ['ज़्यादातर आराम या बैठे रहना', 'पहले हफ़्तों में ज़्यादातर माँओं का'],
+      moderate: ['काफ़ी चलना-फिरना', 'घर का काम, चलना, बाहर जाना'],
+      vigorous: ['बहुत ज़्यादा मेहनत', 'दिन के ज़्यादातर हिस्से भारी काम'],
     },
     feeding: {
       q: 'बच्चे को कैसे पिला रही हो?',
@@ -244,6 +274,8 @@ const T = {
       problems: 'दिक्कत',
       baby: 'बच्चा',
       weight: 'जन्म का वज़न',
+      momWeight: 'आपका वज़न',
+      move: 'आपका दिन',
       feeding: 'दूध',
       person: 'ज़रूरत में किसे बताएँ',
       mood: 'मन की जाँच उन्हें',
@@ -268,6 +300,9 @@ type Draft = {
   sex: 'girl' | 'boy' | null;
   babyName: string;
   kg: string;
+  momKg: string; // hers, for her daily calories (energy.py); the baby's is kg
+  momAge: string;
+  move: 'light' | 'moderate' | 'vigorous' | null;
   feeding: Answers['feeding'] | null;
   relation: Relation | null;
   personName: string;
@@ -279,12 +314,18 @@ const daysOf = (d: Draft) => {
   const n = parseInt(d.n, 10);
   return Number.isFinite(n) && n >= 0 ? n * PER[d.unit] : null;
 };
-const kgOf = (d: Draft) => {
-  if (!d.kg.trim()) return null;
-  const k = parseFloat(d.kg.replace(',', '.'));
+const num = (v: string) => {
+  if (!v.trim()) return null;
+  const k = parseFloat(v.replace(',', '.'));
   return Number.isFinite(k) ? k : NaN; // NaN: typed but not a number
 };
+const kgOf = (d: Draft) => num(d.kg);
 const kgOk = (k: number | null) => k === null || (k >= 0.5 && k <= 6);
+// Hers: the ranges don't overlap, so a swapped pair (her 58 in the baby's box) can't be saved
+const momOf = (d: Draft) => num(d.momKg);
+const momOk = (k: number | null) => k === null || (k >= 30 && k <= 150);
+const ageOf = (d: Draft) => num(d.momAge);
+const ageOk = (k: number | null) => k === null || (Number.isInteger(k) && k >= 14 && k <= 55);
 
 function answered(step: Step, d: Draft) {
   const days = daysOf(d);
@@ -294,7 +335,7 @@ function answered(step: Step, d: Draft) {
     case 'first': return d.first !== null;
     case 'feeding': return d.feeding !== null;
     case 'problems': return !d.problems.includes('other') || d.problemsOther.trim() !== '';
-    case 'weight': return kgOk(kgOf(d));
+    case 'weight': return kgOk(kgOf(d)) && momOk(momOf(d)) && ageOk(ageOf(d));
     case 'person': return d.relation === null || MOBILE.test(d.personPhone); // a person needs a number to message
     default: return true; // the skippable ones, consent and the summary
   }
@@ -311,6 +352,9 @@ function toAnswers(d: Draft): Answers {
     baby_sex: d.sex,
     baby_name: d.babyName.trim() || null,
     birth_kg: kg !== null && kgOk(kg) ? Math.round(kg * 100) / 100 : null,
+    mother_kg: momOf(d) !== null && momOk(momOf(d)) ? Math.round(momOf(d)! * 10) / 10 : null,
+    mother_age: ageOf(d) !== null && ageOk(ageOf(d)) ? ageOf(d) : null,
+    activity: d.move,
     feeding: d.feeding!,
     person_relation: d.relation,
     person_name: (d.relation && d.personName.trim()) || null,
@@ -335,7 +379,7 @@ export default function FirstRun() {
   const [d, setD] = useState<Draft>(() => ({
     n: login?.day != null ? String(login.day) : '', // Sakhi knows her days from a phone call
     unit: 'din',
-    birth: null, first: null, problems: [], problemsOther: '', sex: null, babyName: '', kg: '', feeding: null,
+    birth: null, first: null, problems: [], problemsOther: '', sex: null, babyName: '', kg: '', momKg: '', momAge: '', move: null, feeding: null,
     relation: null, personName: '', personPhone: '',
     tellMood: true,
   }));
@@ -498,30 +542,27 @@ export default function FirstRun() {
               </>
             )}
 
+            {/* Two boxes, hers first: each with its own picture, words and range, so the two are never swapped */}
             {step === 'weight' && (
-              <View style={s.field}>
-                <Text style={s.label}>{t.weight.label}</Text>
-                <View style={[s.unitBox, !ok && s.boxErr]}>
-                  <TextInput
-                    value={d.kg}
-                    onChangeText={(v) => set({ kg: v.replace(/[^\d.,]/g, '').slice(0, 4) })}
-                    placeholder="2.8"
-                    placeholderTextColor={c.muted}
-                    accessibilityLabel={`${t.weight.label}, kg`}
-                    keyboardType="decimal-pad"
-                    selectionColor={c.pink3}
-                    cursorColor={c.rose}
-                    style={[s.input, s.unitInput, !d.kg && s.ph]}
-                  />
-                  <Text style={s.unit}>kg</Text>
+              <>
+                {/* Hers side by side, the baby's below: three boxes on one screen, and not swapped */}
+                <View style={s.pair}>
+                  <WeightBox icon="heart" label={t.weight.mom} value={d.momKg} placeholder="58"
+                    onChange={(v) => set({ momKg: v })}
+                    error={momOk(momOf(d)) ? null : kgOk(momOf(d)) ? t.weight.momSwap : t.weight.momBad} />
+                  <WeightBox icon="calendar" label={t.weight.age} value={d.momAge} placeholder="28" unit={t.weight.ageUnit}
+                    onChange={(v) => set({ momAge: v.replace(/\D/g, '').slice(0, 2) })}
+                    error={ageOk(ageOf(d)) ? null : t.weight.ageBad} />
                 </View>
-                {!ok && (
-                  <Text style={s.err} accessibilityLiveRegion="polite">
-                    {t.weight.bad}
-                  </Text>
-                )}
-              </View>
+                <WeightBox icon="baby" label={t.weight.label} value={d.kg} placeholder="2.8" onChange={(v) => set({ kg: v })}
+                  error={kgOk(kgOf(d)) ? null : momOk(kgOf(d)) ? t.weight.swap : t.weight.bad} />
+              </>
             )}
+
+            {step === 'move' &&
+              (['light', 'moderate', 'vigorous'] as const).map((v) => (
+                <Option key={v} text={t.move[v]} on={d.move === v} onPress={() => set({ move: v })} />
+              ))}
 
             {step === 'feeding' &&
               (['breast_only', 'expressed', 'formula_too', 'mostly_formula'] as const).map((v) => (
@@ -739,6 +780,8 @@ function Summary({ d, lang, name, onChange }: { d: Draft; lang: Lang; name: stri
     [t.problems, a.problems === null ? t.skipped : a.problems.length === 0 ? t.noneOf
       : a.problems.map((p) => (p === 'other' && a.problems_other) || T_.problems[p][0]).join(', '), 'problems'],
     [t.baby, [a.baby_sex && T_.baby[a.baby_sex][0], a.baby_name].filter(Boolean).join(', ') || t.skipped, 'baby'],
+    [t.momWeight, [a.mother_kg && `${a.mother_kg} kg`, a.mother_age && `${a.mother_age} ${T_.weight.ageUnit}`].filter(Boolean).join(', ') || t.skipped, 'weight'],
+    [t.move, a.activity ? T_.move[a.activity][0] : t.skipped, 'move'],
     [t.weight, a.birth_kg ? `${a.birth_kg} kg` : t.skipped, 'weight'],
     [t.feeding, T_.feeding[a.feeding][0], 'feeding'],
     [t.person, a.person_relation
@@ -786,6 +829,42 @@ function Option({ text: [title, sub], on, onPress }: { text: string[]; on: boole
   );
 }
 
+// One weight box on the weight step: a picture and a label saying whose weight it is, the kg box, and what's wrong.
+function WeightBox({ icon, label, value, placeholder, onChange, error, unit = 'kg' }: {
+  icon: IconName; label: string; value: string; placeholder: string; onChange: (v: string) => void;
+  error: string | null; unit?: string;
+}) {
+  return (
+    <View style={[s.field, s.fill]}>
+      <View style={s.whoRow}>
+        <View style={s.whoIcon}>
+          <Icon name={icon} size={18} color={c.roseD} />
+        </View>
+        <Text style={[s.label, s.fill]}>{label}</Text>
+      </View>
+      <View style={[s.unitBox, !!error && s.boxErr]}>
+        <TextInput
+          value={value}
+          onChangeText={(v) => onChange(v.replace(/[^\d.,]/g, '').slice(0, 5))}
+          placeholder={placeholder}
+          placeholderTextColor={c.muted}
+          accessibilityLabel={`${label}, ${unit}`}
+          keyboardType="decimal-pad"
+          selectionColor={c.pink3}
+          cursorColor={c.rose}
+          style={[s.input, s.unitInput, !value && s.ph]}
+        />
+        <Text style={s.unit}>{unit}</Text>
+      </View>
+      {error && (
+        <Text style={s.err} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 const s = themed(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
@@ -805,6 +884,8 @@ const s = themed(() => StyleSheet.create({
   pair: { flexDirection: 'row', gap: 12 },
 
   field: { gap: 8 },
+  whoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  whoIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.blush, alignItems: 'center', justifyContent: 'center' },
   label: { fontFamily: f.semi, fontSize: 15, color: c.ink },
   input: {
     fontFamily: f.bold, fontSize: 19, color: c.ink, paddingHorizontal: 14, paddingVertical: 10,

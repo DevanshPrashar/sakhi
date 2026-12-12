@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, {
   css,
   Extrapolation,
@@ -11,12 +11,12 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { me as loadMe, setFeeling, type Face, type Me } from './api';
+import { me as loadMe, setSupplements, supplementOrder, SUPPLEMENTS, type Me } from './api';
 import { c, cardBox, f, themed } from './theme';
-import { addToday, buzz, capital, Celebrate, CSS_EASE_OUT, FaceIcon, NightToggle, Icon, LangPill, monthOfLife, PressScale, Rise, TileArt, Tick, useLang, useTabScroll, useTabSpace, useToday } from './ui';
+import { addToday, buzz, capital, Celebrate, CSS_EASE_OUT, NightToggle, Icon, LangPill, monthOfLife, PressScale, Rise, TileArt, Tick, useLang, useTabScroll, useTabSpace, useTaken, useToday, setTaken } from './ui';
 
 // Everything about her comes from the server (/api/me): her name and day, the next vaccine visit, whether a mood check
-// is due. (Today's food plan is its own tab, Nutrition.) Iron and feeds are ticked on the phone only, until Tier 2 stores them.
+// is due. (Today's food plan is its own tab, Nutrition.) Her tablets (only the ones she added here or on her profile) and feeds are ticked on the phone only, until Tier 2 stores them.
 
 const T = {
   en: {
@@ -35,15 +35,18 @@ const T = {
     moodDue: 'Due today',
     moodDone: 'Done',
     talk: 'Talk to Sakhi',
-    feelQ: 'How are you feeling today?',
-    feelThanks: 'Thank you for telling Sakhi',
-    faces: ['Very low', 'Low', 'Okay', 'Good', 'Very good'],
-    feelLow: 'Feeling low? Do the check-in',
     done: (n: number) => `${n} of 3 done today`,
     allDone: 'All done today. Well done!',
-    iron: 'Iron tablet',
-    ironYes: 'Taken',
-    ironNo: 'Not yet taken',
+    tablets: { iron: 'Iron tablet', calcium: 'Calcium tablet', vitamin_d: 'Vitamin D', multi: 'Multivitamin' },
+    takenYes: 'Taken',
+    takenNo: 'Not yet taken',
+    addTablets: 'Add your supplements',
+    addTabletsSub: 'Iron, calcium, vitamin D: tick them here each day',
+    editTablets: 'Change supplements',
+    whichTablets: 'Which do you take?',
+    pickDone: 'Done',
+    own: 'Something else? Like folic acid',
+    ownAdd: 'Add',
     feed: 'Feeds today',
     ago: (min: number) => (min < 60 ? `${Math.max(1, min)} min ago` : `${Math.floor(min / 60)}h ago`),
     care: "Today's care",
@@ -71,15 +74,18 @@ const T = {
     moodDue: 'आज करना है',
     moodDone: 'हो गया',
     talk: 'सखी से बात करो',
-    feelQ: 'आज आप कैसा महसूस कर रही हो?',
-    feelThanks: 'सखी को बताने के लिए शुक्रिया',
-    faces: ['बहुत उदास', 'उदास', 'ठीक-ठाक', 'अच्छा', 'बहुत अच्छा'],
-    feelLow: 'मन भारी है? हाल-चेक करो',
     done: (n: number) => `आज 3 में से ${n} हो गए`,
     allDone: 'आज सब हो गया। शाबाश!',
-    iron: 'आयरन की गोली',
-    ironYes: 'ले ली',
-    ironNo: 'अभी नहीं ली',
+    tablets: { iron: 'आयरन की गोली', calcium: 'कैल्शियम की गोली', vitamin_d: 'विटामिन डी', multi: 'मल्टीविटामिन' },
+    takenYes: 'ले ली',
+    takenNo: 'अभी नहीं ली',
+    addTablets: 'अपने सप्लीमेंट जोड़ो',
+    addTabletsSub: 'आयरन, कैल्शियम, विटामिन डी: रोज़ यहाँ टिक करो',
+    editTablets: 'सप्लीमेंट बदलो',
+    whichTablets: 'आप कौन-से लेती हो?',
+    pickDone: 'हो गया',
+    own: 'कुछ और? जैसे फ़ोलिक एसिड',
+    ownAdd: 'जोड़ो',
     feed: 'आज दूध पिलाया',
     ago: (min: number) => (min < 60 ? `${Math.max(1, min)} मिनट पहले` : `${Math.floor(min / 60)} घंटे पहले`),
     care: 'आज की देखभाल',
@@ -99,7 +105,7 @@ export type Go = 'talk' | 'sos' | 'mood' | 'baby' | 'safar';
 
 export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   const lang = useLang();
-  const [iron, setIron] = useState(false);
+  const taken = useTaken(); // today's ticks, on this phone (Talk ticks them too)
   const { feeds, lastFeed } = useToday(); // shared with Baby's counter
   // The clock for "2h ago": read once a minute, and on each feed, never while drawing
   const [now, setNow] = useState(() => Date.now());
@@ -124,14 +130,12 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   }));
   const [m, setMe] = useState<Me | null>(null); // null: loading; {} (no name): she hasn't told Sakhi yet
   const [failed, setFailed] = useState(false);
-  const [picked, setPicked] = useState<Face | null>(null); // the face she tapped, until the server's next answer
 
   // Every time Ghar opens, so what she just told Sakhi shows here at once.
   const load = useCallback(() => {
     loadMe()
       .then((d) => {
         setMe(d);
-        setPicked(null); // the server's answer is the truth again
         setFailed(false);
       })
       .catch(() => setFailed(true));
@@ -143,43 +147,49 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
   const moodDone = known && !m?.mood_due;
   // Feeds: no number to reach (milk differs from mother to mother); any feed logged today counts as done
   const feedsDone = 1;
-  const count = (ironNow: boolean, feedsNow: number) => Number(ironNow) + Number(feedsNow >= feedsDone) + Number(moodDone);
-  const doneCount = count(iron, feeds);
+  // Today's things: a feed, the check-in, and her tablets when she takes any (none chosen: no tablet rows at all)
+  const takes = m?.supplements ?? [];
+  const things = takes.length ? 3 : 2;
+  const count = (takenNow: string[], feedsNow: number) =>
+    Number(takes.length > 0 && takes.filter((x) => !takenNow.includes(x)).length === 0) + Number(feedsNow >= feedsDone) + Number(moodDone);
+  const doneCount = count(taken, feeds);
 
-  // Her face today: what she tapped (shown at once), else what the server remembers from earlier today.
-  const feel = picked ?? m?.feeling_today ?? null;
-  // Once she answers, the question goes: a short thank-you, then the card fades away (and stays away until tomorrow).
-  // A low face while today's check-in is still due leaves one line instead: the way to the check-in stays in reach.
-  const [thanking, setThanking] = useState(false);
-  const thanksTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(thanksTimer.current), []);
-  const pickFeeling = (face: Face) => {
-    buzz('tick');
-    setPicked(face);
-    setThanking(true);
-    clearTimeout(thanksTimer.current);
-    thanksTimer.current = setTimeout(() => setThanking(false), THANKS_MS);
-    setFeeling(face).catch(() => {}); // offline: it shows today on this phone, and she can tap again later
-  };
-  const lowNudge = feel !== null && feel <= 2 && !moodDone;
-  const feelCard = !known ? null : feel === null ? 'ask' : thanking ? 'thanks' : lowNudge ? 'nudge' : null;
 
   // Petals when the third of today's three things gets done (her own tap, so never on a plain load).
   const [burst, setBurst] = useState(0);
   const celebrateIf = (before: number, after: number) => {
-    if (before < 3 && after === 3) {
+    if (before < things && after === things) {
       setBurst((b) => b + 1);
       buzz('tick');
     }
   };
-  const toggleIron = () => {
-    if (!iron) buzz('tick');
-    celebrateIf(doneCount, count(!iron, feeds));
-    setIron(!iron);
+  // She adds her supplements herself (12 Dec, Divya: never asked at sign-up); each tap saves at once.
+  const [picking, setPicking] = useState(false);
+  const [own, setOwn] = useState(''); // her own: folic acid, vitamin E… anything, as she writes it
+  // Ours by name in her language; hers as she wrote it
+  const tabletName = (x: string) => (t.tablets as Record<string, string>)[x] ?? capital(x);
+  const pickTablet = (x: string) => {
+    if (!m) return;
+    const next = supplementOrder(takes.includes(x) ? takes.filter((y) => y !== x) : [...takes, x]);
+    buzz('step');
+    setMe({ ...m, supplements: next });
+    setSupplements(next).catch(() => setMe(m)); // offline: back as it was, she can tap again
+  };
+  const addOwn = () => {
+    const x = own.replace(/,/g, ' ').trim();
+    if (x && !takes.some((y) => y.toLowerCase() === x.toLowerCase() || tabletName(y).toLowerCase() === x.toLowerCase())) pickTablet(x);
+    setOwn('');
+  };
+  const toggleTablet = (x: string) => {
+    const on = taken.includes(x);
+    if (!on) buzz('tick');
+    const next = on ? taken.filter((y) => y !== x) : [...taken, x];
+    celebrateIf(doneCount, count(next, feeds));
+    setTaken(next);
   };
   const addFeed = () => {
     buzz(feeds + 1 === feedsDone ? 'tick' : 'step'); // the feed that reaches the goal feels like a tick
-    celebrateIf(doneCount, count(iron, feeds + 1));
+    celebrateIf(doneCount, count(taken, feeds + 1));
     addToday('feeds');
     setNow(Date.now());
   };
@@ -260,7 +270,7 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
               </View>
             </Rise>
 
-            {/* Today's care: feeds and the iron tablet in one card; all three of today's things done: petals */}
+            {/* Today's care: feeds and the tablets she takes in one card; all of today's things done: petals */}
             <Rise i={4} style={s.card}>
               <Text style={s.careTitle}>{t.care}</Text>
               <View style={s.careRow}>
@@ -280,15 +290,43 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
                   <Icon name="plus" size={24} color={c.onRose} />
                 </PressScale>
               </View>
+              {takes.map((x) => (
+                <TabletRow key={x} label={tabletName(x)} on={taken.includes(x)} status={taken.includes(x) ? t.takenYes : t.takenNo}
+                  onToggle={toggleTablet} id={x} />
+              ))}
               <View style={s.divider} />
-              <PressScale onPress={toggleIron} role="checkbox" checked={iron} label={t.iron} style={s.careRow}>
-                <View style={s.fill}>
-                  <Text style={s.label}>{t.iron}</Text>
-                  <Text style={[s.caption, iron && { color: c.tealInk }]}>{iron ? t.ironYes : t.ironNo}</Text>
+              {picking ? (
+                <View style={s.pick}>
+                  <Text style={s.label}>{t.whichTablets}</Text>
+                  <View style={s.chips}>
+                    {supplementOrder([...SUPPLEMENTS, ...takes]).map((x) => (
+                      <TabletChip key={x} id={x} label={tabletName(x)} on={takes.includes(x)} onToggle={pickTablet} />
+                    ))}
+                  </View>
+                  <View style={s.ownRow}>
+                    <TextInput value={own} onChangeText={setOwn} onSubmitEditing={addOwn} placeholder={t.own} maxLength={30}
+                      placeholderTextColor={c.muted} selectionColor={c.pink3} cursorColor={c.rose} returnKeyType="done"
+                      accessibilityLabel={t.own} style={s.ownInput} />
+                    {!!own.trim() && (
+                      <PressScale onPress={addOwn} label={t.ownAdd} style={s.ownAdd}>
+                        <Text style={s.chipTextOn}>{t.ownAdd}</Text>
+                      </PressScale>
+                    )}
+                  </View>
+                  <PressScale onPress={() => setPicking(false)} label={t.pickDone} style={s.pickDone}>
+                    <Text style={s.pickDoneText}>{t.pickDone}</Text>
+                  </PressScale>
                 </View>
-                <Tick on={iron} size={16} color={c.sage} />
-              </PressScale>
-              {doneCount === 3 && <Text style={s.allDone} accessibilityLiveRegion="polite">{t.allDone}</Text>}
+              ) : (
+                <PressScale onPress={() => setPicking(true)} label={takes.length ? t.editTablets : t.addTablets} style={s.careRow}>
+                  <View style={s.fill}>
+                    <Text style={takes.length ? s.caption : s.label}>{takes.length ? t.editTablets : t.addTablets}</Text>
+                    {!takes.length && <Text style={s.caption}>{t.addTabletsSub}</Text>}
+                  </View>
+                  <Icon name={takes.length ? 'chevron' : 'plus'} size={takes.length ? 16 : 20} color={c.roseD} />
+                </PressScale>
+              )}
+              {doneCount === things && <Text style={s.allDone} accessibilityLiveRegion="polite">{t.allDone}</Text>}
               <Celebrate play={burst} />
             </Rise>
 
@@ -318,31 +356,6 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
           </>
         )}
 
-        {/* How she feels today: one tap. Until she has told Sakhi: a welcome. */}
-        {feelCard === 'ask' || feelCard === 'thanks' ? (
-          <Rise i={6}>
-            <Animated.View style={[s.card, s.feelCard, feelCard === 'thanks' && mo.leave]}>
-              <Text style={s.feelQ}>{feelCard === 'thanks' ? t.feelThanks : t.feelQ}</Text>
-              <View style={s.faces} accessibilityRole="radiogroup">
-                {([1, 2, 3, 4, 5] as const).map((n) => (
-                  <PressScale key={n} onPress={() => pickFeeling(n)} role="checkbox" checked={feel === n} label={t.faces[n - 1]}
-                    disabled={feelCard === 'thanks'}
-                    style={[s.face, feel === n && s.faceOn, feel !== null && feel !== n && s.faceDim]}>
-                    <FaceIcon face={n} size={feel === n ? 44 : 38} />
-                  </PressScale>
-                ))}
-              </View>
-            </Animated.View>
-          </Rise>
-        ) : feelCard === 'nudge' ? (
-          <Rise i={6}>
-            <PressScale onPress={() => onGo('mood')} role="link" style={[s.card, s.nudge]}>
-              <FaceIcon face={feel as Face} size={32} />
-              <Text style={[s.feelLinkText, s.fill]}>{t.feelLow}</Text>
-              <Icon name="chevron" size={20} color={c.roseD} />
-            </PressScale>
-          </Rise>
-        ) : null}
 
 
         {/* For her: tips chosen in code from her own first-run answers and her day (app/personal.json, each with
@@ -379,6 +392,32 @@ export default function Home({ onGo }: { onGo: (to: Go) => void }) {
 // A still waveform on the Talk button: Sakhi listens. Static (loops are for state only).
 const WAVE = [6, 12, 18, 10, 22, 14, 8, 16, 6];
 
+// One supplement to choose, while she adds or changes hers in Today's care.
+function TabletChip({ id, label, on, onToggle }: { id: string; label: string; on: boolean; onToggle: (x: string) => void }) {
+  return (
+    <PressScale onPress={() => onToggle(id)} role="checkbox" checked={on} label={label} style={[s.chip, on && s.chipOn]}>
+      {on && <Icon name="check" size={14} color={c.roseD} />}
+      <Text style={[s.chipText, on && s.chipTextOn]}>{label}</Text>
+    </PressScale>
+  );
+}
+
+// One tablet she takes, in Today's care: a tap ticks it for today.
+function TabletRow({ id, label, on, status, onToggle }: { id: string; label: string; on: boolean; status: string; onToggle: (x: string) => void }) {
+  return (
+    <>
+      <View style={s.divider} />
+      <PressScale onPress={() => onToggle(id)} role="checkbox" checked={on} label={label} style={s.careRow}>
+        <View style={s.fill}>
+          <Text style={s.label}>{label}</Text>
+          <Text style={[s.caption, on && { color: c.tealInk }]}>{status}</Text>
+        </View>
+        <Tick on={on} size={16} color={c.sage} />
+      </PressScale>
+    </>
+  );
+}
+
 const s = themed(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
   fill: { flex: 1 },
@@ -411,14 +450,6 @@ const s = themed(() => StyleSheet.create({
   retry: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: c.card, justifyContent: 'center' },
   retryText: { fontFamily: f.bold, fontSize: 14, color: c.roseD },
 
-  feelCard: { gap: 12, alignItems: 'center' },
-  feelQ: { fontFamily: f.semi, fontSize: 15, lineHeight: 20, color: c.ink, textAlign: 'center' },
-  faces: { flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch' },
-  face: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  faceOn: { backgroundColor: c.blush },
-  faceDim: { opacity: 0.45 },
-  nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  feelLinkText: { fontFamily: f.semi, fontSize: 15, color: c.roseD },
 
   talk: {
     height: 52, borderRadius: 14, backgroundColor: c.rose, flexDirection: 'row', gap: 10, paddingHorizontal: 18,
@@ -443,6 +474,23 @@ const s = themed(() => StyleSheet.create({
   bigOf: { fontFamily: f.semi, fontSize: 15, color: c.muted },
   plus: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.rose, alignItems: 'center', justifyContent: 'center' },
   divider: { height: 1, backgroundColor: c.border, marginVertical: 14 },
+  pick: { gap: 10 },
+  ownRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ownInput: {
+    flex: 1, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.border,
+    backgroundColor: c.sand, fontFamily: f.regular, fontSize: 15, color: c.ink,
+  },
+  ownAdd: { minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.blush, justifyContent: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 999,
+    backgroundColor: c.sand, borderWidth: 1, borderColor: c.border,
+  },
+  chipOn: { backgroundColor: c.blush, borderColor: c.roseD },
+  chipText: { fontFamily: f.medium, fontSize: 14, color: c.ink },
+  chipTextOn: { color: c.roseD },
+  pickDone: { alignSelf: 'flex-start', minHeight: 40, paddingHorizontal: 18, borderRadius: 999, backgroundColor: c.rose, justifyContent: 'center' },
+  pickDoneText: { fontFamily: f.semi, fontSize: 14, color: c.onRose },
 
   mile: { flex: 1, gap: 6, minHeight: 148 },
   mileSage: { backgroundColor: c.tealL, borderColor: c.tealLine },
@@ -462,20 +510,7 @@ const s = themed(() => StyleSheet.create({
 }));
 
 // Styles that carry Reanimated CSS transitions (RN's own StyleSheet types don't know them).
-const THANKS_MS = 1700;
-
 const mo = themed(() => css.create({
-  // The answered question: holds a moment for the thank-you, then fades and lifts away.
-  leave: {
-    animationName: {
-      '0%': { opacity: 1, transform: [{ translateY: 0 }] },
-      '70%': { opacity: 1, transform: [{ translateY: 0 }] },
-      '100%': { opacity: 0, transform: [{ translateY: -10 }] },
-    },
-    animationDuration: `${THANKS_MS}ms`,
-    animationTimingFunction: CSS_EASE_OUT,
-    animationFillMode: 'forwards',
-  },
   // The feed count rolls up 6 px when it changes: under 150 ms, it is tapped many times a day.
   countIn: {
     animationName: { from: { opacity: 0, transform: [{ translateY: 6 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },

@@ -9,9 +9,9 @@ import Animated, { css } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { mealPage, plan as loadPlan, recipe as getRecipe, type MealPage, type Recipe } from './api';
 import { MEAL_PHOTO } from './art';
-import { ateMeal, setPicked, setPlanData, shownMeal, usePicked, usePlanData } from './food';
+import { ateMeal, eatMeal, setPicked, setPlanData, shownMeal, usePicked, usePlanData } from './food';
 import { c, cardBox, f, ring, themed } from './theme';
-import { buzz, CSS_EASE_OUT, Icon, PressScale, Rise, setEaten, Tick, useEaten, useLang } from './ui';
+import { buzz, CSS_EASE_OUT, Icon, PressScale, Rise, Tick, useEaten, useLang } from './ui';
 
 const T = {
   en: {
@@ -95,8 +95,8 @@ function MealView({ id }: { id: string }) {
   const done = !!page && eaten[page.slot.id] === page.id;
   const markEaten = () => {
     if (!page) return;
-    if (done) return setEaten(page.slot.id, null);
-    setEaten(page.slot.id, page.id);
+    if (done) return eatMeal(page.slot.id, null);
+    eatMeal(page.slot.id, page.id);
     ateMeal(page.slot.id, page.id, eaten); // the last meal of the day: petals on the plan
     setPicked(page.slot.id, page.id);
     buzz('tick');

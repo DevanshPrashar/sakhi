@@ -11,11 +11,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, { css, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { hello, say, turn, voiceUrl, type Reply } from './api';
+import { hello, say, timeline, turn, voiceUrl, type Reply } from './api';
+import { remindPlans } from './reminders';
 import { HospitalLink, TellRow } from './Help';
 import { Orb } from './Orb';
 import { c, f, themed } from './theme';
-import { addToday, buzz, CSS_EASE_OUT, Glow, Icon, NO_RING, PressScale, TEL, useLang } from './ui';
+import { addTaken, addToday, buzz, CSS_EASE_OUT, Glow, Icon, NO_RING, PressScale, TEL, useLang } from './ui';
 
 // Everything Sakhi says comes from the server: cards, danger help and mood questions are fixed text there.
 type Msg =
@@ -204,7 +205,11 @@ export default function Talk() {
     if (r.heard && echo) add({ who: 'maa', text: r.heard });
     // "Just fed him": counted where she would have tapped (Ghar's and Baby's counters), the same as a tap
     if (r.log?.feeds) addToday('feeds');
-    if (r.log?.nappies) addToday('nappies');
+    if (r.log?.wees) addToday('wees');
+    if (r.log?.poos) addToday('poos');
+    if (r.log?.took) addTaken(r.log.took); // "calcium le li": ticked on Ghar
+    // An appointment she told Sakhi: its reminders, now (Journey reschedules them too when it opens)
+    if (r.log?.plan) timeline().then((d) => remindPlans(d.plans, d.vaccines, d.day, lang)).catch(() => {});
     lastKind.current = r.kind;
     setSpoken(0);
     add({ who: 'sakhi', text: r.say, kind: r.kind, source: r.source, call: r.call, progress: r.progress,
