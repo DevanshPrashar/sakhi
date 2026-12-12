@@ -1172,6 +1172,25 @@ assert "520 extra calories and 10.6 g" in main.feeding_need({"feeding": "formula
 assert main.feeding_need({"feeding": "formula_only"}, 10) is None and main.feeding_need({"feeding": "breast_only"}, 400) is None
 assert main.feeding_need({}, 10) is None and main.feeding_need({"feeding": "breast_only"}, None) is None
 main.forget("tel:+919877777777")
+# Her calendar: a plan on today or a day ahead, as a real date, with a time if she knows it; soonest first (one
+# without a time first on its day); never in the past, never empty; kept through a new first run; × removes it.
+db.add_mother("cal", "Asha", 10)
+assert main.add_plan("cal", 9, "Doctor visit", "").status_code == 400            # a day gone by
+assert main.add_plan("cal", 12, "   ", "").status_code == 400                    # nothing written
+assert main.add_plan("cal", 12, "x", "25:00").status_code == 400                 # not a time
+assert main.add_plan("cal", 12, "x", "morning").status_code == 400
+main.add_plan("cal", 15, "Blood test", "17:30")
+main.add_plan("cal", 15, "Stitches  check", "")
+got = main.add_plan("cal", 10, "Doctor visit", "09:15")["plans"]
+assert [(p["day"], p["title"], p["time"]) for p in got] == [(10, "Doctor visit", "09:15"), (15, "Stitches check", None),
+                                                            (15, "Blood test", "17:30")], got
+assert got[1]["date"] == (db.today() + db.dt.timedelta(days=5)).isoformat()
+assert main.timeline("cal")["plans"] == got
+main.save_profile(main.FirstRun(sid="cal", name="Asha", days=10, birth="normal", first_baby=True, problems=[],
+                                feeding="breast_only", consent={"remember": True, "tell_mood": True}))
+assert len(main.timeline("cal")["plans"]) == 3                                   # a new first run keeps them
+assert [p["title"] for p in main.delete_plan("cal", got[0]["id"])["plans"]] == ["Stitches check", "Blood test"]
+main.forget("cal")
 
 exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__main__":')[1].replace("\n    ", "\n"),
      {"check": safety.check, "HURT": safety.HURT, "plain": safety.plain})

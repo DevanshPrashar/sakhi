@@ -1635,8 +1635,8 @@ def save_profile(a: FirstRun):
         return JSONResponse({"error": "name"}, status_code=400)
     db.add_mother(a.sid, name, a.days)
     other = " ".join((a.problems_other or "").split()).strip(' "') if "other" in (a.problems or []) else ""
-    old = db.profile(a.sid) or {}   # her food habits and plan stay if she does the first run again
-    db.set_profile(a.sid, {**{k: old[k] for k in ("habits", "plan_shift") if k in old},
+    old = db.profile(a.sid) or {}   # her food habits, plan and calendar plans stay if she does the first run again
+    db.set_profile(a.sid, {**{k: old[k] for k in ("habits", "plan_shift", "plans") if k in old},
                            "birth": a.birth, "first_baby": a.first_baby, "problems": a.problems,
                            "problems_other": other or None,
                            "feeding": a.feeding, "lang": lang_code(a.lang),
@@ -1850,9 +1850,46 @@ def timeline(sid: str):
         i["day"] = day(i["at"])
     # What comes next: every vaccine visit with her mark (the app picks the next one by her day), and the mood check.
     vaccines = [{k: v[k] for k in ("day", "when", "when_hi", "status", "missed")} for v in baby(sid)["visits"]]
-    return {"day": m["day"] if m else None, "items": items[:30],
+    return {"day": m["day"] if m else None, "items": items[:30], "plans": plans_of(sid, delivered),
             "feelings": [{"day": (db.dt.date.fromisoformat(f["day"]) - delivered).days if delivered else None,
                           "face": f["face"]} for f in db.feelings(sid)], "vaccines": vaccines, "mood_due_in": mood_due_in(m, sid) if m else None}
+
+
+# Her own calendar (12 Dec): a doctor's visit or anything she wants to remember, added by tapping a day on Safar.
+# Kept in her profile as real dates, so a corrected delivery date never moves them. Her words, never health advice.
+CLOCK = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+
+
+def plans_of(sid, delivered):
+    """Her plans, soonest first (one without a time first on its day), each with its baby-day for the calendar
+    (None until she has told her days)."""
+    plans = sorted((db.profile(sid) or {}).get("plans") or [], key=lambda x: (x["date"], x.get("time") or ""))
+    return [x | {"day": (db.dt.date.fromisoformat(x["date"]) - delivered).days if delivered else None} for x in plans]
+
+
+@app.post("/api/plans")
+def add_plan(sid: str = Form(...), day: int = Form(...), title: str = Form(...), time: str = Form("")):
+    """She adds a plan on a day of her calendar (today or ahead), with an exact time ("HH:MM") if she knows it.
+    Returns her plans."""
+    m, title = db.mother(sid), " ".join(title.split())[:60]
+    if not m or not title or (time and not CLOCK.fullmatch(time)) or not m["day"] <= day <= m["day"] + 400:
+        return JSONResponse({"error": "bad plan"}, status_code=400)
+    delivered = db.dt.date.fromisoformat(m["delivered"])
+    p = db.profile(sid) or {}
+    plan = {"id": os.urandom(4).hex(), "date": (delivered + db.dt.timedelta(days=day)).isoformat(), "title": title,
+            "time": time or None}
+    db.set_profile(sid, p | {"plans": (p.get("plans") or [])[-49:] + [plan]})   # ponytail: 50 kept, oldest go first
+    return {"plans": plans_of(sid, delivered)}
+
+
+@app.post("/api/plans/delete")
+def delete_plan(sid: str = Form(...), id: str = Form(...)):
+    """She removes one of her plans. Returns her plans."""
+    m, p = db.mother(sid), db.profile(sid) or {}
+    if not m:
+        return JSONResponse({"error": "unknown"}, status_code=400)
+    db.set_profile(sid, p | {"plans": [x for x in p.get("plans") or [] if x["id"] != id]})
+    return {"plans": plans_of(sid, db.dt.date.fromisoformat(m["delivered"]))}
 
 
 def food_plan(sid):
@@ -1870,7 +1907,7 @@ def food_plan(sid):
 
 
 def feeding_need(p, day):
-    """For the plan's "all meals eaten" card: the extra a breastfeeding mother needs a day, from ICMR-NIN (the fact's
+    """For the food plan, under its nutrient rings: the extra a breastfeeding mother needs a day, from ICMR-NIN (the fact's
     `numbers`, which are for the food plan only), for her baby's age. None if she doesn't breastfeed, or after a year.
     What she ate is never counted in calories: our meals have no sourced amounts (CLAUDE.md)."""
     fact = next(f for f in knowledge.FACTS if f["id"] == "more_food_while_feeding")

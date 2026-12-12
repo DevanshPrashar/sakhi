@@ -279,15 +279,19 @@ export default function Baby() {
         onContentSizeChange={() => showHelp && scroll.current?.scrollToEnd({ animated: !still })}
       >
         {/* The header is the baby (Direction D): the drawn baby, the name, the week and day; language and SOS */}
-        <Animated.View style={[s.profile, { paddingTop: insets.top + 12 }, rise(0)]}>
-          <View style={s.babyAvatar}><BabyArt /></View>
-          <View style={s.fill}>
-            <Text style={s.babyName} accessibilityRole="header" numberOfLines={1}>{baby?.name ? capital(baby.name) : t.yourBaby}</Text>
+        {/* As on Ghar: the buttons take most of a row, so the name sits under them on the full width, never cut */}
+        <Animated.View style={[s.profileWrap, { paddingTop: insets.top + 12 }, rise(0)]}>
+          <View style={s.profile}>
+            <View style={s.babyAvatar}><BabyArt /></View>
+            <View style={s.fill} />
+            <HeaderActions />
+          </View>
+          <View>
+            <Text style={s.babyName} accessibilityRole="header" numberOfLines={2}>{baby?.name ? capital(baby.name) : t.yourBaby}</Text>
             {day !== null && (
-              <Text style={s.hint}>{now ? `${hi ? now.title_hi : now.title} · ${t.sub(day)}` : t.sub(day)}</Text>
+              <Text style={s.hint} numberOfLines={2}>{now ? `${hi ? now.title_hi : now.title} · ${t.sub(day)}` : t.sub(day)}</Text>
             )}
           </View>
-          <HeaderActions />
         </Animated.View>
         <View style={s.headLine} />
 
@@ -757,10 +761,11 @@ const s = themed(() => StyleSheet.create({
   fill: { flex: 1 },
   scroll: { paddingHorizontal: 16, gap: 12 },
   bleed: { marginHorizontal: -16 },
+  profileWrap: { gap: 10 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   headLine: { height: 1, backgroundColor: c.border, marginHorizontal: -16, marginBottom: 4 },
   babyAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.blush, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  babyName: { fontFamily: f.bold, fontSize: 22, lineHeight: 28, color: c.ink, letterSpacing: -0.4 },
+  babyName: { fontFamily: f.bold, fontSize: 24, lineHeight: 30, color: c.ink, letterSpacing: -0.48 }, // screen title, as Ghar's
   flip: { transform: [{ rotate: '90deg' }] },
   fact: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   factDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.rose, marginTop: 8 },

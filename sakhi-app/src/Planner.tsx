@@ -250,13 +250,29 @@ export default function Planner() {
       </Rise>
 
       {/* The day's balance: for each nutrient, the share of today's meals that give it that she has eaten */}
-      <Rise i={1} style={[s.card, s.rings]}>
-        {NUTRIENTS.map((n) => {
-          const planned = slots.filter((x) => shownMeal(x, picked, eaten).tags.includes(n)).length;
-          const got = slots.filter((x) => x.options.find((o) => o.id === eaten[x.id])?.tags.includes(n)).length;
-          if (!planned) return null;
-          return <Ring key={n} label={t.tags[n]} got={got} of={planned} color={RING[n]} said={t.ringSaid(t.tags[n], got, planned)} />;
-        })}
+      <Rise i={1} style={s.card}>
+        <View style={s.rings}>
+          {NUTRIENTS.map((n) => {
+            const planned = slots.filter((x) => shownMeal(x, picked, eaten).tags.includes(n)).length;
+            const got = slots.filter((x) => x.options.find((o) => o.id === eaten[x.id])?.tags.includes(n)).length;
+            if (!planned) return null;
+            return <Ring key={n} label={t.tags[n]} got={got} of={planned} color={RING[n]} said={t.ringSaid(t.tags[n], got, planned)} />;
+          })}
+        </View>
+        {/* For a breastfeeding mother: what she needs a day, from ICMR-NIN, sent by the server (never what she ate) */}
+        {p.need && (
+          <View style={s.need}>
+            <Text style={s.needText}>{note(p.need)}</Text>
+            <View style={s.doneFrom}>
+              <Text style={s.small}>{t.from}</Text>
+              {p.need.source.map((x) => (
+                <PressScale key={x.name} onPress={() => Linking.openURL(x.url)} role="link" style={s.doneLink}>
+                  <Text style={s.needLinkText}>{x.name}</Text>
+                </PressScale>
+              ))}
+            </View>
+          </View>
+        )}
       </Rise>
 
       {/* Meals whose time has passed and aren't ticked: one tap for all of them, not one by one */}
@@ -278,19 +294,6 @@ export default function Planner() {
             <Text style={[s.doneTitle, s.fill]} accessibilityRole="header" accessibilityLiveRegion="polite">{t.doneTitle(slots.length)}</Text>
           </View>
           <Text style={s.doneText}>{t.doneSub(covered.map((n) => t.tags[n]))}</Text>
-          {p.need && (
-            <>
-              <Text style={s.doneText}>{note(p.need)}</Text>
-              <View style={s.doneFrom}>
-                <Text style={s.small}>{t.from}</Text>
-                {p.need.source.map((x) => (
-                  <PressScale key={x.name} onPress={() => Linking.openURL(x.url)} role="link" style={s.doneLink}>
-                    <Text style={s.doneLinkText}>{x.name}</Text>
-                  </PressScale>
-                ))}
-              </View>
-            </>
-          )}
           <Celebrate play={dayDone} />
         </Rise>
       )}
@@ -645,7 +648,9 @@ const s = themed(() => StyleSheet.create({
   doneText: { fontFamily: f.regular, fontSize: 15, lineHeight: 21, color: c.ink },
   doneFrom: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   doneLink: { minHeight: 32, justifyContent: 'center' },
-  doneLinkText: { fontFamily: f.semi, fontSize: 12, color: c.tealInk, textDecorationLine: 'underline' },
+  need: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border, gap: 4 },
+  needText: { fontFamily: f.regular, fontSize: 14, lineHeight: 20, color: c.ink },
+  needLinkText: { fontFamily: f.semi, fontSize: 12, color: c.roseD, textDecorationLine: 'underline' },
   ring: { alignItems: 'center', gap: 8, flex: 1 },
   ringCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   ringNum: { fontFamily: f.bold, fontSize: 13, fontVariant: ['tabular-nums'] },

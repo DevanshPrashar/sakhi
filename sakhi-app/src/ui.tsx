@@ -225,6 +225,12 @@ export const showTabBar = () => {
   tabBarHidden.set(withTiming(0, { duration: 240, easing: EASE_OUT }));
   setBar(false);
 };
+// From React: a sheet drawn inside the screen (the web's phone frame) has it step aside while it is open.
+export const hideTabBar = () => {
+  tabBarGoal.set(1);
+  tabBarHidden.set(withTiming(1, { duration: 220, easing: EASE_OUT }));
+  setBar(true);
+};
 // Every tab screen: its main scroll hides the bar on the way down and shows it on the way up or at the top; coming
 // back to the tab shows it. `scrollY`: also keep how far she has scrolled (Ghar's top bar shrinks with it).
 export function useTabScroll(scrollY?: SharedValue<number>) {
@@ -514,6 +520,7 @@ const PATHS = {
   book: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM20 17v4H6.5A2.5 2.5 0 0 1 4 19.5',
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   baby: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5V12l3 2',
   calendar: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18',
   chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
   heart: 'M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z',

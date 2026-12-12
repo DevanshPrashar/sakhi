@@ -301,9 +301,27 @@ export type Timeline = {
   vaccines: { day: number; when: string; when_hi: string; status: VaccineStatus; missed: string[] }[];
   mood_due_in: number | null; // days until her next mood check; null until she has told Sakhi her days
   feelings: { day: number | null; face: Face }[]; // her daily faces, last 14 days, oldest first
+  plans: DayPlan[]; // her own calendar, soonest first
 };
 
 export const timeline = async () => get<Timeline>(await withSid('/api/timeline'));
+
+// ---- Her own calendar: a plan on a day she taps on Safar (POST /api/plans, /api/plans/delete) ----
+export type DayPlan = { id: string; date: string; day: number | null; title: string; time: string | null }; // time: "HH:MM"
+export async function addPlan(day: number, title: string, time: string | null) {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('day', String(day));
+  f.append('title', title);
+  f.append('time', time ?? '');
+  return post<{ plans: DayPlan[] }>('/api/plans', f);
+}
+export async function deletePlan(id: string) {
+  const f = new FormData();
+  f.append('sid', await sid());
+  f.append('id', id);
+  return post<{ plans: DayPlan[] }>('/api/plans/delete', f);
+}
 
 // ---- How she feels today: one tap, 1 (very low) to 5 (very good). A log, not a screening (POST /api/feeling) ----
 export type Face = 1 | 2 | 3 | 4 | 5;

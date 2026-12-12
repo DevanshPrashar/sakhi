@@ -1,11 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { createElement, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { timeline, type Face, type Timeline } from './api';
+import { addPlan, deletePlan, timeline, type DayPlan, type Face, type Timeline } from './api';
 import { c, cardBox, f, themed } from './theme';
-import { CSS_EASE_OUT, FaceIcon, Icon, later, monthOfLife, PressScale, useLang, type IconName, type Lang, useTabSpace, useTabScroll, Hero } from './ui';
+import { buzz, CSS_EASE_OUT, FaceIcon, hideTabBar, Icon, later, monthOfLife, NO_RING, PressScale, showTabBar, useLang, useScheme, type IconName, type Lang, useTabSpace, useTabScroll, Hero } from './ui';
 
 // The server sends these too; this copy draws the calendar while it loads or when it can't be reached.
 
@@ -33,6 +35,23 @@ const T = {
     felt: 'How you have felt',
     feltSub: 'Your taps on Home, the last 2 weeks',
     feltEmpty: 'Tap a face on Home each day, and your days will show here.',
+    tapHint: 'Tap a day to add a plan',
+    plansKey: 'Your plans',
+    dayLabel: (d: number, date: string, n: number) => `Day ${d}, ${date}` + (n ? `, ${n} plan${n > 1 ? 's' : ''}` : '') + '. Add a plan',
+    sheetTitle: 'Add a plan',
+    what: 'What is it?',
+    whatPh: 'e.g. Doctor visit',
+    ideas: ['Doctor visit', "Baby's check-up", 'Stitches check', 'Blood test'],
+    when: 'Time (if you know it)',
+    exact: 'Exact time',
+    hour: 'Hour',
+    minute: 'Minute',
+    clearTime: 'Remove the time',
+    onDay: 'On this day',
+    save: 'Save plan',
+    saveFail: "Couldn't save. Check the internet and try again.",
+    close: 'Close',
+    remove: (x: string) => `Remove ${x}`,
   },
   hi: {
     title: 'मेरा सफ़र',
@@ -57,6 +76,23 @@ const T = {
     felt: 'आपका मन कैसा रहा',
     feltSub: 'घर पर आपके टैप, पिछले 2 हफ़्ते',
     feltEmpty: 'हर दिन घर पर एक चेहरा दबाओ, फिर आपके दिन यहाँ दिखेंगे।',
+    tapHint: 'कोई काम जोड़ने के लिए दिन पर टैप करें',
+    plansKey: 'आपके काम',
+    dayLabel: (d: number, date: string, n: number) => `दिन ${d}, ${date}` + (n ? `, ${n} काम` : '') + '। काम जोड़ें',
+    sheetTitle: 'काम जोड़ें',
+    what: 'क्या है?',
+    whatPh: 'जैसे: डॉक्टर से मिलना',
+    ideas: ['डॉक्टर से मिलना', 'बच्चे की जाँच', 'टाँकों की जाँच', 'खून की जाँच'],
+    when: 'समय (अगर पता हो)',
+    exact: 'सही समय',
+    hour: 'घंटा',
+    minute: 'मिनट',
+    clearTime: 'समय हटाएँ',
+    onDay: 'इस दिन',
+    save: 'सेव करें',
+    saveFail: 'सेव नहीं हुआ। इंटरनेट देखकर फिर से कोशिश करें।',
+    close: 'बंद करें',
+    remove: (x: string) => `${x} हटाएँ`,
   },
 };
 type Words = (typeof T)['en'];
@@ -90,6 +126,12 @@ export default function Safar() {
   const nextVaccine = day === null ? undefined : vaccines.find((v) => v.status === null && v.day > day);
   const missed = vaccines.flatMap((v) => v.missed ?? []); // the ones she named as missed and not given since
   const w = (v: { when: string; when_hi: string }) => (hi ? v.when_hi : v.when);
+  // Her own plans: a tapped day opens the sheet; what's ahead shows in "Coming up"
+  const plans = data?.plans ?? [];
+  const ahead = day === null ? [] : plans.filter((p) => p.day !== null && p.day >= day);
+  const [picked, setPicked] = useState<number | null>(null);
+  const setPlans = (p: DayPlan[]) => setData((d) => (d ? { ...d, plans: p } : d));
+  const remove = (id: string) => deletePlan(id).then((r) => setPlans(r.plans)).catch(() => {});
 
   return (
     <View style={s.safe}>
@@ -102,12 +144,14 @@ export default function Safar() {
         {/* This month of the baby's life, day by day: there is always a next month. */}
         {day !== null ? (
           <Animated.View style={[s.card, s.gap12, rise(1)]}>
-            <Calendar day={day} vaccineDays={vaccines.map((v) => v.day)} t={t} lang={lang} />
+            <Calendar day={day} vaccineDays={vaccines.map((v) => v.day)} plans={plans} onPick={setPicked} t={t} lang={lang} />
             <View style={s.legend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Legend swatch={s.swToday} text={t.today} />
               <Legend swatch={s.swVaccine} text={t.vaccineDay} />
+              <Legend swatch={s.swPlan} text={t.plansKey} />
               <Legend swatch={s.swGone} text={t.gone} />
             </View>
+            <Text style={s.caption}>{t.tapHint}</Text>
           </Animated.View>
         ) : data ? (
           <Animated.View style={[s.card, s.empty, rise(1)]}>
@@ -132,9 +176,15 @@ export default function Safar() {
         )}
 
         {/* Aage: what comes next */}
-        {day !== null && (unmarked || missed.length > 0 || nextVaccine || data?.mood_due_in != null) && (
+        {day !== null && (unmarked || missed.length > 0 || nextVaccine || data?.mood_due_in != null || ahead.length > 0) && (
           <Animated.View style={[s.card, s.gap4, rise(3)]}>
             <Text style={[s.h2, s.headGap]}>{t.ahead}</Text>
+            {/* Her own plans, soonest first, each with × to remove */}
+            {ahead.map((p) => (
+              <Ahead key={p.id} icon="calendar" text={p.title}
+                when={[later(p.day! - day, lang), timeOf(p, lang)].filter(Boolean).join(' · ')}
+                onRemove={() => remove(p.id)} removeLabel={t.remove(p.title)} />
+            ))}
             {/* A visit whose date came and is not marked, and the next real date: both, so neither hides the other */}
             {unmarked && (
               <Ahead icon="shield" text={t.vaccineAsk(w(unmarked))} onPress={() => router.navigate('/baby')} />
@@ -163,36 +213,237 @@ export default function Safar() {
           <Text style={s.afterText}>{t.after}</Text>
         </Animated.View>
       </Animated.ScrollView>
+      {picked !== null && day !== null && (
+        <PlanSheet day={picked} today={day} plans={plans.filter((p) => p.day === picked)} t={t} lang={lang}
+          onSaved={setPlans} onRemove={remove} onClose={() => setPicked(null)} />
+      )}
     </View>
   );
 }
 
 // The current month of her baby's life as 30 days (five rows of six). Vaccine days carry a dot. The whole grid
 // is one label for a screen reader.
-function Calendar({ day, vaccineDays, t, lang }: { day: number; vaccineDays: number[]; t: Words; lang: Lang }) {
+// Today and the days ahead open the plan sheet on a tap; past days don't. A sage dot marks vaccines, a rose dot her
+// own plans.
+function Calendar({ day, vaccineDays, plans, onPick, t, lang }: {
+  day: number; vaccineDays: number[]; plans: DayPlan[]; onPick: (n: number) => void; t: Words; lang: Lang;
+}) {
   const m = monthOfLife(day, lang);
   const inMonth = (d: number) => d >= m.first && d <= m.last;
   const rows = Array.from({ length: 5 }, (_, r) => Array.from({ length: 6 }, (_, i) => m.first + r * 6 + i));
+  const planned = (n: number) => plans.filter((p) => p.day === n).length;
+  const dots = (n: number) => (vaccineDays.includes(n) || planned(n) > 0) && (
+    <View style={s.dots}>
+      {vaccineDays.includes(n) && <View style={[s.dot, n === day && s.dotOnToday]} />}
+      {planned(n) > 0 && <View style={[s.dot, s.planDot, n === day && s.dotOnToday]} />}
+    </View>
+  );
   return (
     <View style={s.gap12}>
       <View style={s.monthRow}>
         <Text style={s.h2}>{m.name}</Text>
         <Text style={s.caption}>{t.monthDays(m.first, m.last)}</Text>
       </View>
-      <View style={s.grid} accessible
-        accessibilityLabel={t.calendar(m.name, day, vaccineDays.filter(inMonth))}>
+      <View style={s.grid} accessibilityLabel={t.calendar(m.name, day, vaccineDays.filter(inMonth))}>
         {rows.map((row) => (
           <View key={row[0]} style={s.week}>
-            {row.map((n) => (
-              <View key={n} style={[s.cell, n < day ? s.gone : n === day ? s.today : s.ahead]}>
-                <Text style={[s.cellText, n < day && s.goneText, n === day && s.todayText]}>{n}</Text>
-                {vaccineDays.includes(n) && <View style={[s.dot, n === day && s.dotOnToday]} />}
+            {row.map((n) => n < day ? (
+              <View key={n} style={[s.cell, s.gone]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Text style={[s.cellText, s.goneText]}>{n}</Text>
+                {dots(n)}
               </View>
+            ) : (
+              <PressScale key={n} onPress={() => onPick(n)} outer={s.fill} style={[s.cellBox, n === day ? s.today : s.ahead]}
+                label={t.dayLabel(n, dateOf(day, n, lang), planned(n))}>
+                <Text style={[s.cellText, n === day && s.todayText]}>{n}</Text>
+                {dots(n)}
+              </PressScale>
             ))}
           </View>
         ))}
       </View>
     </View>
+  );
+}
+
+// The real date of baby-day n, from today's: "Mon, 21 Dec" / "सोम, 21 दिस॰"
+function dateOf(today: number, n: number, lang: Lang) {
+  const d = new Date();
+  d.setDate(d.getDate() + n - today);
+  return d.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+// "14:30" → "2:30 pm" / "दोपहर 2:30"
+function clock(hm: string, lang: Lang) {
+  const [h, m] = hm.split(':').map(Number);
+  const h12 = `${h % 12 || 12}:${String(m).padStart(2, '0')}`;
+  return lang === 'hi' ? `${h < 12 ? 'सुबह' : h < 16 ? 'दोपहर' : h < 20 ? 'शाम' : 'रात'} ${h12}` : `${h12} ${h < 12 ? 'am' : 'pm'}`;
+}
+// What a plan's badge says about its time
+const timeOf = (p: DayPlan, lang: Lang) => (p.time ? clock(p.time, lang) : '');
+
+// Phones: a Modal, over everything (the native tab bar too). Web: inside the screen, so it stays in the laptop's
+// phone frame (a Modal there covers the whole browser page); the glass tab bar steps aside while it is open.
+function Overlay({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    hideTabBar();
+    return showTabBar;
+  }, []);
+  if (Platform.OS === 'web') return <View style={[StyleSheet.absoluteFill, s.over]}>{children}</View>;
+  return <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent>{children}</Modal>;
+}
+
+// The exact time, optional: a chip that opens the phone's own time picker (iOS a wheel under it, Android its clock
+// dialog, the web the browser's time box). × clears it.
+function TimeField({ value, onChange, t, lang }: { value: string | null; onChange: (v: string | null) => void; t: Words; lang: Lang }) {
+  const [open, setOpen] = useState(false);
+  const dark = useScheme() === 'dark';
+  const asDate = () => {
+    const d = new Date();
+    const [h, m] = (value ?? '10:00').split(':').map(Number);
+    d.setHours(h, m, 0, 0);
+    return d;
+  };
+  const pick = (d?: Date) => d && onChange(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+  const toggle = () => {
+    // The wheel and the dropdowns always show a time: it is the one she gets
+    if (!open && !value && Platform.OS !== 'android') onChange('10:00');
+    setOpen(!open);
+  };
+  // Web: hour, minute and AM / PM (the browser's own time box follows the computer's clock, often 24-hour)
+  const [h, m] = (value ?? '10:00').split(':').map(Number);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const set = (h12: number, min: number, pm: boolean) => onChange(`${pad((h12 % 12) + (pm ? 12 : 0))}:${pad(min)}`);
+  const box = {
+    fontFamily: f.semi, fontSize: 17, color: c.ink, background: c.card, colorScheme: dark ? 'dark' : 'light',
+    border: `1px solid ${c.border}`, borderRadius: 14, padding: '0 12px', height: 48, outline: 'none', cursor: 'pointer',
+  };
+  const select = (label: string, val: number, opts: number[], show: (n: number) => string, on: (n: number) => void) =>
+    createElement('select', { 'aria-label': label, value: String(val), style: box, onChange: (e: { target: { value: string } }) => on(Number(e.target.value)) },
+      opts.map((n) => createElement('option', { key: n, value: String(n) }, show(n))));
+  return (
+    <View style={s.field}>
+      <View style={s.chips}>
+        <PressScale onPress={toggle} role="checkbox" checked={!!value} style={[s.chip, s.chipIcon, !!value && s.chipOn]}
+          label={value ? clock(value, lang) : t.exact}>
+          <Icon name="clock" size={16} color={value ? c.roseD : c.muted} />
+          <Text style={[s.chipText, !!value && s.chipTextOn]}>{value ? clock(value, lang) : t.exact}</Text>
+        </PressScale>
+        {value && (
+          <PressScale onPress={() => { onChange(null); setOpen(false); }} label={t.clearTime} style={s.removeBtn}>
+            <Icon name="close" size={18} color={c.muted} />
+          </PressScale>
+        )}
+      </View>
+      {open && Platform.OS === 'web' && value && (
+        <View style={s.timeRow}>
+          {select(t.hour, h % 12 || 12, Array.from({ length: 12 }, (_, i) => i + 1), String, (n) => set(n, m, h >= 12))}
+          <Text style={s.colon}>:</Text>
+          {select(t.minute, m, Array.from({ length: 60 }, (_, i) => i), pad, (n) => set(h % 12 || 12, n, h >= 12))}
+          {([false, true] as const).map((pm) => (
+            <PressScale key={String(pm)} onPress={() => set(h % 12 || 12, m, pm)} role="checkbox" checked={(h >= 12) === pm}
+              style={[s.chip, s.ampm, (h >= 12) === pm && s.chipOn]}>
+              <Text style={[s.chipText, (h >= 12) === pm && s.chipTextOn]}>{pm ? 'PM' : 'AM'}</Text>
+            </PressScale>
+          ))}
+        </View>
+      )}
+      {open && Platform.OS === 'ios' && (
+        <DateTimePicker mode="time" display="spinner" value={asDate()} onChange={(_, d) => pick(d)}
+          themeVariant={dark ? 'dark' : 'light'} accentColor={c.rose} />
+      )}
+      {open && Platform.OS === 'android' && (
+        <DateTimePicker mode="time" value={asDate()} onChange={(e, d) => { setOpen(false); if (e.type === 'set') pick(d); }} />
+      )}
+    </View>
+  );
+}
+
+// The sheet a tapped day opens: what's already on that day (× to remove), then a short form, sliding up as Login's
+// sheet does.
+function PlanSheet({ day, today, plans, t, lang, onSaved, onRemove, onClose }: {
+  day: number; today: number; plans: DayPlan[]; t: Words; lang: Lang;
+  onSaved: (p: DayPlan[]) => void; onRemove: (id: string) => void; onClose: () => void;
+}) {
+  const [title, setTitle] = useState('');
+
+  const [time, setTime] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const still = useReducedMotion();
+  const ready = title.trim().length > 0 && !busy;
+  const save = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      onSaved((await addPlan(day, title.trim(), time)).plans);
+      buzz('tick');
+      onClose();
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+  return (
+    <Overlay onClose={onClose}>
+      <Animated.View style={[StyleSheet.absoluteFill, s.backdrop, !still && mo.fadeIn]}>
+        <Pressable style={s.fill} onPress={onClose} accessibilityLabel={t.close} />
+      </Animated.View>
+      <KeyboardAvoidingView style={s.sheetWrap} behavior="padding" pointerEvents="box-none">
+        <Animated.View style={[s.sheet, !still && mo.slideUp]}>
+          <SafeAreaView edges={['bottom']}>
+            <ScrollView contentContainerStyle={s.sheetBody} keyboardShouldPersistTaps="handled">
+              <View style={s.handle} />
+              <View style={s.sheetHead}>
+                <View style={s.fill}>
+                  <Text style={s.sheetTitle} accessibilityRole="header">{t.sheetTitle}</Text>
+                  <Text style={s.caption}>{`${t.day(day)} · ${dateOf(today, day, lang)}`}</Text>
+                </View>
+                <PressScale onPress={onClose} label={t.close} style={s.close}>
+                  <Icon name="close" size={20} color={c.muted} />
+                </PressScale>
+              </View>
+
+              {plans.length > 0 && (
+                <View style={s.gap4}>
+                  <Text style={s.label}>{t.onDay}</Text>
+                  {plans.map((p) => (
+                    <Ahead key={p.id} icon="calendar" text={p.title} when={timeOf(p, lang) || undefined}
+                      onRemove={() => onRemove(p.id)} removeLabel={t.remove(p.title)} />
+                  ))}
+                </View>
+              )}
+
+              <View style={s.field}>
+                <Text style={s.label}>{t.what}</Text>
+                <TextInput value={title} onChangeText={setTitle} placeholder={t.whatPh} placeholderTextColor={c.faint}
+                  accessibilityLabel={t.what} maxLength={60} returnKeyType="done" onSubmitEditing={() => ready && save()}
+                  selectionColor={c.pink3} cursorColor={c.rose} style={[s.input, !title && s.ph]} />
+                <View style={s.chips}>
+                  {t.ideas.map((x) => (
+                    <PressScale key={x} onPress={() => setTitle(x)} role="checkbox" checked={title === x}
+                      style={[s.chip, title === x && s.chipOn]}>
+                      <Text style={[s.chipText, title === x && s.chipTextOn]}>{x}</Text>
+                    </PressScale>
+                  ))}
+                </View>
+              </View>
+
+              <View style={s.field}>
+                <Text style={s.label}>{t.when}</Text>
+                <TimeField value={time} onChange={setTime} t={t} lang={lang} />
+              </View>
+
+              {failed && <Text style={s.fail} accessibilityLiveRegion="polite">{t.saveFail}</Text>}
+              <PressScale onPress={save} disabled={!ready} label={t.save} style={[s.cta, !ready && s.ctaOff]}>
+                <Text style={s.ctaText}>{t.save}</Text>
+              </PressScale>
+            </ScrollView>
+          </SafeAreaView>
+        </Animated.View>
+      </KeyboardAvoidingView>
+    </Overlay>
   );
 }
 
@@ -239,7 +490,9 @@ function FeltLine({ feelings, today }: { feelings: { day: number | null; face: F
 }
 
 // One "coming next" line. A line that needs her (an unmarked vaccine visit) takes her to Baby.
-function Ahead({ icon, text, when, onPress }: { icon: IconName; text: string; when?: string; onPress?: () => void }) {
+function Ahead({ icon, text, when, onPress, onRemove, removeLabel }: {
+  icon: IconName; text: string; when?: string; onPress?: () => void; onRemove?: () => void; removeLabel?: string;
+}) {
   const body = (
     <>
       <View style={s.aheadIcon}>
@@ -252,6 +505,11 @@ function Ahead({ icon, text, when, onPress }: { icon: IconName; text: string; wh
         </View>
       )}
       {onPress && <Icon name="chevron" size={20} color={c.muted} />}
+      {onRemove && (
+        <PressScale onPress={onRemove} label={removeLabel} style={s.removeBtn}>
+          <Icon name="close" size={18} color={c.muted} />
+        </PressScale>
+      )}
     </>
   );
   return onPress ? (
@@ -289,6 +547,7 @@ const s = themed(() => StyleSheet.create({
   monthRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   grid: { gap: 6 },
   week: { flexDirection: 'row', gap: 6 },
+  cellBox: { height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, // a tappable day (its PressScale takes the width)
   cell: { flex: 1, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   gone: { backgroundColor: c.blush },
   today: { backgroundColor: c.rose },
@@ -296,14 +555,17 @@ const s = themed(() => StyleSheet.create({
   cellText: { fontFamily: f.medium, fontSize: 14, color: c.muted, fontVariant: ['tabular-nums'] },
   goneText: { color: c.roseD },
   todayText: { color: c.onRose, fontFamily: f.bold },
-  dot: { position: 'absolute', bottom: 3, width: 5, height: 5, borderRadius: 3, backgroundColor: c.sage },
-  dotOnToday: { backgroundColor: c.card },
+  dots: { position: 'absolute', bottom: 3, flexDirection: 'row', gap: 3 },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: c.sage },
+  planDot: { backgroundColor: c.rose },
+  dotOnToday: { backgroundColor: c.onRose },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 12, height: 12, borderRadius: 4 },
   swToday: { backgroundColor: c.rose },
   swGone: { backgroundColor: c.blush, borderWidth: 1, borderColor: c.pink2 },
   swVaccine: { width: 8, height: 8, borderRadius: 4, marginHorizontal: 2, backgroundColor: c.sage },
+  swPlan: { width: 8, height: 8, borderRadius: 4, marginHorizontal: 2, backgroundColor: c.rose },
   legendText: { fontFamily: f.regular, fontSize: 13, color: c.muted },
 
   headGap: { marginBottom: 4 },
@@ -312,6 +574,43 @@ const s = themed(() => StyleSheet.create({
   badge: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: c.tealL },
   badgeText: { fontFamily: f.semi, fontSize: 13, lineHeight: 17, color: c.tealInk },
   rowText: { fontFamily: f.regular, fontSize: 15, lineHeight: 22, color: c.ink },
+  removeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.sand },
+
+  // The plan sheet (as Login's)
+  backdrop: { backgroundColor: 'rgba(38,30,30,0.25)' },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: c.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '92%',
+    shadowColor: c.ink, shadowOpacity: 0.08, shadowRadius: 32, shadowOffset: { width: 0, height: -8 }, elevation: 12,
+  },
+  sheetBody: { paddingHorizontal: 20, paddingBottom: 16, gap: 16 },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.border, marginTop: 10 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sheetTitle: { fontFamily: f.bold, fontSize: 20, lineHeight: 26, color: c.ink },
+  close: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.sand, alignItems: 'center', justifyContent: 'center' },
+  field: { gap: 8 },
+  label: { fontFamily: f.semi, fontSize: 14, color: c.ink },
+  input: {
+    fontFamily: f.semi, fontSize: 17, color: c.ink, paddingHorizontal: 14, paddingVertical: 12, minHeight: 52,
+    borderWidth: 1, borderColor: c.border, borderRadius: 14, backgroundColor: c.card, ...NO_RING,
+  },
+  ph: { fontFamily: f.regular },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    minHeight: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center',
+    backgroundColor: c.sand, borderWidth: 1, borderColor: c.border,
+  },
+  chipOn: { backgroundColor: c.blush, borderColor: c.rose },
+  chipIcon: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  colon: { fontFamily: f.bold, fontSize: 18, color: c.ink },
+  ampm: { minHeight: 48, paddingHorizontal: 16 },
+  over: { zIndex: 10 },
+  chipText: { fontFamily: f.medium, fontSize: 14, color: c.ink },
+  chipTextOn: { color: c.roseD, fontFamily: f.semi },
+  cta: { minHeight: 54, borderRadius: 999, backgroundColor: c.rose, alignItems: 'center', justifyContent: 'center' },
+  ctaOff: { opacity: 0.45 },
+  ctaText: { fontFamily: f.semi, fontSize: 17, color: c.onRose },
 
   empty: { alignItems: 'flex-start', gap: 6, paddingTop: 10 },
   emptyTitle: { fontFamily: f.semi, fontSize: 16, lineHeight: 22, color: c.ink },
@@ -336,5 +635,11 @@ const mo = themed(() => css.create({
     animationDuration: '260ms',
     animationTimingFunction: CSS_EASE_OUT,
     animationFillMode: 'backwards',
+  },
+  // The plan sheet: the backdrop fades in while the sheet slides up from below (320 ms), as on Login
+  fadeIn: { animationName: { from: { opacity: 0 }, to: { opacity: 1 } }, animationDuration: '240ms', animationTimingFunction: CSS_EASE_OUT },
+  slideUp: {
+    animationName: { from: { transform: [{ translateY: 480 }] }, to: { transform: [{ translateY: 0 }] } },
+    animationDuration: '320ms', animationTimingFunction: CSS_EASE_OUT,
   },
 }));
