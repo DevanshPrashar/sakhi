@@ -166,12 +166,16 @@ FOODS = [
     ("cashews", "cashews", "काजू", "nut", ["cashews", "cashew", "kaju", "काजू"], "ifct", "H005", "g"),
 ]
 
+# Pizza (13 Dec, a live test: "I had a large pizza" got no number): USDA 170317's own portions, read 13 Dec 2026:
+# a serving of a 24 oz pizza (1 of 9) 81 g as a slice; packages 9.8 oz 293 g (small), 15.1 oz 452 g (medium, and plain
+# "pizza"), 24 oz 727 g (large). Builder rows: ("pizza_slice", ..., "usda", "170317", ("170317", 81)) and the three sizes.
 # USDA FoodData Central (SR Legacy) values for what IFCT lacks: kcal per 100 g, read on 12 Dec 2026.
 USDA = {"171284": ("Yogurt, plain, whole milk", 61), "169655": ("Sugars, granulated", 387),
-        "173410": ("Butter, salted", 717), "173757": ("Chickpeas, mature seeds, cooked, boiled, without salt", 164)}
+        "173410": ("Butter, salted", 717), "173757": ("Chickpeas, mature seeds, cooked, boiled, without salt", 164),
+        "170317": ("Pizza, cheese topping, regular crust, frozen, cooked", 268)}   # read 13 Dec 2026
 # Per 100 g from the same USDA records (fetched 12 Dec): protein g, iron mg, calcium mg
 USDA_NUTR = {"171284": (3.47, 0.05, 121.0), "169655": (0.0, 0.05, 1.0), "173410": (0.85, 0.02, 24.0),
-             "173757": (8.86, 2.89, 49.0)}
+             "173757": (8.86, 2.89, 49.0), "170317": (10.4, 2.27, 179.0)}
 
 # Measures she says, in grams (or ml, taken as grams for cooked food and drinks).
 MEASURES = {

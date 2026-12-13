@@ -1241,6 +1241,11 @@ main.save_profile(main.FirstRun(**run6))
 assert main.get_profile("six")["person"]["phone"] == "+919876543210"
 main.forget("six")
 
+# "No poo" only when the "not" is in the same clause (13 Dec: her sadness was answered with a poo fact)
+assert main.NO_POO.search("my baby hasn't pooed for three days") and main.NO_POO.search("baby ne potty nahi ki")
+assert not main.NO_POO.search("Yeah, she's peeing and pooing plenty but actually I'm sad. But I'm not exactly sad.")
+assert main.POO_FINE.search("she's peeing and pooing plenty")
+
 # Talk's conversation view keeps what she talked about (13 Dec), oldest first; never a danger or mood-check turn.
 db.add_turn("conv", "what should I eat?", "general", None, "Dal and roti.")
 db.add_turn("conv", "I want to die", "danger", None, "Please call 14416.")

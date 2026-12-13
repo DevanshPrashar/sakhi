@@ -42,11 +42,13 @@ export default function Layout() {
   setScheme(scheme);
   const path = usePathname();
   const [drawn, setDrawn] = useState(scheme);
-  if (drawn !== scheme && path !== '/profile') setDrawn(scheme);
+  // Never in the middle of Talk either (13 Dec: Talk restarted mid-answer twice; a redraw there rebuilds it from scratch)
+  if (drawn !== scheme && path !== '/profile' && path !== '/talk') setDrawn(scheme);
   const shown = useRef(drawn);
   useEffect(() => {
     if (shown.current === drawn) return;
     shown.current = drawn;
+    console.warn('[layout] redrawn for', drawn, 'on', path); // in the Expo log: what rebuilt the screens
     // This render's path is still the one she was on (or, leaving her profile, the one she went to).
     const back = ['/', '/baby', '/safar', '/food'].includes(path) ? path : '/';
     setTimeout(() => router.replace(back as '/'), 0);

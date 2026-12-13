@@ -939,9 +939,13 @@ FALL_SAY = ("A baby who has had a fall should be checked. Please call your baby'
             "अगर बच्चा लगभग 1 मीटर से ऊँचे से गिरा हो, तब भी तुरंत जाइए।")
 FALL_SOURCE = {"name": "NHS", "url": "https://www.nhs.uk/conditions/head-injury-and-concussion/"}
 # "Baby hasn't pooed for three days" (12 Dec, off-script test: the model said it's often fine at day 10): wees_poos.
-NO_POO = re.compile(r"(potty|pott?i|poo\w*|stool|tatti|latrine|पॉटी|पोटी|टट्टी|लैट्रिन).{0,40}"
-                    r"(nahi|nahin|nai|not|no\b|नहीं|ना\b)|(hasn'?t|has\s+not|didn'?t|not|no|nahi|नहीं)\s.{0,25}"
+# The "not" stays in the same clause (13 Dec: "pooing plenty but actually I'm sad. But I'm not exactly sad" was read
+# as no poo, and her sadness went unanswered); "plenty" / "enough" is never no poo.
+_CLAUSE = r"(?:(?!\bbut\b|\blekin\b|लेकिन)[^.!?,।]){0,25}"
+NO_POO = re.compile(r"(potty|pott?i|poo\w*|stool|tatti|latrine|पॉटी|पोटी|टट्टी|लैट्रिन)" + _CLAUSE +
+                    r"(nahi|nahin|nai|not|no\b|नहीं|ना\b)|(hasn'?t|has\s+not|didn'?t|not|no|nahi|नहीं)\s" + _CLAUSE +
                     r"(potty|pott?i|poo\w*|stool|tatti|पॉटी|पोटी|टट्टी)", re.I)
+POO_FINE = re.compile(r"\b(plenty|enough|lots|fine|normal|regular|properly|theek|thik|achhe\s+se)\b|ठीक|अच्छे\s*से", re.I)
 # "Can I take paracetamol while breastfeeding?" (12 Dec, off-script test: the model said "usually safe").
 # Whether a medicine is safe while she feeds is never Sakhi's to say: her doctor's or pharmacist's.
 MED_OK_ASK = re.compile(r"(\b(can|could|may|should|shall)\s+i\s+(take|have|use)|safe\s+to\s+take|"
@@ -1608,7 +1612,7 @@ def handle(sid, said):
         h = safety.HELP["baby"]
         return {"kind": "danger", "say": L(s, *FALL_SAY), "call": L(s, h["call"], h["call_hi"]), "tell": None,
                 "hospital": True, "source": FALL_SOURCE}
-    if NO_POO.search(said) and safety.ABOUT_BABY.search(said) and (bm := db.mother(sid)):
+    if NO_POO.search(said) and not POO_FINE.search(said) and safety.ABOUT_BABY.search(said) and (bm := db.mother(sid)):
         poos = wees_poos(bm["day"])["poos"]
         return {"kind": "general", "say": L(s, poos["en"], poos["hi"]),
                 "source": WEE_POO_SOURCES[0]}

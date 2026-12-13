@@ -28,7 +28,8 @@ STT_MODEL = os.getenv("STT_MODEL", "whisper-large-v3")
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen/qwen3.8-27b")
 # Words Whisper has never seen, spelt the way we spell them: Hindi ones in Devanagari (the prompt only steers
 # spelling; the language is detected from the audio).
-HINT = "Sakhi, ASHA didi, सखी, सास, माँजी, खीस, पहला दूध, पपीता, घुट्टी, ख़ून, बुख़ार, आशा दीदी, घबराहट।"
+HINT = ("Sakhi, ASHA didi, feeds, weeing and pooing, nappy, roti, dal, सखी, सास, माँजी, खीस, पहला दूध, पपीता, "
+        "घुट्टी, ख़ून, बुख़ार, आशा दीदी, घबराहट।")   # words she says often, so a noisy room mishears them less
 DEVANAGARI = re.compile("[\u0900-\u097f]")
 URDU = re.compile("[\u0600-\u06ff]")
 

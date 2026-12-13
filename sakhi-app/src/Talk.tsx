@@ -345,7 +345,9 @@ export default function Talk() {
       })
       .catch(() => {});
     alive.current = true;
+    console.warn('[talk] opened');
     return () => {
+      console.warn('[talk] closed');
       alive.current = false;
       clearTimeout(byeTimer.current); // she left by herself: the goodbye timer must not go back a second time
       if (vad.current) clearInterval(vad.current);

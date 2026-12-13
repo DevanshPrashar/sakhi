@@ -125,6 +125,13 @@ def meal_items(meal_id):
 ODD = words(["gond", "panjiri", "pinni", "dink", "dry fruit", "dryfruit", "methi laddu", "methi laddoo", "गोंद",
              "पंजीरी", "पिन्नी", "ड्राई फ्रूट", "मेथी के लड्डू"])
 FATS = {"ghee", "butter", "oil"}
+# Foods we have no sourced numbers for yet, but plainly food: "I had a large pizza" is named as not counted, never
+# chatted past (13 Dec: "Sounds tasty, hope you enjoyed it!" and nothing logged). "I had fever" stays not food.
+FOODISH = words(["burger", "sandwich", "noodles", "maggi", "momos", "pasta", "chips", "samosa", "kachori",
+                 "pakora", "pakode", "cake", "pastry", "biscuit", "biscuits", "cookies", "chocolate", "ice cream",
+                 "biryani", "pav bhaji", "vada pav", "chole bhature", "frankie", "roll", "fries", "cold drink",
+                 "soft drink", "juice", "chutney", "pickle", "achar", "बर्गर", "समोसा",
+                 "बिरयानी", "केक", "चॉकलेट", "मैगी", "चटनी", "अचार"])
 # "a few veggies in it", "a pinch of coriander": too little to count, and not worth a question
 FEW = words(["few", "a few", "little", "a little", "bit", "a bit", "pinch", "handful", "some", "thoda", "thodi", "thode",
              "थोड़ा", "थोड़ी", "थोड़े", "थोडा", "थोडी", "थोडे"])
@@ -218,7 +225,8 @@ def read_one(said):
         sep = None
     if not items and not water and not sabzi and not unknown:
         return None
-    if not items and not water and not sabzi and not ATE.search(text) and not any(ODD.search(u) for u in unknown):
+    if not items and not water and not sabzi and not ATE.search(text) and \
+            not any(ODD.search(u) or FOODISH.search(u) for u in unknown):
         return None   # "had" alone, with nothing we know: "I had fever" is not food
     return {"items": items, "water": water, "sabzi": sabzi, "unknown": unknown}
 
@@ -287,7 +295,12 @@ if __name__ == "__main__":
     assert [i["id"] for i in r["items"]] == ["rice"] and r["unknown"] == ["coconut chutney", "rava"], r
     assert [i["id"] for i in read("I just want to tell you that I had two rotis with a katori of dal")["items"]] == ["roti", "dal"]
     assert read("I want to eat two rotis") is None   # still a meal to come, not eaten
-    assert read("I had rice and dal and it was tasty")["unknown"] == [] and read("I had two rotis with my mother")["unknown"] == []
+    assert read("I had rice and dal and it was tasty")["unknown"] == []
+    # 13 Dec: pizza by its size, from USDA's own portions; "a burger" is named as not counted
+    r = read("Hey, I had a large pizza today.")
+    assert [(i["id"], i["kcal"]) for i in r["items"]] == [("pizza_large", 1948)], r
+    assert [(i["id"], i["qty"], i["kcal"]) for i in read("I had 2 slices of pizza")["items"]] == [("pizza_slice", 2, 434)]
+    assert read("I had a burger")["unknown"] and read("I had fever today") is None and read("I had two rotis with my mother")["unknown"] == []
     # Third live test: present tense, a question after it, half a pomegranate, a few slices of apple
     r = read("Now I'm having a bowl of fruits. So in this bowl I'm having one orange, a few slices of apple and half "
              "pomegranate. So what should I eat more to fulfill my calorie today? You can eat the long one.")

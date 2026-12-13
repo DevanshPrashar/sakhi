@@ -1845,6 +1845,132 @@
    "code": "H005",
    "name": "Cashew nut",
    "measure": "g"
+  },
+  {
+   "id": "pizza_slice",
+   "en": "pizza slice",
+   "hi": "पिज़्ज़ा स्लाइस",
+   "group": "grain",
+   "kcal100": 268,
+   "per100": {
+    "protein_g": 10.4,
+    "iron_mg": 2.27,
+    "calcium_mg": 179.0
+   },
+   "source": "USDA FoodData Central",
+   "code": "170317",
+   "name": "Pizza, cheese topping, regular crust, frozen, cooked",
+   "words": [
+    "pizza slice",
+    "pizza slices",
+    "slice of pizza",
+    "slices of pizza",
+    "slice pizza",
+    "पिज़्ज़ा स्लाइस",
+    "पिज्जा स्लाइस"
+   ],
+   "unit": {
+    "g": 81,
+    "en": "pizza slice",
+    "hi": "पिज़्ज़ा स्लाइस",
+    "usda": "170317"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "pizza_small",
+   "en": "small pizza",
+   "hi": "छोटा पिज़्ज़ा",
+   "group": "grain",
+   "kcal100": 268,
+   "per100": {
+    "protein_g": 10.4,
+    "iron_mg": 2.27,
+    "calcium_mg": 179.0
+   },
+   "source": "USDA FoodData Central",
+   "code": "170317",
+   "name": "Pizza, cheese topping, regular crust, frozen, cooked",
+   "words": [
+    "small pizza",
+    "personal pizza",
+    "छोटा पिज़्ज़ा",
+    "छोटा पिज्जा",
+    "chhota pizza",
+    "chota pizza",
+    "chhoti pizza"
+   ],
+   "unit": {
+    "g": 293,
+    "en": "small pizza",
+    "hi": "छोटा पिज़्ज़ा",
+    "usda": "170317"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "pizza",
+   "en": "medium pizza",
+   "hi": "मीडियम पिज़्ज़ा",
+   "group": "grain",
+   "kcal100": 268,
+   "per100": {
+    "protein_g": 10.4,
+    "iron_mg": 2.27,
+    "calcium_mg": 179.0
+   },
+   "source": "USDA FoodData Central",
+   "code": "170317",
+   "name": "Pizza, cheese topping, regular crust, frozen, cooked",
+   "words": [
+    "pizza",
+    "pizzas",
+    "medium pizza",
+    "regular pizza",
+    "पिज़्ज़ा",
+    "पिज्जा"
+   ],
+   "unit": {
+    "g": 452,
+    "en": "medium pizza",
+    "hi": "मीडियम पिज़्ज़ा",
+    "usda": "170317"
+   },
+   "measure": "piece"
+  },
+  {
+   "id": "pizza_large",
+   "en": "large pizza",
+   "hi": "बड़ा पिज़्ज़ा",
+   "group": "grain",
+   "kcal100": 268,
+   "per100": {
+    "protein_g": 10.4,
+    "iron_mg": 2.27,
+    "calcium_mg": 179.0
+   },
+   "source": "USDA FoodData Central",
+   "code": "170317",
+   "name": "Pizza, cheese topping, regular crust, frozen, cooked",
+   "words": [
+    "large pizza",
+    "big pizza",
+    "whole pizza",
+    "family pizza",
+    "बड़ा पिज़्ज़ा",
+    "बड़ा पिज्जा",
+    "bada pizza",
+    "badi pizza",
+    "pura pizza",
+    "poora pizza"
+   ],
+   "unit": {
+    "g": 727,
+    "en": "large pizza",
+    "hi": "बड़ा पिज़्ज़ा",
+    "usda": "170317"
+   },
+   "measure": "piece"
   }
  ]
 }
