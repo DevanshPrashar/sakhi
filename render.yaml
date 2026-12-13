@@ -1,14 +1,18 @@
-# Render blueprint: New > Blueprint > pick this repo. Free web service built from the Dockerfile.
+# Render blueprint: New > Blueprint > pick this repo. Free web service on Render's Python runtime.
 # Free plan: sleeps after ~15 min idle (about a minute to wake) and has no disk, so saved mothers,
 # alerts and the voice cache reset on each sleep or deploy; the four demo mothers come back by themselves.
 services:
   - type: web
     name: sakhi
-    runtime: docker
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     plan: free
     region: singapore          # closest Render region to India
     healthCheckPath: /api/status
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
       - key: GROQ_API_KEY      # Render asks for these three when the blueprint is created; never committed
         sync: false
       - key: CARTESIA_API_KEY
@@ -20,6 +24,6 @@ services:
       - key: LLM_MODEL
         value: qwen/qwen3.8-27b
       - key: TTS_MODEL
-        value: sonic-3
+        value: sonic-3.6       # 11 Dec, by ear: always 3.6 (12 Dec, Devansh)
       - key: ASHA_NAME
         value: Sunita didi

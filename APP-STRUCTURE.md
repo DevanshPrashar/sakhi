@@ -270,7 +270,7 @@ cd sakhi-app && npx tsc --noEmit && npx expo lint
 ```
 
 **Live:**
-- **Server:** https://sakhi-acxi.onrender.com, from the Dockerfile and `render.yaml` (free plan, Singapore). It deploys branch `no-end-date-hindi-mode`, not `main`.
+- **Server:** https://sakhi-acxi.onrender.com, from `render.yaml` (free plan, Singapore). It deploys branch `no-end-date-hindi-mode`, not `main`.
 - **Free-plan limits:** it sleeps after 15 minutes idle and has no disk, so the data resets.
 
 **Settings:**
@@ -302,4 +302,4 @@ cd sakhi-app && npx tsc --noEmit && npx expo lint
 | `CLAUDE.md` | How the team builds: skills, design and motion rules, team rules |
 | `test_sakhi.py` | All server tests (no network) |
 | `warm_voice.py` | Pre-generates cached voice lines |
-| `Dockerfile`, `docker-compose.yml`, `render.yaml` | Container and Render deploy |
+| `render.yaml` | Render deploy |

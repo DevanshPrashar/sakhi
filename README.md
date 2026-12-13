@@ -12,7 +12,8 @@ Built for *India Runs on Voice* (Scaler x Wispr Flow), theme **Healthcare access
 
 ```bash
 cp .env.example .env      # optional: add keys (see below)
-docker compose up --build
+pip install -r requirements.txt
+uvicorn app.main:app --port 8000
 ```
 
 Open http://localhost:8000 and tap **Baat karo** once. From then on it is hands-free: Sakhi speaks, listens, notices when you stop (1.5 s of quiet; 2.5 s after a mood question), answers aloud, and listens again, until you tap **Band karo**. Her hands are full with a newborn; she should never have to tap per question. The browser asks for the microphone; that works on `localhost` or `https`. "Naya demo" starts again as a new mother.
@@ -26,9 +27,7 @@ The app starts and shows its main screen **without any keys**; it then says whic
 | `GROQ_API_KEY` | Speech to text (Whisper large v3) and the routing model (`qwen/qwen3.8-27b`) | https://console.groq.com/keys |
 | `CARTESIA_API_KEY`, `TTS_VOICE` | Sakhi's spoken reply (Sonic 3, Hindi voice id) | https://play.cartesia.ai |
 
-Without Docker: `pip install -r requirements.txt` then `uvicorn app.main:app --port 8000`.
-
-**Deploy free on Render.** `render.yaml` is a blueprint: on render.com choose *New > Blueprint*, pick this repo, and paste `GROQ_API_KEY`, `CARTESIA_API_KEY` and `TTS_VOICE` when asked. It builds the Dockerfile on a free web service in Singapore with an https link, so phones allow the microphone. The free plan sleeps after about 15 minutes idle (the next visit takes about a minute to wake) and has no disk: saved mothers, alerts and cached voice lines reset on each sleep or deploy, and the four demo mothers come back by themselves. Open the link a minute before a demo.
+**Deploy free on Render.** `render.yaml` is a blueprint: on render.com choose *New > Blueprint*, pick this repo, and paste `GROQ_API_KEY`, `CARTESIA_API_KEY` and `TTS_VOICE` when asked. It runs on Render's Python runtime, a free web service in Singapore with an https link, so phones allow the microphone. The free plan sleeps after about 15 minutes idle (the next visit takes about a minute to wake) and has no disk: saved mothers, alerts and cached voice lines reset on each sleep or deploy, and the four demo mothers come back by themselves. Open the link a minute before a demo.
 
 ## She is remembered, for as long as she needs
 
