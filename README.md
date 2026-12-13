@@ -75,8 +75,6 @@ So both of us, and every AI coding session, build the same way:
   - checks to run before a commit;
   - team rules: keys stay in `.env`, quote cost before paid runs.
 
-Product, flow, design and build-order docs are in `plan/`.
-
 ## Tests
 
 ```bash
@@ -104,5 +102,4 @@ app/safety.py    danger signs (code)          app/mood.py     EPDS questions and
 app/cards.json   14 sourced myth cards        app/brain.py    Groq: Whisper + routing model
 app/voice.py     Cartesia, streamed + cached      app/static/     the one page (Maa / ASHA didi)
 sakhi-app/       the Expo app: src/app/ (screens), src/ui.tsx (shared UI + motion), src/theme.ts, src/api.ts
-plan/            PRD, TRD, app flow, UI/UX, schema, implementation plan
 ```
