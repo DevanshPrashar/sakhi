@@ -839,6 +839,42 @@ DAY_SAID = re.compile(r"\bday\s+(\d{1,3})\s+(?:after|since)\s+(?:my\s+)?delivery
 NOT_A_NAME = {"is", "not", "hai", "and", "aur", "the", "a", "sakhi", "saki"}
 
 
+# The baby fell (12 Dec, off-script test: "bed se gir gaya, ab theek lag raha hai" got the model's own checklist).
+# NHS head injury: call for advice for any child under 5; 999 for these signs, and a bump or swelling under 1 year.
+FALL = re.compile(r"\b(fell|fallen|rolled)\b(?!\s+(asleep|sick|ill))|\bdropped\s+(him|her|my\s+baby|the\s+baby|baby)\b|"
+                  r"\bgir\s*(gaya|gayi|gai|gya|gyi|padi|pada|gaye)\b|गिर\s*(गया|गई|गयी|पड़ा|पड़ी|गए)", re.I)
+NOT_FALL = re.compile(r"fever|temperature|bukh?aa?r|weight|wazan|vajan|बुखार|वज़न|वजन|तापमान", re.I)
+FALL_SAY = ("A baby who has had a fall should be checked. Please call your baby's doctor now, even if your baby seems "
+            "fine. Call 108 or go to the hospital at once if your baby has a bump, swelling or cut on the head, can't "
+            "stay awake, has a fit, is sick, has fluid or blood from the ears or nose, or acts differently: more "
+            "irritable, or losing interest in things around them. Go at once, too, if the fall was from higher than "
+            "about 1 metre.",
+            "गिरने के बाद बच्चे को डॉक्टर को दिखाना चाहिए। बच्चा ठीक लगे तब भी, अभी बच्चे के डॉक्टर को फ़ोन कीजिए। अगर सिर पर "
+            "गूमड़, सूजन या कट हो, बच्चा जाग न पाए, झटके आएँ, उल्टी हो, कान या नाक से पानी या ख़ून आए, या बच्चा अलग तरह से "
+            "बर्ताव करे (ज़्यादा चिड़चिड़ा, या आसपास की चीज़ों में मन न लगे), तो तुरंत 108 पे कॉल कीजिए या अस्पताल जाइए। "
+            "अगर बच्चा लगभग 1 मीटर से ऊँचे से गिरा हो, तब भी तुरंत जाइए।")
+FALL_SOURCE = {"name": "NHS", "url": "https://www.nhs.uk/conditions/head-injury-and-concussion/"}
+# "Baby hasn't pooed for three days" (12 Dec, off-script test: the model said it's often fine at day 10): wees_poos.
+NO_POO = re.compile(r"(potty|pott?i|poo\w*|stool|tatti|latrine|पॉटी|पोटी|टट्टी|लैट्रिन).{0,40}"
+                    r"(nahi|nahin|nai|not|no\b|नहीं|ना\b)|(hasn'?t|has\s+not|didn'?t|not|no|nahi|नहीं)\s.{0,25}"
+                    r"(potty|pott?i|poo\w*|stool|tatti|पॉटी|पोटी|टट्टी)", re.I)
+# "Can I take paracetamol while breastfeeding?" (12 Dec, off-script test: the model said "usually safe").
+# Whether a medicine is safe while she feeds is never Sakhi's to say: her doctor's or pharmacist's.
+MED_OK_ASK = re.compile(r"(\b(can|could|may|should|shall)\s+i\s+(take|have|use)|safe\s+to\s+take|"
+                        r"(le|kha|khaa)\s*(sakti|skti|sakte|lu|loon|lun)\b|lena\s*(theek|thik|safe|sahi)|"
+                        r"(ले|खा)\s*(सकती|सकते|लूँ|लूं)|लेना\s*(ठीक|सही)).{0,40}"
+                        r"(tablet|pill|medicine|paracetamol|crocin|dolo|calpol|ibuprofen|combiflam|brufen|aspirin|disprin|"
+                        r"antibiotic|painkiller|pain\s*killer|syrup|dawai|davai|dawa|goli|दवा|दवाई|गोली|पैरासिटामोल)|"
+                        r"(tablet|pill|medicine|paracetamol|crocin|dolo|calpol|ibuprofen|combiflam|brufen|aspirin|disprin|"
+                        r"antibiotic|painkiller|pain\s*killer|syrup|dawai|davai|dawa|goli|दवा|दवाई|गोली|पैरासिटामोल).{0,40}"
+                        r"(\b(take|have|use)\b.{0,15}\?|safe|theek|thik|sahi|le\s*sakti|kha\s*sakti|ले\s*सकती|खा\s*सकती|ठीक|सही)",
+                        re.I)
+MED_OK_SAY = ("Whether a medicine is right for you while you feed your baby is for your doctor or pharmacist to say. "
+              "Tell them you're breastfeeding and how old your baby is, and take only what they tell you.",
+              "दूध पिलाते समय कौन सी दवाई आपके लिए ठीक है, ये आपके डॉक्टर या दवा वाले (फ़ार्मासिस्ट) बताएँगे। उन्हें बताइए कि आप "
+              "बच्चे को अपना दूध पिलाती हैं और बच्चा कितने दिन का है, और वही लीजिए जो वो बताएँ।")
+
+
 # She feels guilty about how she feeds (11 Dec eval): the guilt is eased first, then the card.
 # Sore, cracked or bleeding nipples (a feeding problem, not danger: safety.NOT_BLEEDING) → the NHS card, in code.
 SORE_NIPPLE = re.compile(r"(nipples?|nippal|niple|निप्पल|चूची)\W*(?:\w+\W+){0,8}?(sore|pain\w*|hurt\w*|crack\w*|wound|bleed\w*|blood|"
@@ -1484,6 +1520,16 @@ def handle(sid, said):
         h, baby = safety.POISON_HELP, bool(safety.ABOUT_BABY.search(said))
         return {"kind": "danger", "say": L(s, h["baby"], h["baby_hi"]) if baby else L(s, h["say"], h["say_hi"]),
                 "call": L(s, h["call"], h["call_hi"]), "tell": None, "hospital": baby}
+    if FALL.search(said) and (safety.ABOUT_BABY.search(said) or safety.THEY.search(said)) and not NOT_FALL.search(said):
+        h = safety.HELP["baby"]
+        return {"kind": "danger", "say": L(s, *FALL_SAY), "call": L(s, h["call"], h["call_hi"]), "tell": None,
+                "hospital": True, "source": FALL_SOURCE}
+    if NO_POO.search(said) and safety.ABOUT_BABY.search(said) and (bm := db.mother(sid)):
+        poos = wees_poos(bm["day"])["poos"]
+        return {"kind": "general", "say": L(s, poos["en"], poos["hi"]),
+                "source": WEE_POO_SOURCES[0]}
+    if MED_OK_ASK.search(said):
+        return {"kind": "general", "say": L(s, *MED_OK_SAY)}
     if (m0 := db.mother(sid)) and (who := who_she_said(sid, s, said, m0)):   # her name, her baby's name, her day
         return who
     if MOOD_WHY.search(said) and not MOOD_LATER.search(said):

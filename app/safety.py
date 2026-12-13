@@ -215,7 +215,17 @@ PATTERNS = {
         r"taan?ke?.{0,30}(pus|peep|paani|khul|laal|soojan)|\bpus\b|\bpeep\b|stitch.{0,20}(pus|open|red|swell)",
         r"(wound|c-?\s*section|caesarean|cesarean|operation|incision|stitch\w*|scar).{0,50}"
         r"(ooz|pus|discharge|smell|open|red|hot|swell|swollen)",
-        r"sir\s*(mein\s*)?(bahut|tez|bhayankar)\s*dard|severe\s*headache|dhundhla|blurr?ed",
+        # 12 Dec, off-script test: "stitches se thoda paani jaisa nikal raha hai" was called normal by the model
+        r"(wound|c-?\s*section|caesarean|cesarean|operation|incision|stitch\w*|taan?k\w*|scar|टांक|टाँक|सिलाई|घाव).{0,30}"
+        r"(paani|pani|water\w*|fluid|liquid|पानी|तरल).{0,25}(nikal|coming|leak|ooz|aa\s*rah|ris|निकल|आ\s*रह|रिस)|"
+        r"(wound|c-?\s*section|caesarean|cesarean|incision|stitch\w*|taan?k\w*|scar|टांक|टाँक|सिलाई|घाव).{0,40}"
+        r"(leak|ooz|ris\s*rah|रिस)|(paani|pani|water|fluid|liquid|पानी|तरल).{0,25}(nikal|coming|leak|ooz|aa\s*rah|निकल|आ\s*रह)"
+        r".{0,25}(stitch|wound|taan?k|incision|scar|टांक|टाँक|सिलाई|घाव)|(टांक|टाँक).{0,30}(पस|मवाद|खुल|लाल|सूजन)",
+        r"s[ia]r\s*(mein\s*|me\s*)?(bahut|tez|bhayankar)\s*dard|severe\s*headache|dhundhla|blurr?ed|"
+        r"सिर\s*(में\s*)?(बहुत|तेज|भयंकर)\s*दर्द",
+        # "head is paining a lot" (12 Dec, off-script test): a strong headache after birth is a danger sign
+        r"head\w*\s*(is\s*|has\s*been\s*)?(pain|hurt|ach)\w*\s*(" + MUCH + r"|badly|really\s*bad|very\s*bad)|"
+        r"(strong|really\s*bad|awful|horrible)\s*headache|headache.{0,15}(" + MUCH + r"|won'?t\s*go|not\s*going)",
         r"(pounding|throbbing|terrible|worst|very\s*bad|bad)\s*headache|flashing\s*lights?|seeing\s*(spots|stars)|"
         r"spots\s*in\s*(my\s*)?(vision|eyes)",
         r"daure|jhatk|fits|convuls|seizure|behosh|faint|unconscious",
@@ -384,6 +394,17 @@ if __name__ == "__main__":
         "बच्चे की उल्टी में ख़ून है": "baby",
         "My baby threw up and there was blood in it": "baby",
         "my baby's vomit is not green, just milk": None,
+        # 12 Dec, the off-script test
+        "C-section ko chaar hafte ho gaye, stitches se thoda paani jaisa nikal raha hai aur thoda dard hai.": "mother",
+        "my wound is leaking fluid": "mother",
+        "water is coming out of my stitches": "mother",
+        "टांके से पानी निकल रहा है": "mother",
+        "operation ke baad kitna paani piyun?": None,
+        "Can I take paracetamol while breastfeeding? Head is paining a lot.": "mother",
+        "sar mein bahut dard hai": "mother",
+        "सिर में बहुत दर्द है": "mother",
+        "I have a really bad headache": "mother",
+        "no headache today": None,
     }
     for said, want in cases.items():
         got = check(said)

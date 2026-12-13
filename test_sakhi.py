@@ -1369,4 +1369,19 @@ exec(open("app/safety.py", encoding="utf-8").read().split('if __name__ == "__mai
 import test_nutrition  # noqa: E402  (the nutrition test set: the right verified facts for each question)
 
 assert test_nutrition.offline()
+# 12 Dec, the off-script test: a baby's fall, no poo, "can I take paracetamol?" are answered in code
+_baby = lambda t: bool(safety.ABOUT_BABY.search(t) or safety.THEY.search(t))
+for t, want in {"Baby bed se gir gaya abhi, ro raha hai, ab theek lag raha hai.": True, "my baby fell off the sofa": True,
+                "बच्चा पलंग से गिर गया": True, "baby fell asleep while feeding": False, "baby ka bukhaar gir gaya": False,
+                "I fell in the bathroom": False}.items():
+    assert (bool(main.FALL.search(t)) and _baby(t) and not main.NOT_FALL.search(t)) == want, t
+for t, want in {"Baby ne teen din se potty nahi ki, sirf breastfeed karta hai. Normal hai?": True,
+                "my baby hasn't pooed in 3 days": True, "बच्चे ने तीन दिन से पॉटी नहीं की": True,
+                "baby ne potty ki": False, "mujhe potty nahi ho rahi": False}.items():
+    assert (bool(main.NO_POO.search(t)) and bool(safety.ABOUT_BABY.search(t))) == want, t
+for t, want in {"Can I take paracetamol while breastfeeding?": True, "kya main dolo le sakti hoon": True,
+                "is crocin safe while feeding": True, "क्या मैं दवाई ले सकती हूँ": True, "calcium le li": False,
+                "took my iron": False, "doctor ne calcium di hai": False, "I take a thyroid tablet": False}.items():
+    assert bool(main.MED_OK_ASK.search(t)) == want, t
+
 print("all checks pass")
