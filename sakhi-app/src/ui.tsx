@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, useColorScheme, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, Text, useColorScheme, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   css, cubicBezier, Easing, makeMutable, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue,
@@ -43,10 +43,19 @@ AsyncStorage.getItem(THEME_KEY)
   .finally(() => themeLoaded.set(true));
 export const useThemeLoaded = () => themeLoaded.useValue();
 
-// The scheme to draw now: her choice, else the phone's.
+// The scheme to draw now: her choice, else the phone's. The phone's is read only while the app is in front (13 Dec:
+// iOS flips light/dark for a moment in the background, for its app-switcher pictures, and the whole app was drawn
+// again: Talk closed in the middle of an answer).
 export function useScheme(): Scheme {
   const mode = themeStore.useValue();
-  const phone = useColorScheme();
+  const now = useColorScheme();
+  const [front, setFront] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => setFront(st === 'active'));
+    return () => sub.remove();
+  }, []);
+  const [phone, setPhone] = useState(now);
+  if (front && now !== phone) setPhone(now);
   return mode === 'auto' ? (phone === 'dark' ? 'dark' : 'light') : mode;
 }
 
@@ -79,19 +88,43 @@ export const getLang = langStore.get; // for calls made outside a screen (api.ts
 export const useLang = langStore.useValue;
 
 // ---- Today's counts: Ghar and Baby show the same feeds, wees and poos ----
-// ponytail: in memory until POST /api/log (plan/05, T2) keeps them on the server.
+// Kept on this phone for her and for today (13 Dec: in memory only, an app restart wiped her ticks and counts).
+// shortcut: on the phone, not the server, and a new day starts at the next app start; POST /api/log (plan/05) later.
 export type Today = { feeds: number; wees: number; poos: number; lastFeed: number | null };
-const todayStore = store<Today>({ feeds: 0, wees: 0, poos: 0, lastFeed: null });
+const NO_DAY: Today = { feeds: 0, wees: 0, poos: 0, lastFeed: null };
+const todayStore = store<Today>(NO_DAY);
+const DAY_KEY = 'sakhi.today';
+let dayOf = ''; // whose day this is (her sid)
+const dayNow = () => new Date().toDateString();
+const keepDay = () =>
+  AsyncStorage.setItem(DAY_KEY, JSON.stringify({ who: dayOf, day: dayNow(), counts: todayStore.get(), taken: takenStore.get() }))
+    .catch(() => {});
+// Signed in (api.ts): her day back if it is today's and hers; else a fresh one. Signed out: '' clears it.
+export async function loadDay(sid: string) {
+  dayOf = sid;
+  const raw = sid ? await AsyncStorage.getItem(DAY_KEY).catch(() => null) : null;
+  let d: { who?: string; day?: string; counts?: Today; taken?: string[] } | null = null;
+  try {
+    d = raw ? JSON.parse(raw) : null;
+  } catch {}
+  const mine = d && d.who === sid && d.day === dayNow();
+  todayStore.set(mine ? { ...NO_DAY, ...d!.counts } : NO_DAY);
+  takenStore.set(mine ? (d!.taken ?? []) : []);
+}
 export const addToday = (k: 'feeds' | 'wees' | 'poos') => {
   const now = todayStore.get();
   todayStore.set({ ...now, [k]: now[k] + 1, ...(k === 'feeds' ? { lastFeed: Date.now() } : {}) });
+  keepDay();
 };
 export const useToday = todayStore.useValue;
 // Her tablets ticked today (Ghar's Today's care, or "calcium le li" in Talk), on this phone.
 const takenStore = store<string[]>([]);
 export const useTaken = takenStore.useValue;
-export const setTaken = takenStore.set;
-export const addTaken = (ids: string[]) => takenStore.set([...new Set([...takenStore.get(), ...ids])]);
+export const setTaken = (ids: string[]) => {
+  takenStore.set(ids);
+  keepDay();
+};
+export const addTaken = (ids: string[]) => setTaken([...new Set([...takenStore.get(), ...ids])]);
 
 // Which choice she ate, per meal time, today: the plan on Ghar and a meal's own page share it.
 // ponytail: on this phone for today only, until a meals log (plan/05 `logs`) keeps them.

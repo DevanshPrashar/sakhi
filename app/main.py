@@ -111,6 +111,7 @@ BYE_SAY = ("Bye! Take care of yourself and your baby. I'm here whenever you need
 DECLINE = re.compile(r"^\W*(no|nope|nah|na|nahi|nahin|nai|mat)\b|don'?t\s+want|do\s+not\s+want|not\s+(really\s+)?interested|"
                      r"nahi\s+(chahti|karna|batana)|mat\s+(poocho|puchho)|"
                      r"^[\s,.!?।]*(नहीं|ना|मत)(?![ऀ-ॿ])|नहीं\s+(चाहती|करना|बताना)|मत\s+पूछ", re.I)
+BUT = re.compile(r"\b(but|lekin|magar)\b|(लेकिन|मगर|बट)", re.I)   # "no... but <what she came to say>"
 LATER_SAY = ("Okay, we will do it later. Whenever you want, just say \"ask me how I am\".",
              "ठीक है, बाद में करेंगे। जब भी चाहो, बस बोलो \"मेरा हाल पूछो\"।")
 
@@ -305,19 +306,23 @@ MOVE_ASK = ("One question so your number is your own: how does your day usually 
 MOVE = [("vigorous", re.compile(r"\b(very\s+active|heavy\s+work|hard\s+work|third|last|bahut\s+(mehnat|kaam)|khet|field|labou?r)\b|"
                                 r"बहुत\s*(मेहनत|काम)|खेत", re.I)),
         ("moderate", re.compile(r"\b(on\s+my\s+feet|fair\s+bit|walk\w*|moving|active|housework|ghar\s+ka\s+kaam|"
-                                r"chalna|chalti|chal\s+phir|kaafi|kafi|second|middle|beech)\b|चल|घर\s*का\s*काम|काफ़ी|काफी", re.I)),
+                                r"chalna|chalti|chal\s+phir|kaafi|kafi|second|middle|beech|cook\w*|clean\w*|busy)\b|चल|घर\s*का\s*काम|काफ़ी|काफी|खाना\s*बना", re.I)),
         ("light", re.compile(r"\b(rest\w*|sitting|sit|lying|bed|first|mostly|aaram|araam|baithi|baith\w*|let\w*)\b|"
                              r"आराम|बैठ|लेट", re.I))]
 
 
 def move_said(sid, s, said):
-    """Her answer to MOVE_ASK: saved, and her day's need worked out again. None if it isn't an answer."""
-    if not s.pop("move_ask", False) or len(said.split()) > 15:
+    """Her answer to MOVE_ASK: saved, and her day's need worked out again. None if it isn't an answer.
+    A long answer counts too (13 Dec: "It's kind of an active day... I have to cook... take care of my baby" was lost);
+    one that also asks something is saved quietly and her question goes the normal way."""
+    if not s.pop("move_ask", False) or len(said.split()) > 80:
         return None
     level = next((k for k, rx in MOVE if rx.search(said)), None)
     if not level:
         return None
     db.set_profile(sid, (db.profile(sid) or {}) | {"activity": level})
+    if "?" in said:
+        return None
     n = need_now(sid)
     return {"kind": "log", "say": L(s, f"Thank you. Your own number: about {n['kcal']:,} calories a day. {n['how_en']}",
                                     f"धन्यवाद। आपका अपना हिसाब: रोज़ लगभग {n['kcal']:,} कैलोरी। {n['how_hi']}"),
@@ -400,8 +405,10 @@ def food_logged(sid, s, said):
         parts.append(L(s, "Which sabzi was it? Then I can count it too.", "कौन सी सब्ज़ी थी? बताइए तो वो भी गिन लूंगी।"))
     if got["unknown"]:
         names = " और ".join(got["unknown"]) if hi else " and ".join(got["unknown"])
-        parts.append(L(s, f"{names[0].upper() + names[1:]} isn't in my food list yet, so I haven't counted it.",
-                       f"{names} अभी मेरी खाने की सूची में नहीं है, इसलिए मैंने इसे नहीं गिना।"))
+        many = len(got["unknown"]) > 1
+        parts.append(L(s, f"{names[0].upper() + names[1:]} {'aren' if many else 'isn'}'t in my food list yet, so I haven't "
+                          f"counted {'them' if many else 'it'}.",
+                       f"{names} अभी मेरी खाने की सूची में नहीं {'हैं' if many else 'है'}, इसलिए मैंने {'इन्हें' if many else 'इसे'} नहीं गिना।"))
     if counted and "?" not in said:
         parts.append(move_question(sid, s).strip())
     reply = {"kind": "log", "say": " ".join(x for x in parts if x),
@@ -425,9 +432,19 @@ WHAT_MORE = re.compile(r"\b(what|kya)\b.{0,25}\b(eat|have|khaun|khau|khaaun|khan
                        r"\b(calor\w*|protein)|\baur\s+kya\s+(khaun|khau|khaaun|khaoon)\b|(और)\s*क्या\s*खाऊ|क्या\s*और\s*खाऊ", re.I)
 
 
+# "I want a light meal, not a full one" (13 Dec: Sakhi read out the full lunch and today's totals instead)
+LIGHT = re.compile(r"\b(light|lighter|small|smaller|little|halk[aie]|thoda|thodi|chhota|chhoti|not\s+(a\s+)?(heavy|full))\b|"
+                   r"हल्का|हल्की|थोड़ा|थोड़ी|छोटा|भारी\s*नहीं", re.I)
+# ...with a question about food in it: "I have a little pain" is not a meal
+EAT_Q = re.compile(r"\b(what|kya|which)\b.{0,50}\b(eat|khaun|khau|khaaun|khaoon|khana|meal|lunch|dinner|breakfast|snack)\b|"
+                   r"\b(eat|khana|meal|lunch|dinner|breakfast|snack)\b.{0,60}\b(what|kya|which)\b|"
+                   r"क्या\s*खा|खाना.{0,30}क्या|क्या.{0,30}खाना", re.I)
+
+
 def what_more(sid, s, said):
     """What is left today and what to eat next, from her log and her plan; None if this isn't that question."""
-    if not WHAT_MORE.search(said) or not db.mother(sid):
+    light = LIGHT.search(said) and EAT_Q.search(said)
+    if not (WHAT_MORE.search(said) or light) or not db.mother(sid):
         return None
     now, plan = food_today(sid), food_plan(sid)
     got, want = now["got"], now["want"]
@@ -445,10 +462,32 @@ def what_more(sid, s, said):
              f" अभी बाकी: लगभग {left_k:,} कैलोरी और {left_p} ग्राम प्रोटीन।")
     hour = int(db.now()[11:13])
     nxt = [sl for sl in plan.get("slots", []) if sl["hour"] > hour and sl["id"] not in now["meals"]][:2]
+    kcal = lambda o: sum(i["kcal"] or 0 for i in foods.meal_items(o["id"]) or [])
+    if light and not nxt:
+        return None   # no plan yet, or no meal time left today: Sakhi's own answer suggests a light meal
+    if light and nxt:   # a light meal: half the next meal's plate, or the lightest dish of her plan's next meal times
+        sl = nxt[0]
+        main_ = min((o for o in sl["options"][:2] if kcal(o) > 0), key=kcal, default=None)
+        small = min((o for x in nxt for o in x["options"][:2] if kcal(o) > 0), key=kcal, default=None)
+        if main_:
+            k, name = kcal(main_), main_["en"][0].lower() + main_["en"][1:]
+            say = L(s, f"For a light {sl['title'].lower()}, have about half of this: {name}. Half is about {k // 2:,} "
+                       f"calories.",
+                    f"{sl['title_hi']} हल्का रखना हो तो इसका लगभग आधा खाइए: {main_['hi']}। आधे में लगभग {k // 2:,} कैलोरी।")
+            if small and small is not main_ and kcal(small) < k // 2:
+                say += L(s, f" Or something lighter: {small['en'][0].lower() + small['en'][1:]}, about {kcal(small):,} calories.",
+                         f" या और हल्का: {small['hi']}, लगभग {kcal(small):,} कैलोरी।")
+            say += L(s, " Eat again when you're hungry: feeding your baby makes you hungry.",
+                     " भूख लगे तो फिर खाइए: दूध पिलाने से भूख लगती है।")
+            s["suggested"] = {"en": f"half of {name}", "hi": f"आधा {main_['hi']}", "kcal": k // 2}
+            return {"kind": "general", "say": say,
+                    "source": {"name": "INDB · IFCT 2017 · ICMR-NIN", "url": foods.DATA["sources"]["INDB"]}}
     picks = []
     for sl in nxt:   # of the meal time's choices, the one with more protein
         best = max(sl["options"][:2], key=lambda o: sum(i["protein_g"] or 0 for i in foods.meal_items(o["id"]) or []))
         k = sum(i["kcal"] or 0 for i in foods.meal_items(best["id"]) or [])
+        if not picks:   # "how many calories will this meal cover?" next: this one
+            s["suggested"] = {"en": best["en"][0].lower() + best["en"][1:], "hi": best["hi"], "kcal": k}
         picks.append(L(s, f"{sl['title']} ({sl['time']}): {best['en'][0].lower() + best['en'][1:]}, about {k:,} calories",
                        f"{sl['title_hi']} ({sl['time_hi']}): {best['hi']}, लगभग {k:,} कैलोरी"))
     if picks:
@@ -463,8 +502,40 @@ def what_more(sid, s, said):
 CAL_ASK = re.compile(r"\b(how\s+(much|many)\s+calor\w*|calor\w*\s+(so\s+far|till\s+now|until\s+now|today|total|count)|"
                      r"total\s+calor\w*|kitni\s+(calor\w*|kcal)|(calor\w*|kcal)\s+kitni|kitna\s+kha\w*\s+(aaj|ab\s+tak))\b|"
                      r"कितनी\s*कैलोरी|कैलोरी\s*कितनी", re.I)
+# A meal still to come: "after having this meal", "will it cover", "is khane se kitni hogi", "इससे कितनी होगी"
+AFTER_MEAL = re.compile(r"\b(after\s+(having|eating)|will\s+(it|this|that|be|get|cover)|it\s+will|cover\w*|this\s+meal|that\s+meal|"
+                        r"is\s+(khane|meal)|isse|is\s+se|hogi|hoga)\b|इससे|इस\s*खाने|होगी|होगा", re.I)
 MINE = re.compile(r"\b(i|i'?ve|me|my|you|maine|mai|main|mera|meri|aaj|today|so\s+far|till\s+now|ab\s+tak|eaten|had|"
                   r"khaya|khayi)\b|मैंने|आज|अब\s*तक", re.I)
+
+
+# A meal she is about to eat: "I'll have", "I will eat", "I'm going to eat", "khaungi", "खाऊँगी" (13 Dec)
+FUTURE = re.compile(r"\b(i'?ll|i\s+will|i\s+am\s+going\s+to|i'?m\s+going\s+to|gonna|i\s+want\s+to|planning\s+to)\s+"
+                    r"(eat|have|drink|take)\b|\b(khaungi|khaoongi|khaungee|piyungi|piungi|lungi|loongi)\b|"
+                    r"खाऊँगी|खाउंगी|खाऊंगी|पियूँगी|पियूंगी|लूँगी|लूंगी", re.I)
+
+
+def food_planned(sid, s, said):
+    """What she says she will eat, counted from foods.json and remembered for "how many calories will it cover?".
+    Never logged: she tells Sakhi once she has eaten it. None if it isn't a plain "I'll eat ..." with a dish we know."""
+    if not FUTURE.search(said) or not db.mother(sid):
+        return None
+    got = foods.read(FUTURE.sub(" had ", said))
+    counted = [i for i in (got or {}).get("items", []) if i["kcal"] is not None]
+    if not counted:
+        return None
+    hi = s.get("lang") == "hi"
+    k, now = sum(i["kcal"] for i in counted), food_today(sid)
+    en, hi_names = (" and ".join(foods.said_as(i, False) for i in counted),
+                    " और ".join(foods.said_as(i, True) for i in counted))
+    names = hi_names if hi else en
+    s["suggested"] = {"en": en, "hi": hi_names, "kcal": k}   # "how many calories will it cover?" next
+    need = now["need"]["kcal"]
+    return {"kind": "general", "say": L(
+        s, f"{names[0].upper() + names[1:]}: about {k:,} calories. With it, about {now['kcal'] + k:,} of your {need:,} "
+           f"today. Tell me once you've had it and I'll note it.",
+        f"{names}: लगभग {k:,} कैलोरी। इसके साथ आज लगभग {now['kcal'] + k:,}, आपकी {need:,} में से। खा लें तो बता दीजिए, मैं लिख लूँगी।"),
+        "source": {"name": "INDB · IFCT 2017 (ICMR-NIN)", "url": foods.DATA["sources"]["INDB"]}}
 
 
 def calories_said(sid, s, said):
@@ -491,6 +562,19 @@ def calories_said(sid, s, said):
                 "say": L(s, f"About {need:,} calories a day. {n['how_en']}", f"रोज़ लगभग {need:,} कैलोरी। {n['how_hi']}") +
                 ("" if n["own"] else L(s, " Tell me your weight and I'll make it your own number.",
                                        " अपना वज़न बताइए, तो मैं आपका अपना हिसाब बना दूँगी।"))}
+    if AFTER_MEAL.search(said):   # "after having this meal, how many calories will be covered?" (13 Dec)
+        got = s.get("suggested")
+        if got:
+            return {"kind": "general", "source": src, "say": L(
+                s, f"{got['en'][0].upper() + got['en'][1:]} is about {got['kcal']:,} calories. With it, about "
+                   f"{now['kcal'] + got['kcal']:,} of your {need:,} today. Tell me once you've eaten it and I'll note it.",
+                f"{got['hi']} में लगभग {got['kcal']:,} कैलोरी। इसके साथ आज लगभग {now['kcal'] + got['kcal']:,}, आपकी "
+                f"{need:,} में से। खा लें तो बता दीजिए, मैं लिख लूँगी।")}
+        return {"kind": "general", "source": src, "say": L(
+            s, f"Tell me what you'll eat, like \"one roti and a katori dal\", and I'll tell you. So far today about "
+               f"{now['kcal']:,} of your {need:,}.",
+            f"बताइए क्या खाएँगी, जैसे \"एक रोटी और एक कटोरी दाल\", तो मैं बता दूँगी। आज अब तक लगभग {now['kcal']:,}, आपकी "
+            f"{need:,} में से।")}
     if not now["items"]:
         return {"kind": "general", "say": L(
             s, f"Nothing noted yet today. Tell me what you ate, like \"two rotis and a katori dal\". You need about {need:,} a day.",
@@ -1566,6 +1650,11 @@ def handle(sid, said):
     if (s["mood"] is not None or s["offer"] in ("mood", "resume")) and LATER.search(said) or declined:
         # Nothing is scored or saved, so the check stays due: Sakhi offers it again next time.
         s.update(mood=None, scores=[], offer=None, paused=None)
+        rest = BUT.split(said, maxsplit=1)
+        if len(rest) == 4 and len(rest[3].split()) >= 3:   # "No, it's alright. But I had two rotis with dal" (13 Dec)
+            more = handle(sid, rest[3].strip(" ,."))
+            if more.get("say"):
+                return {**more, "say": L(s, "Okay, later. ", "ठीक है, बाद में। ") + more["say"]}
         return {"kind": "general", "say": L(s, *LATER_SAY)}
     if s["mood"] is not None:
         reply = mood_step(sid, s, said)
@@ -1598,6 +1687,8 @@ def handle(sid, said):
     if reply := weight_said(sid, s, said):   # "my weight is 62 kilo": her daily need becomes her own
         return reply
     if reply := food_logged(sid, s, said):   # "do roti aur ek katori dal khayi": counted in code, with calories
+        return reply
+    if reply := food_planned(sid, s, said):   # "I'll eat one banana with a glass of milk": its calories, not logged
         return reply
     if reply := move_said(sid, s, said):   # her answer to "how does your day usually go?": the WHO activity level
         return reply
@@ -1720,6 +1811,8 @@ def handle(sid, said):
         return off_topic(s)
     by = ", ".join(knowledge.orgs(facts))
     say = no_promise(got["say"])
+    if FAKE_LOG.search(say):   # 13 Dec: "I'll add that and tell you the new total soon", and nothing was added
+        say = L(s, *NOT_LOGGED)
     if BAD_MOTHER.search(said) and not re.search(r"not\s+a\s+bad\s+mother|बुरी\s+माँ\s+नहीं", say, re.I):
         say = L(s, *NOT_BAD) + say
     return {"kind": "general", "say": say,
@@ -1739,6 +1832,15 @@ GENERAL_MODEL = os.getenv("GENERAL_MODEL", "openai/gpt-oss-120b") or None
 # likely be okay"), so code takes the clause out. shortcut: the common English and Hindi wordings only.
 PROMISE = re.compile(r"(,\s*)?(and\s+|so\s+)?your\s+baby\s+(will|should)\s+(\w+\s+)?be\s+(fine|okay|ok|alright|all\s+right|"
                      r"safe)\b|(,\s*)?(आपका\s+)?(बच्चा|बच्ची)\s+(बिल्कुल\s+)?ठीक\s+(रहेगा|रहेगी|हो\s+जाएगा|हो\s+जाएगी)", re.I)
+
+
+# Only code logs food and counts calories: a model that says it did is not telling the truth
+FAKE_LOG = re.compile(r"\bI(?:'ll|\s+will|'ve|\s+have|\s+am\s+going\s+to)?\s+(?:now\s+)?(add|added|note|noted|log|logged|"
+                      r"update|updated|record|recorded|track|tracked)\b|\b(got|noted)\s+your\b|"
+                      r"लिख\s*(लूँगी|लूंगी|ली|दिया|दूँगी)|जोड़\s*(दूँगी|दूंगी|दिया|दी)", re.I)
+NOT_LOGGED = ("I haven't counted that yet. Tell me what you ate, like \"I had one banana and a glass of milk\", and I'll "
+              "note it with its calories.",
+              "मैंने अभी ये नहीं गिना। बताइए क्या खाया, जैसे \"मैंने एक केला और एक गिलास दूध पिया\", तो मैं कैलोरी के साथ लिख लूँगी।")
 
 
 def no_promise(say):
@@ -2136,7 +2238,7 @@ class FirstRun(BaseModel):
     lang: Literal["en", "hi", "hinglish"] = "hi"   # "hinglish": a phone not yet updated; stored as "en"
     days: int = Field(ge=0, le=1100)                                   # 1 Delivery kab hui?
     birth: Literal["normal", "operation"]                              # 2
-    first_baby: bool                                                   # 3
+    first_baby: bool | None = None                                     # 3 (not asked since 13 Dec: None)
     problems: list[Literal["bp", "low_blood", "sugar", "tear", "bleeding", "thyroid", "other"]] | None = None  # 4*
     problems_other: str | None = Field(None, max_length=120)          # 4* "Something else", in her own words
     baby_sex: Literal["girl", "boy"] | None = None                     # 5*
@@ -2170,11 +2272,12 @@ def save_profile(a: FirstRun):
                            **({"weight": round(a.mother_kg, 1)} if a.mother_kg else {}),   # else any she told Sakhi stays
                            **({"age": a.mother_age} if a.mother_age else {}),
                            **({"activity": a.activity} if a.activity else {}),
-                           "birth": a.birth, "first_baby": a.first_baby, "problems": a.problems,
+                           "birth": a.birth, "first_baby": a.first_baby if a.first_baby is not None else old.get("first_baby"),
+                           "problems": a.problems,
                            "problems_other": other or None,
                            "feeding": a.feeding, "lang": lang_code(a.lang),
                            "person": {"relation": a.person_relation, "name": clean_name(a.person_name) or None,
-                                      "phone": a.person_phone} if a.person_relation else None,
+                                      "phone": a.person_phone} if a.person_relation else old.get("person"),   # set on her profile
                            "consent": {**a.consent.model_dump(), "at": db.now()}})
     db.set_baby(a.sid, clean_name(a.baby_name) or None, a.baby_sex, db.mother(a.sid)["delivered"], a.birth_kg)
     session(a.sid).update(lang=a.lang, asked=False)
@@ -2253,6 +2356,18 @@ def set_baby_name(sid: str = Form(...), name: str = Form(...)):
     db.set_baby(sid, n.capitalize() if n.isascii() else n, (b or {}).get("sex"), (b or {}).get("born") or m["delivered"],
                 (b or {}).get("birth_kg"))
     return get_profile(sid)
+
+
+@app.get("/api/conversation")
+def conversation(sid: str):
+    """Talk's conversation view, opened again (13 Dec, Divya: what she talked about stays): her last turns, oldest
+    first, each with Sakhi's answer and a card's source."""
+    out = []
+    for t in db.conversation(sid):
+        card = BY_ID.get(t["card"]) if t["card"] else None
+        out.append({"id": t["id"], "at": t["at"], "said": t["said"], "say": t["reply"], "kind": t["kind"],
+                    "source": {"name": card["source"], "url": card["url"]} if card else None})
+    return {"items": out}
 
 
 @app.get("/api/history")

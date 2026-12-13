@@ -108,6 +108,14 @@ def answers(sid, limit=100):
              "ORDER BY id DESC LIMIT ?", (sid, limit))
 
 
+def conversation(sid, limit=40):
+    """Her last turns for Talk's conversation view, oldest first. Never a danger or mood-check turn: her phone is often
+    the family's phone, and what she said about hurting herself or being hurt is never shown again."""
+    rows = q("SELECT * FROM turns WHERE sid=? AND kind IN ('card', 'general', 'log', 'about', 'off_topic') AND said != '' "
+             "AND reply != '' ORDER BY id DESC LIMIT ?", (sid, limit))
+    return rows[::-1]
+
+
 def add_mood(sid, score):
     q("INSERT INTO moods (sid, at, score) VALUES (?,?,?)", (sid, now(), score))
 

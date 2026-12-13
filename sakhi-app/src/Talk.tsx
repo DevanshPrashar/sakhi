@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, { css, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { hello, say, timeline, turn, voiceUrl, type Reply } from './api';
+import { conversation, hello, say, timeline, turn, voiceUrl, type Reply } from './api';
 import { remindPlans } from './reminders';
 import { HospitalLink, TellRow } from './Help';
 import { Orb } from './Orb';
@@ -19,10 +19,11 @@ import { c, f, themed } from './theme';
 import { addTaken, addToday, buzz, CSS_EASE_OUT, Glow, Icon, NO_RING, PressScale, TEL, useLang } from './ui';
 
 // Everything Sakhi says comes from the server: cards, danger help and mood questions are fixed text there.
+// old: from an earlier visit (the conversation view only; the voice view shows this visit)
 type Msg =
-  | { id: number; who: 'maa'; text: string }
+  | { id: number; who: 'maa'; text: string; old?: boolean }
   | { id: number; who: 'sakhi'; text: string; kind: Reply['kind']; source?: Reply['source']; call?: Reply['call']; progress?: string;
-      tell?: Reply['tell']; hospital?: boolean }
+      tell?: Reply['tell']; hospital?: boolean; old?: boolean }
   | { id: number; who: 'note'; text: string };
 
 type DistOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
@@ -35,17 +36,20 @@ const CHIPS = {
   hi: ['ख़ून बढ़ाने के लिए क्या खाऊँ?', 'पहला पीला दूध फेंक दूँ?', 'मेरा हाल पूछो'],
 };
 
-// Hands-free turn-taking: learn the room's noise for 0.4 s, her speech counts after 0.2 s above it, and 1.5 s of
-// quiet ends her turn (0.8 s cut mothers off mid-sentence when they paused to think). A mood question gets 2.5 s
+// Hands-free turn-taking: learn the room's noise for 0.4 s, her speech counts after 0.2 s above it, and 3 s of
+// quiet ends her turn (0.8 s and 1.5 s cut mothers off mid-sentence when they paused to think; a tap on the tick
+// sends at once). A mood question gets 2.5 s
 // and 15 s to start: those answers need thought. Nothing said in time: stop listening and wait for a tap.
 const TICK = 80;
 const LEARN_MS = 400;
+const MARGIN_DB = 10; // speech: this far above the room's quiet
+const FLOOR_RISE = 0.02; // the quiet level follows a louder room slowly (about 4 s), and a quieter one at once
 const SPEECH_MS = 200;
-const QUIET_MS = 1500;
+const QUIET_MS = 3000; // 13 Dec: 1.5 s cut "I want to have...", 2.2 s "two rotis with..." while she thought
 const QUIET_MOOD_MS = 2500;
 const GIVE_UP_MS = 8000;
 const GIVE_UP_MOOD_MS = 15000;
-const MAX_TURN_MS = 30000;
+const MAX_TURN_MS = 60000; // a long story is sent at 60 s; a tap on the tick sends it any time
 
 const T = {
   en: {
@@ -56,7 +60,7 @@ const T = {
     next: 'Or ask this',
     save: 'Save',
     saved: 'Saved',
-    hint: { idle: 'Tap and speak', listening: "Speak; when you stop, I'll understand", thinking: 'One moment…', speaking: 'Tap to speak in between' },
+    hint: { idle: 'Tap and speak', listening: "Speak, then tap the tick when you're done", thinking: 'One moment…', speaking: 'Tap to speak in between' },
     back: 'Close',
     big: 'Large text',
     chat: 'Type, or see the written conversation',
@@ -71,6 +75,8 @@ const T = {
     noMic: 'No microphone permission. Turn the mic on in Settings.',
     call: 'Call',
     listeningCaption: "I'm listening…",
+    doneTap: 'Done? Tap the tick below',
+    slow: 'That took too long. Please say it once more.',
     type: 'Type',
     typeLabel: 'Type to Sakhi: she answers out loud',
     typeOff: 'Stop typing, talk instead',
@@ -88,7 +94,7 @@ const T = {
     next: 'या ये पूछो',
     save: 'सेव करो',
     saved: 'सेव हो गया',
-    hint: { idle: 'दबाओ और बोलो', listening: 'बोलो, रुक जाओगी तो मैं समझ जाऊँगी', thinking: 'एक पल…', speaking: 'बीच में बोलने के लिए दबाओ' },
+    hint: { idle: 'दबाओ और बोलो', listening: 'बोलो, फिर बात पूरी होने पर टिक दबाओ', thinking: 'एक पल…', speaking: 'बीच में बोलने के लिए दबाओ' },
     back: 'बंद करो',
     big: 'बड़े अक्षर',
     chat: 'लिखो, या लिखी हुई बात देखो',
@@ -103,6 +109,8 @@ const T = {
     noMic: 'माइक की इजाज़त नहीं मिली। सेटिंग्स में माइक चालू करो।',
     call: 'कॉल करो',
     listeningCaption: 'मैं सुन रही हूँ…',
+    doneTap: 'बात पूरी हो गई? नीचे टिक दबाओ',
+    slow: 'जवाब आने में बहुत देर हो गई। एक बार फिर से बोलो।',
     type: 'लिखो',
     typeLabel: 'सखी को लिखो: वो बोलकर जवाब देगी',
     typeOff: 'लिखना बंद करो, बोलकर बात करो',
@@ -145,6 +153,7 @@ export default function Talk() {
     viewRef.current = view; // the playback listener reads it
   }, [view]);
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const alive = useRef(true); // false once Talk has closed
   const [chips, setChips] = useState(CHIPS[lang]);
   const [mode, setMode] = useState<Mode>('thinking');
   const [saved, setSaved] = useState<Set<number>>(new Set());
@@ -200,6 +209,7 @@ export default function Talk() {
   // Put a server reply on screen and speak it.
   // echo: put her words (the server's `heard`) on screen; a typed question is already there.
   const show = (r: Reply, speak = true, echo = true) => {
+    if (!alive.current) return; // an answer that came after she left Talk: its player is gone (13 Dec: 'replace' failed)
     if (r.error) return note(r.error);
     if (r.kind === 'silence' || !r.say) return note(t.silence);
     if (r.heard && echo) add({ who: 'maa', text: r.heard });
@@ -229,6 +239,9 @@ export default function Talk() {
     }
   };
 
+  // A turn that timed out (api.ts TURN_MS) asks her to say it again; anything else is the server not reachable.
+  const slowOr = (e: unknown) => ((e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError' ? t.slow : t.offline);
+
   // Her turn ends: send what she said.
   const finishTurn = async () => {
     if (modeRef.current !== 'listening') return;
@@ -242,7 +255,7 @@ export default function Talk() {
       show(await turn(recorder.uri));
     } catch (e) {
       console.warn('[talk] mic turn failed:', e); // the real cause, in the dev log
-      note(t.offline);
+      note(slowOr(e));
     }
   };
 
@@ -265,7 +278,10 @@ export default function Talk() {
       buzz('step');
       setModeBoth('listening');
 
-      let since = 0, floor = 0, samples = 0, speech = 0, quiet = 0, spoke = false;
+      // The room's quiet (13 Dec: learnt once in the first 0.4 s, it became her own voice when she spoke at once, and
+      // then nothing she said counted): the lowest level heard, down at once in any gap between words, up slowly in
+      // a noisy hall. Speech is MARGIN_DB above it.
+      let since = 0, floor = 0, heard = false, peak = -160, speech = 0, quiet = 0, spoke = false;
       const answering = lastKind.current === 'mood';
       const quietMs = answering ? QUIET_MOOD_MS : QUIET_MS;
       const giveUpMs = answering ? GIVE_UP_MOOD_MS : GIVE_UP_MS;
@@ -274,21 +290,30 @@ export default function Talk() {
         since += TICK;
         const db = recorder.getStatus().metering ?? -160;
         level.set(Math.min(1, Math.max(0, (db + 60) / 45)));
-        if (since < LEARN_MS) {
-          floor += db;
-          samples++;
+        const threshold = () => Math.max(floor + MARGIN_DB, -50);
+        if (db > -100) {   // below: the mic isn't giving levels yet
+          if (!heard) floor = db;
+          heard = true;
+          if (db < floor) floor = db;
+          else if (db <= threshold()) floor += (db - floor) * FLOOR_RISE; // only quiet sounds raise it, never her voice
+          peak = Math.max(peak, db);
+          if (since >= LEARN_MS) {
+            if (db > threshold()) {
+              speech += TICK;
+              quiet = 0;
+              if (speech >= SPEECH_MS) spoke = true;
+            } else if (spoke) {
+              quiet += TICK;
+              if (quiet >= quietMs) return void finishTurn();
+            }
+          }
+        }
+        if (!spoke && since > giveUpMs) {
+          // Never a silent stop: anything louder than the room goes to Whisper (it says if it was nothing); else she is told
+          if (heard && peak > threshold()) finishTurn();
+          else giveUp().then(() => note(t.silence));
           return;
         }
-        const threshold = Math.max(samples ? floor / samples + 12 : -40, -45);
-        if (db > threshold) {
-          speech += TICK;
-          quiet = 0;
-          if (speech >= SPEECH_MS) spoke = true;
-        } else if (spoke) {
-          quiet += TICK;
-          if (quiet >= quietMs) finishTurn();
-        }
-        if (!spoke && since > giveUpMs) giveUp();
         if (since > MAX_TURN_MS) finishTurn();
       }, TICK);
     } catch (e) {
@@ -309,7 +334,19 @@ export default function Talk() {
     (opening === 'mood' ? say(t.moodAsk) : hello())   // the reply carries her words back as `heard`
       .then((r) => show(r, canPlaySound() && id === newestTalk))
       .catch(() => note(t.offline));
+    // What she talked about before (13 Dec, Divya): above this visit, in the conversation view. Offline: just this visit.
+    conversation()
+      .then(({ items }) => {
+        const past: Msg[] = items.flatMap((x) => [
+          { id: -2 * x.id - 1, who: 'maa' as const, text: x.said, old: true },
+          { id: -2 * x.id, who: 'sakhi' as const, text: x.say, kind: x.kind, source: x.source ?? undefined, old: true },
+        ]);
+        setMsgs((all) => [...past, ...all.filter((m) => !('old' in m && m.old))]); // replaced, never added twice
+      })
+      .catch(() => {});
+    alive.current = true;
     return () => {
+      alive.current = false;
       clearTimeout(byeTimer.current); // she left by herself: the goodbye timer must not go back a second time
       if (vad.current) clearInterval(vad.current);
     };
@@ -371,7 +408,7 @@ export default function Talk() {
       show(await say(q), true, false);
     } catch (e) {
       console.warn('[talk] typed turn failed:', e);
-      note(t.offline);
+      note(slowOr(e));
     }
   };
 
@@ -407,9 +444,9 @@ export default function Talk() {
     leave.current = close; // after a goodbye, the playback listener and the timer close Talk
   });
 
-  const lastSakhi = [...msgs].reverse().find((m) => m.who === 'sakhi') as Extract<Msg, { who: 'sakhi' }> | undefined;
+  const lastSakhi = [...msgs].reverse().find((m) => m.who === 'sakhi' && !m.old) as Extract<Msg, { who: 'sakhi' }> | undefined;
   const dangerShown = lastSakhi?.kind === 'danger' && mode !== 'listening' && mode !== 'thinking';
-  const lastMaa = [...msgs].reverse().find((m) => m.who === 'maa' || m.who === 'note');
+  const lastMaa = [...msgs].reverse().find((m) => (m.who === 'maa' && !m.old) || m.who === 'note');
   // A mood question is on screen: she can stop the check ("baad mein"); nothing is scored, Sakhi asks another day.
   const inMood = lastSakhi?.kind === 'mood' && mode !== 'thinking';
   const later = () => {
@@ -491,6 +528,7 @@ export default function Talk() {
               <>
                 <Text style={s.captionMain}>{t.listeningCaption}</Text>
                 <Wave level={level} still={reduced} />
+                <Text style={s.captionSmall}>{t.doneTap}</Text>
               </>
             ) : mode === 'thinking' ? (
               // Her own words, big, while Sakhi thinks about them

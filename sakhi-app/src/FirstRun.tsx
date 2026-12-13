@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Animated, { css, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { currentLogin, logOut, saveFirstRun, type FirstRun as Answers, type Relation } from './api';
@@ -16,12 +16,15 @@ const PROBLEMS = ['bp', 'low_blood', 'sugar', 'tear', 'bleeding', 'thyroid', 'ot
 type Step = 'days' | 'birth' | 'first' | 'problems' | 'baby' | 'weight' | 'move' | 'feeding' | 'person' | 'consent' | 'summary';
 // 8: her trusted person, who Sakhi helps her tell when it is serious. Anyone she chooses (husband, family, a friend,
 // her doctor, an ASHA if one visits): there is no ASHA directory for India, and most city mothers have none.
-const QUESTIONS: Step[] = ['days', 'birth', 'first', 'problems', 'baby', 'weight', 'move', 'feeding', 'person'];
+// 13 Dec, Divya: six pages, not nine (little time to show it): "first baby?" and the trusted person are gone (her person
+// is added or changed on her profile), and how her day goes sits under her weight and age. 'first', 'move' and 'person'
+// stay as types for the summary and old drafts, but are never shown.
+const QUESTIONS: Step[] = ['days', 'birth', 'problems', 'baby', 'weight', 'feeding'];
 const STEPS: Step[] = [...QUESTIONS, 'consent', 'summary'];
-const SKIPPABLE: Step[] = ['problems', 'baby', 'weight', 'move', 'person'];
+const SKIPPABLE: Step[] = ['problems', 'baby', 'weight'];
 // What "skip" clears on each skippable step.
 const CLEAR: Partial<Record<Step, Partial<Draft>>> = {
-  problems: { problems: [], problemsOther: '' }, baby: { sex: null, babyName: '' }, weight: { kg: '', momKg: '', momAge: '' }, move: { move: null },
+  problems: { problems: [], problemsOther: '' }, baby: { sex: null, babyName: '' }, weight: { kg: '', momKg: '', momAge: '', move: null }, move: { move: null },
   person: { relation: null, personName: '', personPhone: '' },
 };
 // The picture for each step, on a white disc in the rose header.
@@ -346,7 +349,7 @@ function toAnswers(d: Draft): Answers {
   return {
     days: daysOf(d)!,
     birth: d.birth!,
-    first_baby: d.first!,
+    first_baby: d.first, // not asked any more (13 Dec): null
     problems: d.problems.length === 0 ? null : d.problems.includes('none') ? [] : (d.problems as Problem[]),
     problems_other: (d.problems.includes('other') && d.problemsOther.trim()) || null,
     baby_sex: d.sex,
@@ -386,6 +389,26 @@ export default function FirstRun() {
   const [i, setI] = useState(0);
   const [fromSummary, setFromSummary] = useState(false); // "Badlo": come back to the summary after one answer
   const [busy, setBusy] = useState(false);
+  // The keyboard up (13 Dec: on a phone it covered the boxes for names and numbers): the icon, the line under the
+  // question and Skip step aside, and the box she tapped scrolls into view.
+  const [kb, setKb] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const content = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const up = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setKb(true));
+    const down = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(false));
+    const shown = Keyboard.addListener('keyboardDidShow', () => {
+      const box = TextInput.State.currentlyFocusedInput();
+      if (box && content.current)
+        box.measureLayout(content.current, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 48), animated: true }), () => {});
+    });
+    return () => {
+      up.remove();
+      down.remove();
+      shown.remove();
+    };
+  }, []);
   const [failed, setFailed] = useState(false);
   const step = STEPS[i];
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
@@ -457,16 +480,19 @@ export default function FirstRun() {
           </View>
         )}
         <Animated.View key={step} style={[s.qBlock, still ? null : mo.rise]}>
-          <View style={s.badge}>
-            <Icon name={STEP_ICON[step]} size={28} color={c.rose} />
-          </View>
-          <Text style={s.q} accessibilityRole="header">{head.q}</Text>
-          <Text style={s.why}>{head.why}</Text>
+          {!kb && (
+            <View style={s.badge}>
+              <Icon name={STEP_ICON[step]} size={28} color={c.rose} />
+            </View>
+          )}
+          <Text style={[s.q, kb && s.qSmall]} accessibilityRole="header">{head.q}</Text>
+          {!kb && <Text style={s.why}>{head.why}</Text>}
         </Animated.View>
       </View>
 
       <KeyboardAvoidingView style={s.fill} behavior="padding">
-        <ScrollView key={step} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} key={step} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+          <View ref={content}>
 
           <Animated.View style={[s.body, still ? null : [mo.rise, { animationDelay: '40ms' }]]}>
             {step === 'days' && <Days d={d} set={set} lang={lang} />}
@@ -556,13 +582,13 @@ export default function FirstRun() {
                 </View>
                 <WeightBox icon="baby" label={t.weight.label} value={d.kg} placeholder="2.8" onChange={(v) => set({ kg: v })}
                   error={kgOk(kgOf(d)) ? null : momOk(kgOf(d)) ? t.weight.swap : t.weight.bad} />
+                {/* How her day goes, on the same page (13 Dec): with her weight it sets her daily need */}
+                <Text style={s.subQ}>{t.move.q}</Text>
+                {(['light', 'moderate', 'vigorous'] as const).map((v) => (
+                  <Option key={v} text={t.move[v]} on={d.move === v} onPress={() => set({ move: d.move === v ? null : v })} />
+                ))}
               </>
             )}
-
-            {step === 'move' &&
-              (['light', 'moderate', 'vigorous'] as const).map((v) => (
-                <Option key={v} text={t.move[v]} on={d.move === v} onPress={() => set({ move: v })} />
-              ))}
 
             {step === 'feeding' &&
               (['breast_only', 'expressed', 'formula_too', 'mostly_formula'] as const).map((v) => (
@@ -627,6 +653,7 @@ export default function FirstRun() {
 
             {step === 'summary' && <Summary d={d} lang={lang} name={login?.name ?? ''} onChange={change} />}
           </Animated.View>
+          </View>
         </ScrollView>
 
         <View style={s.footer}>
@@ -635,7 +662,7 @@ export default function FirstRun() {
               {t.summary.offline}
             </Text>
           )}
-          {skippable && (
+          {skippable && !kb && (
             <PressScale onPress={skip} label={t.skip} style={s.skip}>
               <Text style={s.skipText}>{t.skip}</Text>
             </PressScale>
@@ -776,17 +803,13 @@ function Summary({ d, lang, name, onChange }: { d: Draft; lang: Lang; name: stri
     [t.name, name, null],
     [t.days, t.ago(a.days), 'days'],
     [t.birth, T_.birth[a.birth][0], 'birth'],
-    [t.first, a.first_baby ? t.yes : t.no, 'first'],
     [t.problems, a.problems === null ? t.skipped : a.problems.length === 0 ? t.noneOf
       : a.problems.map((p) => (p === 'other' && a.problems_other) || T_.problems[p][0]).join(', '), 'problems'],
     [t.baby, [a.baby_sex && T_.baby[a.baby_sex][0], a.baby_name].filter(Boolean).join(', ') || t.skipped, 'baby'],
     [t.momWeight, [a.mother_kg && `${a.mother_kg} kg`, a.mother_age && `${a.mother_age} ${T_.weight.ageUnit}`].filter(Boolean).join(', ') || t.skipped, 'weight'],
-    [t.move, a.activity ? T_.move[a.activity][0] : t.skipped, 'move'],
+    [t.move, a.activity ? T_.move[a.activity][0] : t.skipped, 'weight'],
     [t.weight, a.birth_kg ? `${a.birth_kg} kg` : t.skipped, 'weight'],
     [t.feeding, T_.feeding[a.feeding][0], 'feeding'],
-    [t.person, a.person_relation
-      ? [T_.person.rel[a.person_relation], a.person_name, a.person_phone].filter(Boolean).join(', ') : t.skipped, 'person'],
-    ...(a.person_relation ? [[t.mood, d.tellMood ? t.yes : t.no, 'consent'] as [string, string, Step]] : []),
   ];
   return (
     <View style={s.card}>
@@ -879,6 +902,8 @@ const s = themed(() => StyleSheet.create({
 
   scroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 20 },
   q: { fontFamily: f.bold, fontSize: 24, lineHeight: 32, color: c.ink, letterSpacing: -0.3, textAlign: 'center' },
+  qSmall: { fontSize: 18, lineHeight: 24 }, // the keyboard is up: the boxes need the room
+  subQ: { fontFamily: f.semi, fontSize: 18, lineHeight: 24, color: c.ink, marginTop: 14 }, // a second question on a page
   why: { fontFamily: f.regular, fontSize: 15, lineHeight: 22, color: c.muted, textAlign: 'center' },
   body: { gap: 12 },
   pair: { flexDirection: 'row', gap: 12 },

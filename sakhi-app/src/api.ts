@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
-import { getLang, setLang, store, type Lang } from './ui';
+import { getLang, loadDay, setLang, store, type Lang } from './ui';
 
 // Expo Go on the phone reaches the laptop by the address it loaded the app from; the web view uses localhost.
 const lanHost = Constants.expoConfig?.hostUri?.split(':')[0];
@@ -25,6 +25,7 @@ export const currentLogin = () => login_;
 
 // Who is signed in, in memory: the phase decides which screens the layout shows.
 function apply(l: Login | null) {
+  if (l?.sid !== login_?.sid) loadDay(l?.sid ?? ''); // her ticks and counts for today, never another mother's
   login_ = l;
   if (l) setLang(l.lang);
   phase.set(!l ? 'out' : l.ready ? 'in' : 'firstrun');
@@ -132,7 +133,7 @@ export async function deleteEverything() {
 export type FirstRun = {
   days: number;
   birth: 'normal' | 'operation';
-  first_baby: boolean;
+  first_baby: boolean | null; // not asked since 13 Dec
   problems: ('bp' | 'low_blood' | 'sugar' | 'tear' | 'bleeding' | 'thyroid' | 'other')[] | null;
   problems_other: string | null; // "Something else", in her own words (only when she chose it)
   baby_sex: 'girl' | 'boy' | null;
@@ -182,13 +183,17 @@ export type Reply = {
 
 // A form or JSON in, the reply out. A failed request throws with the server's own message. A reply that carries
 // `error` with a 200 (a turn whose key is missing) comes back as data: the talk screen shows it to her.
-async function post<T>(path: string, body: FormData | object): Promise<T> {
+// `ms`: give up after this long (a turn), so Talk never sits on "thinking" forever: it throws an AbortError.
+async function post<T>(path: string, body: FormData | object, ms?: number): Promise<T> {
   const json = !(body instanceof FormData);
+  const stop = new AbortController();
+  const timer = ms ? setTimeout(() => stop.abort(), ms) : undefined;
   const r = await fetch(`${BASE}${path}`, {
     method: 'POST',
     body: json ? JSON.stringify(body) : body,
     headers: json ? { 'Content-Type': 'application/json' } : undefined,
-  });
+    signal: stop.signal,
+  }).finally(() => clearTimeout(timer));
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? `${path} ${r.status}`);
   return j;
@@ -234,6 +239,12 @@ export const me = async () => get<Me>(await withSid('/api/me'));
 
 // Every call says the screen's language. Spoken turns are then answered in whatever she actually spoke
 // (the server detects it); typed words and the greeting use this one.
+// Her last turns, oldest first (never a danger or mood-check turn): Talk's conversation view shows them when it opens.
+export type Past = { id: number; at: string; said: string; say: string; kind: Reply['kind']; source: Reply['source'] | null };
+export async function conversation(): Promise<{ items: Past[] }> {
+  return get(`/api/conversation?sid=${encodeURIComponent(await sid())}`);
+}
+
 export async function hello(): Promise<Reply> {
   const f = new FormData();
   f.append('sid', await sid());
@@ -246,7 +257,7 @@ export async function say(text: string, lang: Lang = getLang()): Promise<Reply> 
   f.append('sid', await sid());
   f.append('text', text);
   f.append('lang', lang);
-  return post<Reply>('/api/say', f);
+  return post<Reply>('/api/say', f, TURN_MS);
 }
 
 // One recorded turn: the phone records .m4a, the browser records .webm. Whisper takes both.
@@ -261,8 +272,10 @@ export async function turn(uri: string) {
     // is one. Its name is the recording's own (….m4a), which tells Whisper the format.
     f.append('audio', new File(uri));
   }
-  return post<Reply>('/api/turn', f);
+  return post<Reply>('/api/turn', f, TURN_MS);
 }
+// A turn takes ~3 s (Whisper + 2 models); after 25 s something is stuck: she is asked to say it again.
+const TURN_MS = 25000;
 
 // ---- Baby: vaccine visits (plan/05 /api/baby). She marks a visit, never a single vaccine. ----
 // given = all; check = she is not sure: show the card at the next visit; missed = she named the ones not given (`missed`)

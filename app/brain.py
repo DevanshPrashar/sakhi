@@ -94,8 +94,25 @@ def transcribe(audio, filename="speech.webm"):
     # a host that gives no language back: Urdu script still means Hindi heard
     if heard in ("urdu", "ur") or (not heard and URDU.search(got.get("text") or "")):
         got, heard = ask("hi"), "hindi"
-    text = (got.get("text") or "").strip()
+    text = heard_words(got)
     return text, "hi" if heard in ("hindi", "hi") or DEVANAGARI.search(text) else "en"
+
+
+# Whisper invents words from noise (13 Dec: "Thank you for watching!", and a Hindi sentence said twice over, which Sakhi
+# answered). Its own rule for silence: a piece likely silent (no_speech_prob > 0.6) and unsure (avg_logprob < -1).
+STOCK = re.compile(r"^\W*(thank\s*you\s*(so\s*much\s*)?for\s*watching|thanks\s*for\s*watching|please\s*subscribe|"
+                   r"like\s*and\s*subscribe|subtitles?\s*by.*|सब्सक्राइब.*)\W*$", re.I)
+
+
+def heard_words(got):
+    """Her words from Whisper's verbose_json, without the pieces Whisper itself thinks were silence, or a stock phrase."""
+    segs = got.get("segments")
+    if segs:
+        text = " ".join(x.get("text", "").strip() for x in segs
+                        if not (x.get("no_speech_prob", 0) > 0.6 and x.get("avg_logprob", 0) < -1)).strip()
+    else:
+        text = (got.get("text") or "").strip()
+    return "" if STOCK.match(text) or not re.search(r"\w", text) else text   # "." alone: nothing said
 
 
 # Groq limits each model separately (8 Dec, our tier: 8,000 tokens a minute, 1,000 calls a day, per model). On a

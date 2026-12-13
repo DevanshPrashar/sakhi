@@ -1203,6 +1203,67 @@ assert len(main.timeline("cal")["plans"]) == 3                                  
 assert [p["title"] for p in main.delete_plan("cal", got[0]["id"])["plans"]] == ["Stitches check", "Blood test"]
 main.forget("cal")
 
+# Whisper's own silence marks and stock phrases are not her words (13 Dec)
+assert main.brain.heard_words({"text": "Thank you for watching!"}) == ""
+assert main.brain.heard_words({"text": "x", "segments": [
+    {"text": " I want a light lunch.", "no_speech_prob": 0.01, "avg_logprob": -0.2},
+    {"text": " अगर आपको बहुत बच्चा", "no_speech_prob": 0.9, "avg_logprob": -1.4}]}) == "I want a light lunch."
+assert main.brain.heard_words({"text": "x", "segments": [{"text": " बुखार है", "no_speech_prob": 0.7, "avg_logprob": -0.3}]}) == "बुखार है"
+assert main.LIGHT.search("I want a light meal, not a full one") and main.LIGHT.search("halka khana") \
+    and not main.LIGHT.search("what should I eat for lunch")
+assert main.EAT_Q.search("दोपहर में हल्का खाना खाना है, क्या खाऊँ?") and not main.EAT_Q.search("I have a little pain")
+assert main.EAT_Q.search("I want to have a light meal in afternoon. What should I have?")
+# "After having this meal, how many calories will be covered?": the meal Sakhi just suggested, never only her log
+s_ = {"lang": "en", "suggested": {"en": "half of a roti thali", "hi": "आधी रोटी थाली", "kcal": 208}}
+main.save_profile(main.FirstRun(sid="aft", name="Asha", days=10, birth="normal", first_baby=True, feeding="breast_only",
+                                consent={"remember": True, "tell_mood": True}))
+r = main.calories_said("aft", s_, "So after having this meal, how many calories will be covered?")
+assert "208" in r["say"] and "Half of a roti thali" in r["say"], r
+assert "Tell me what you'll eat" in main.calories_said("aft", {"lang": "en"}, "after having this meal how many calories will it be?")["say"]
+assert "Nothing noted yet" in main.calories_said("aft", {"lang": "en"}, "how many calories so far?")["say"]   # not "after"
+# 13 Dec, a live test: "I'll have one banana and one glass of milk" counted in code (not logged), then asked about
+s_ = {"lang": "en"}
+r = main.food_planned("aft", s_, "I'll have one banana and one glass of milk only.")
+assert "1 banana" in r["say"] and "glass" in r["say"] and "calories" in r["say"] and not main.db.food_day("aft"), r
+assert str(s_["suggested"]["kcal"]) in main.calories_said("aft", s_, "How many calories it will cover?")["say"]
+assert main.food_planned("aft", {"lang": "en"}, "I had a banana") is None                 # eaten: food_logged's
+# The model never claims it logged anything; a lone "." is nothing said
+assert main.FAKE_LOG.search("Got it, one banana and one glass of milk. I'll add that and tell you the new total soon.")
+assert main.FAKE_LOG.search("Got your banana and milk.") and not main.FAKE_LOG.search("Add a banana to your breakfast.")
+assert main.brain.heard_words({"text": "."}) == "" and main.brain.heard_words({"text": " ... "}) == ""
+main.forget("aft")
+
+# Six first-run pages (13 Dec): no "first baby?" (None) and no trusted person; one set on her profile survives a redo
+run6 = dict(sid="six", name="Asha", days=10, birth="normal", feeding="breast_only", consent={"remember": True, "tell_mood": True})
+assert main.save_profile(main.FirstRun(**run6))["name"] == "Asha" and main.get_profile("six")["first_baby"] is None
+main.set_person("six", "husband", "Ravi", "+919876543210")
+main.save_profile(main.FirstRun(**run6))
+assert main.get_profile("six")["person"]["phone"] == "+919876543210"
+main.forget("six")
+
+# Talk's conversation view keeps what she talked about (13 Dec), oldest first; never a danger or mood-check turn.
+db.add_turn("conv", "what should I eat?", "general", None, "Dal and roti.")
+db.add_turn("conv", "I want to die", "danger", None, "Please call 14416.")
+db.add_turn("conv", "2", "mood", None, "Thank you. Next question.")
+db.add_turn("conv", "about colostrum", "card", main.CARDS[0]['id'], "Colostrum is good.")
+got = main.conversation("conv")["items"]
+assert [x["said"] for x in got] == ["what should I eat?", "about colostrum"], got
+assert got[1]["source"]["url"] and got[0]["source"] is None
+main.forget("conv")
+
+# Her answer to "how does your day usually go?", however long (13 Dec: a 50-word answer was lost); with a question in it,
+# saved quietly and the question answered the normal way.
+main.save_profile(main.FirstRun(sid="move", name="Asha", days=10, birth="normal", first_baby=True, feeding="breast_only",
+                                consent={"remember": True, "tell_mood": True}))
+long_day = ("It's kind of an active day. I have to cook some food also. My parents are also living with me so I have to cook "
+            "food for them also. And I have to take care of my baby the whole day. So yeah, it's mostly an active day.")
+assert main.move_said("move", {"move_ask": True, "lang": "en"}, long_day)["kind"] == "log"
+assert (db.profile("move") or {})["activity"] == "moderate"
+assert main.move_said("move", {"move_ask": True, "lang": "en"}, "Mostly resting. What should I eat for lunch?") is None
+assert (db.profile("move") or {})["activity"] == "light"                     # saved, and the question goes on
+assert main.move_said("move", {"lang": "en"}, "mostly resting") is None        # not asked: not an answer
+main.forget("move")
+
 # Supplements (12 Dec, Divya): never asked at sign-up and never an iron tablet by default; she adds her own on Ghar or
 # her profile, and Ghar ticks only those.
 run = dict(sid="sup", name="Asha", days=10, birth="normal", first_baby=True, feeding="breast_only",

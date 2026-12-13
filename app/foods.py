@@ -54,6 +54,10 @@ MEASURE = [   # (pattern, measure); a size word first
 ]
 SPLIT = re.compile(B + r"(and|aur|or|plus|with|saath|sath|ke\s+saath|ke\s+sath|और|के\s+साथ|साथ)" + E + r"|[,+&।]", re.I)
 
+# Words before the news, not part of it: "I just want to tell you that", "let me tell you", "I wanted to say" (13 Dec)
+LEAD_IN = re.compile(r"\b(i\s+)?(just\s+)?(want(ed)?\s+to\s+(tell|say|share|let\s+you\s+know)|let\s+me\s+tell)(\s+you)?(\s+that)?\b",
+                     re.I)
+
 # She says she ate or drank it, plainly: past tense, not a question or a plan.
 EAT = re.compile(B + r"(ate|eaten|had|have\s+had|drank|drunk|finished|having|eating|drinking|kha\s*rahi|kha\s*raha|"
                  r"pi\s*rahi|pee\s*rahi|खा\s*रही|पी\s*रही|kha\s*(liya|li|lia|li\s*hai|liya\s*hai)|"
@@ -134,9 +138,20 @@ NOT_FOOD = re.compile(B + r"(pain|fever|discomfort|dard|bukhar|time|rest|sleep|n
                       r"pills?|goli|dawai|shower|feed|feeds|bleeding|stitches)" + E, re.I)
 
 
-def unknown_name(seg):
-    """The name of a dish she says she ate that isn't in our list, from one piece of her words; None if none."""
-    if not (EAT.search(seg) or GRAMS.search(seg) or any(n.group(1) not in ("a", "an") for n in NUMBER.finditer(seg))):
+# Words that make a piece a remark, not a dish: "and it was tasty", "with my mother", "a squeeze of lemon"
+REMARK = re.compile(B + r"(was|is|are|were|be|been|feel\w*|felt|tast\w*|good|nice|very|then|after|before|later|now|"
+                    r"because|when|while|mother|husband|family|everyone|myself|tha|thi|hai|hain|accha|achha|"
+                    r"squeeze|pinch|dash|sprinkle\w*|garnish\w*|drops?|splash)" + E, re.I)   # a garnish is not a dish
+
+
+def unknown_name(seg, in_list=False):
+    """The name of a dish she says she ate that isn't in our list, from one piece of her words; None if none.
+    in_list: the piece follows "with" / "and" / a comma after a dish we know ("rice with coconut chutney and rava":
+    13 Dec, the chutney and the rava were dropped without a word), so it is a dish too unless it reads as a remark."""
+    if in_list:
+        if REMARK.search(seg):
+            return None
+    elif not (EAT.search(seg) or GRAMS.search(seg) or any(n.group(1) not in ("a", "an") for n in NUMBER.finditer(seg))):
         return None   # "I am in a little discomfort": no eating in this piece
     if NOT_FOOD.search(seg):
         return None
@@ -162,7 +177,7 @@ def read(said):
 def read_one(said):
     """What she says she ate: {"items": [...], "water": glasses, "sabzi": bool (an unnamed sabzi), "unknown": [names
     of dishes not in our list]}. None if it isn't a plain statement that she ate or drank something."""
-    text = plain(said).lower()
+    text = LEAD_IN.sub(" ", plain(said).lower())   # "I just want to tell you that I had ...": what she had
     if not EAT.search(text) or NOT_EATEN.search(text) or len(text.split()) > 30:
         return None
     items, water, sabzi, unknown = [], 0, False, []
@@ -197,7 +212,7 @@ def read_one(said):
             sabzi = sabzi or not FEW.search(seg)
         elif items and not unknown and ((grams and items[-1]["measure"] != "g") or (items[-1]["assumed"] and num and measure)):
             items[-1] = item(items[-1]["id"], num, measure, grams)   # "…and it was around 50 grams": that dish (grams win)
-        elif odd or (name := unknown_name(seg)):
+        elif odd or (name := unknown_name(seg, in_list=bool(items) and sep is not None)):
             unknown.append(odd.group(1) + (" " + d.group(1) if (d := DISH.search(seg[odd.end():])) else "") if odd else name)
             last = "unknown"
         sep = None
@@ -267,6 +282,12 @@ if __name__ == "__main__":
              "and it is around 50 grams.")
     assert [(i["id"], i["g"]) for i in r["items"]] == [("boiled_chana", 50)] and not r["sabzi"], r
     assert read("2 roti aur sabzi khayi")["sabzi"]
+    # 13 Dec: dishes after "with" / "and" that we have no numbers for are named, never dropped; remarks are not dishes
+    r = read("In that meal I had like a bowl of rice with some coconut chutney and rava.")
+    assert [i["id"] for i in r["items"]] == ["rice"] and r["unknown"] == ["coconut chutney", "rava"], r
+    assert [i["id"] for i in read("I just want to tell you that I had two rotis with a katori of dal")["items"]] == ["roti", "dal"]
+    assert read("I want to eat two rotis") is None   # still a meal to come, not eaten
+    assert read("I had rice and dal and it was tasty")["unknown"] == [] and read("I had two rotis with my mother")["unknown"] == []
     # Third live test: present tense, a question after it, half a pomegranate, a few slices of apple
     r = read("Now I'm having a bowl of fruits. So in this bowl I'm having one orange, a few slices of apple and half "
              "pomegranate. So what should I eat more to fulfill my calorie today? You can eat the long one.")
