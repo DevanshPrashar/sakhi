@@ -298,7 +298,6 @@ cd sakhi-app && npx tsc --noEmit && npx expo lint
 | Path | What |
 |---|---|
 | `plan/01-PRD.md` … `06-IMPLEMENTATION.md` | Product, technical design, app flow, UI/UX, backend schema, build order |
-| `deck/` | Pitch deck (HTML + PDF) |
 | `CLAUDE.md` | How the team builds: skills, design and motion rules, team rules |
 | `test_sakhi.py` | All server tests (no network) |
 | `warm_voice.py` | Pre-generates cached voice lines |
