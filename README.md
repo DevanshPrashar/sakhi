@@ -10,22 +10,25 @@ Built for *India Runs on Voice* (Scaler x Wispr Flow), theme **Healthcare access
 
 ## Run it
 
+Sakhi is an Expo app (Android, iPhone through Expo Go, and the web) with a Python server behind it.
+
 ```bash
-cp .env.example .env      # optional: add keys (see below)
+cp .env.example .env                                 # add keys (see below)
 pip install -r requirements.txt
-uvicorn app.main:app --port 8000
+uvicorn app.main:app --host 0.0.0.0 --port 8020     # the server
+
+cd sakhi-app && npm install
+npx expo start --lan --port 8081                     # the app
 ```
 
-Open http://localhost:8000 and tap **Baat karo** once. From then on it is hands-free: Sakhi speaks, listens, notices when you stop (1.5 s of quiet; 2.5 s after a mood question), answers aloud, and listens again, until you tap **Band karo**. Her hands are full with a newborn; she should never have to tap per question. The browser asks for the microphone; that works on `localhost` or `https`. "Naya demo" starts again as a new mother.
-
-**हिंदी or English, never Hinglish.** A switch on the Maa screen (and at login in the app) picks the screens' language, and the phone remembers it; `?lang=en` in the link opens in English, Hindi is the default. Sakhi's *voice* follows what the mother speaks: Whisper detects Hindi or English on every turn and she answers in that language. Every fixed line (the 14 cards, the ten mood questions, danger help, the greetings) exists in Devanagari Hindi and in English, and the model writes its two general sentences in the same language; the elders' note is always Hindi. Danger patterns (which still read romanised Hindi), the mood arithmetic and the alerts are the same code in both; the ASHA tab and alert reasons stay as they are.
-
-The app starts and shows its main screen **without any keys**; it then says which key is missing. With keys:
+- **Phone:** Expo Go → scan the QR code or open `exp://<laptop-LAN-IP>:8081`, on the same Wi-Fi. The app finds the server at the same IP on port 8020 (`EXPO_PUBLIC_API_URL` overrides it). If the phone can't reach it, allow Python through Windows Firewall on private networks.
+- **Web:** http://localhost:8081. On a laptop it shows inside a phone frame.
 
 | Variable | What it powers | Get it |
 |---|---|---|
 | `GROQ_API_KEY` | Speech to text (Whisper large v3) and the routing model (`qwen/qwen3.8-27b`) | https://console.groq.com/keys |
-| `CARTESIA_API_KEY`, `TTS_VOICE` | Sakhi's spoken reply (Sonic 3, Hindi voice id) | https://play.cartesia.ai |
+| `CARTESIA_API_KEY`, `TTS_VOICE` | Sakhi's spoken reply (Sonic 3.6, Hindi voice id) | https://play.cartesia.ai |
+| `OPENROUTER_API_KEY` | Backup for when Groq's limits run out | https://openrouter.ai/keys |
 
 **Deploy free on Render.** `render.yaml` is a blueprint: on render.com choose *New > Blueprint*, pick this repo, and paste `GROQ_API_KEY`, `CARTESIA_API_KEY` and `TTS_VOICE` when asked. It runs on Render's Python runtime, a free web service in Singapore with an https link, so phones allow the microphone. The free plan sleeps after about 15 minutes idle (the next visit takes about a minute to wake) and has no disk: saved mothers, alerts and cached voice lines reset on each sleep or deploy, and the four demo mothers come back by themselves. Open the link a minute before a demo.
 
@@ -55,23 +58,9 @@ Another question about her own health after birth or her baby's (no card for it)
 
 **Asking about Sakhi is not off-topic.** "Who are you", "aap kaun ho", "kya kar sakti ho", "are you a doctor" get a warm fixed intro in code (`ABOUT`), never the "main sirf" line. Until she has said her name and days, every answer ends by asking for them again, so the question is never lost.
 
-## The Expo app (`sakhi-app/`)
-
-The finale build: the same Sakhi as an Android app (Expo), which also runs in a browser.
-- **Ghar (home):** her day ring, the baby's next vaccine visit, the food plan, today's tasks.
-- **Sakhi se baat karo:** tap the mic, speak, tap again. It shows what it heard, answers with a sourced card and speaks the answer.
-
-```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8020     # the server, from the repo root
-cd sakhi-app && npm install && npx expo start --lan --port 8081
-```
-
-- **Web:** http://localhost:8081. On a laptop it shows inside a phone frame.
-- **Phone:** Expo Go → `exp://<laptop-LAN-IP>:8081`, same Wi-Fi.
-
 ## Working on Sakhi together
 
-So both of us, and every AI coding session, build the same way, **read [CLAUDE.md](CLAUDE.md) first**. Claude Code loads it automatically in this repo. It holds:
+So both of us, and every AI coding session, build the same way:
 - **The skills we use:**
   - [Impeccable](https://github.com/pbakaus/impeccable) for design quality;
   - [Emil Kowalski's skills](https://github.com/emilkowalski/skills) (`animate-expo`) for every animation, press and haptic in the app;
@@ -116,5 +105,4 @@ app/cards.json   14 sourced myth cards        app/brain.py    Groq: Whisper + ro
 app/voice.py     Cartesia, streamed + cached      app/static/     the one page (Maa / ASHA didi)
 sakhi-app/       the Expo app: src/app/ (screens), src/ui.tsx (shared UI + motion), src/theme.ts, src/api.ts
 plan/            PRD, TRD, app flow, UI/UX, schema, implementation plan
-CLAUDE.md        how we build: skills, design + motion rules, team rules
 ```
